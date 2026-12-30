@@ -51,6 +51,8 @@ class Game:
     def open(self, query='', wait_ready=True):
         # PER-310: tests never run on a random seed (a random one made first-trip timings flaky); ask for another with seed=N
         if 'seed=' not in query: query = (query + '&' if query else '') + 'seed=3'
+        # PER-320: the older tests are written for the old 3-column act; the new map has its own tests (tests/test_map.py)
+        if 'mode=' not in query: query += '&mode=classic'
         self.page.goto(f'{self.base}/{Game.PAGE}?{query}')
         if wait_ready:
             try:
@@ -162,7 +164,7 @@ def cmd_e2e(a):
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
         for n in dir(mod):
-            if n.startswith('test_') and (not a.k or a.k in n):
+            if n.startswith('test_') and (not a.k or a.k in n or a.k in f.stem):
                 tests.append((f.stem, n, getattr(mod, n)))
     srv, base = serve()
     fails = 0

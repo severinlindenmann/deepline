@@ -654,6 +654,22 @@
     #toast { bottom: 196px; } .screen { padding-top: 58px; } #pressure { position: static; justify-items: start; margin-top: 6px; } #pressure-n { font-size: 22px; }
     #map { padding-left: 0; } #map-you { display: none; } .mcol { gap: 14px; padding: 6px 0; } .part small { font-size: 15px; }
   }
+  /* PER-320: a bigger map with routes, new node types, events and the trade post */
+  #map { overflow-x: auto; overflow-y: visible; scrollbar-width: thin; }
+  #map-lines { z-index: 0; } .mcol, #map-you { z-index: 1; position: relative; }
+  .mcol { min-width: 0; flex: 1 1 0; }
+  .node.elite .tag { color: var(--hive); } .node.shop .tag { color: var(--gold); } .node.dock .tag { color: #5ef0f0; } .node.event .tag { color: #9a6aff; } .node.unknown .tag { color: var(--dust); }
+  .node.shop { border-left-color: var(--gold) !important; } .node.dock { border-left-color: var(--cyan2) !important; } .node.event { border-left-color: #9a6aff !important; } .node.elite { border-left-color: var(--hive) !important; }
+  .mcol.taken .node:not(.visited) { opacity: .3; }
+  .ev-choice { display: grid; gap: 4px; width: 100%; text-align: left; padding: 12px 16px; margin-top: 10px; } .ev-choice small { font-size: 15px; color: var(--parch); } .ev-choice.off { opacity: .4; }
+  #ev-text { font-size: 20px; line-height: 1.4; color: var(--parch); margin: 10px 0 6px; } #ev-have { color: var(--dust); font-size: 14px; margin-top: 14px; }
+  .card.sold { filter: grayscale(1); } #rewards .act { align-self: stretch; }
+  @media (max-width: 760px) {
+    #map { flex-direction: row !important; padding-left: 0; gap: 4px; padding-bottom: 8px; }
+    .mcol { flex: 1 0 76px !important; min-width: 76px; } #map-you { display: none; }
+    .node b { font-size: 12px !important; } .mcol.now .node b { font-size: 13px !important; } .node .tag, .mcol.now .node .tag { display: inline-block !important; font-size: 10px !important; line-height: 14px; padding: 0 4px; }
+    .node .pl { width: 30px; height: 30px; } .mcol.now .node .pl { width: 44px; height: 44px; } .node kbd { display: none; }
+  }
 </style>
 </head>
 <body data-mode="title">
@@ -711,7 +727,7 @@
       <div class="st"><svg viewBox="0 0 16 16" width="28" height="28" shape-rendering="crispEdges" aria-hidden="true"><path d="M1 3h5v2h2v2H6v2h2v2H6v2H1V3z" fill="currentColor" opacity=".55"/><path d="M8 5h5v2h2v2h-2v2H8V5z" fill="currentColor"/></svg><b>Build and merge</b><span>Mine ore, build fighters, merge two into one stronger ship.</span></div>
       <div class="st"><svg viewBox="0 0 16 16" width="28" height="28" shape-rendering="crispEdges" aria-hidden="true"><path d="M3 1h2v2h2v2h2v2h2v2H8v2h2v2H8v-2H6v-2H4V9H3z" fill="currentColor"/><rect x="11" y="2" width="3" height="1" fill="currentColor" opacity=".6"/><rect x="13" y="4" width="1" height="2" fill="currentColor" opacity=".6"/></svg><b>Send the fleet</b><span>Click to attack. Break the spines, then the core.</span></div>
     </div>
-    <div class="cta"><button class="go" id="start">Launch</button> <button class="go alt" id="continue" hidden>Continue run</button> <button class="go alt" id="vs-go" hidden>Live duel</button></div>
+    <div class="cta"><button class="go" id="start">Launch</button> <button class="go alt" id="quick">Quick run · 3 sectors</button> <button class="go alt" id="continue" hidden>Continue run</button> <button class="go alt" id="vs-go" hidden>Live duel</button></div>
     <div class="pilot" id="pilot"><div class="row"><span>Pilot rank <b class="rk" id="pilot-rank">Cadet</b></span><span id="pilot-xp"></span></div><div class="bar"><i id="pilot-bar"></i></div><small id="pilot-next"></small></div>
     <button id="hard" hidden>Harder run: off</button>
     <button id="mut" hidden>Handicap: none</button>
@@ -729,9 +745,17 @@
     <div class="sub" id="map-sub">Galaxy map</div><h2 id="map-title">Choose the next sector</h2>
     <div id="pressure"><span class="lbl">Hive pressure</span><div class="bar"><i id="pressure-bar"></i></div><span id="pressure-n">0 %</span></div>
     <div id="map"></div>
-    <div id="map-note" class="note">The hive eats one column of the map with every jump. Your fleet and cards come with you.</div>
+    <div id="map-note" class="note">Follow a route from left to right. Fights give cards and outposts; trade posts, repair docks and events do not fight. Your fleet and cards come with you.</div>
     <div id="net-line"></div><div id="net"></div>
     <div id="map-cards" class="chips"></div>
+  </div>
+</div>
+<div class="screen" data-screen="event" hidden>
+  <div class="panel card-main">
+    <div class="sub" id="ev-sub">Event</div><h2 id="ev-title"></h2>
+    <p id="ev-text"></p>
+    <div id="ev-choices"></div>
+    <div id="ev-have"></div>
   </div>
 </div>
 <div class="screen" data-screen="hangar" hidden>

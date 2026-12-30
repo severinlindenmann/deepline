@@ -15,8 +15,8 @@ export function migrateRun(r) {
   if (r.v === 5) { r.heat = r.hard ? 1 : 0; r.mutator = ''; r.v = 6; }
   if (r.v === 6) {
     // the old map had 2 sectors per column and every sector led to every sector of the next column
-    r.mode = 'classic'; r.next = null; r.event = null; r.shop = false; r.hangarNote = ''; r.seenEvents = [];
-    (r.map || []).forEach((col, c) => col.forEach(n => { n.type = n.boss ? 'boss' : 'fight'; n.k = n.boss ? 3 : c; n.links = (r.map[c + 1] || []).map(m => m.id); }));
+    r.mode ||= 'classic'; r.next ||= null; r.event ||= null; r.shop ||= false; r.hangarNote ||= ''; r.seenEvents ||= [];
+    (r.map || []).forEach((col, c) => col.forEach(n => { n.type ||= n.boss ? 'boss' : 'fight'; n.k ??= n.boss ? 3 : c; n.links ||= (r.map[c + 1] || []).map(m => m.id); }));
     r.v = 7;
   }
   return r.v === RUN_VERSION ? r : null;
@@ -157,7 +157,7 @@ export function chooseNode(run, id) {
   else { // shop
     const left = CARDS.filter(c => !run.cards.includes(c.id) && (c.rank || 1) <= (run.rank || 1)), out = [];
     while (out.length < SHOP.cards && left.some(c => !out.includes(c.id))) out.push(r.pick(left.filter(c => !out.includes(c.id))).id);
-    enterHangar(run, out, 'Trade post: cards for ore, mothership parts 25 % off.'); run.shop = true; run.sold = []; run.crystalBought = 0;
+    enterHangar(run, out, 'Trade post: cards for ore, mothership parts 25 % off.'); run.shop = true; run.offerPicked = true; run.sold = []; run.crystalBought = 0;
   }
   return true;
 }
