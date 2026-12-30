@@ -4,7 +4,7 @@ import { makeRng } from './rng.js';
 import { sin, cos, atan2, hypot } from './dmath.js';
 import { autoThink, AUTO_KEYS } from './auto.js';
 import { aiThink } from './ai.js';
-import { UNITS, MERGES, AUTO, OVERDRIVE, LEVELS, WORLD, CARDS, COMBAT, REPAIR, REPAIR_DRONE, RALLY, FORMATIONS, FORMATION_KEYS, ELITES, AI } from './data.js';
+import { UNITS, MERGES, AUTO, OVERDRIVE, LEVELS, WORLD, CARDS, COMBAT, REPAIR, REPAIR_DRONE, RALLY, FORMATIONS, FORMATION_KEYS, ELITES, AI, ECON } from './data.js';
 
 export const DT = 1 / 60;
 const FIGHTERS = ['fighter', 'heavy', 'elite'];
@@ -20,7 +20,7 @@ export function createDuel(level = 1, seed, opts = {}) {
     t: 0, tick: 0, phase: 'play', nextId: 1,
     units: [], rocks: [], shots: [], events: [], log: [], rdrones: [],
     player: {
-      ore: L.start.ore + (mods.ore || 0), crystal: L.start.crystal + (opts.crystal || 0) + (mods.crystal || 0), queue: [],
+      ore: Math.max(0, L.start.ore + (mods.ore || 0) + (L.startOre || 0)), crystal: L.start.crystal + (opts.crystal || 0) + (mods.crystal || 0), queue: [],
       order: { x: L.mother.x + 70, y: L.mother.y, targetId: 0, mode: 'move' },
       overdrive: 0, odLeft: 0, odTotal: OVERDRIVE.time * (mods.odTime || 1), recall: false, formation: FORMATIONS[opts.formation] ? opts.formation : 'wall', autoMode: '', auto: { build: false, merge: false, attack: false, recall: false, ...(opts.auto || {}) }, autoNext: 0, manualUntil: 0, autoAttacking: false, // recall: miners stay home in the repair field
       stats: { built: 0, merged: 0, kills: 0, lost: 0, ore: 0, crystal: 0 },
@@ -87,10 +87,10 @@ export function command(s, cmd) {
 function applyCmd(s, c) {
   const P = s.player, mother = s.units.find(u => u.kind === 'mother');
   if (c.type === 'build') {
-    const d = UNITS[c.kind];
-    if (!d || !d.cost || P.ore < d.cost || P.queue.length >= 5) return false;
+    const d = UNITS[c.kind], cost = buildCost(s, c.kind);
+    if (!d || !d.cost || P.ore < cost || P.queue.length >= 5) return false;
     const bt = d.build * (c.kind === 'fighter' && s.mods.fastBuild ? s.mods.fastBuild : 1);
-    P.ore -= d.cost; P.queue.push({ kind: c.kind, left: bt, total: bt });
+    P.ore -= cost; P.queue.push({ kind: c.kind, left: bt, total: bt });
     return true;
   }
   if (c.type === 'merge') return doMerge(s);
@@ -125,6 +125,21 @@ function applyCmd(s, c) {
     return true;
   }
   return false;
+}
+
+// What a new ship costs right now (miners get dearer above ECON.minerFree, PER-332).
+export function buildCost(s, kind) {
+  const d = UNITS[kind];
+  if (!d || !d.cost) return 0;
+  if (kind !== 'miner' || !ECON.minerStep) return d.cost;
+  const have = s.units.filter(u => u.side === 0 && u.kind === 'miner').length + s.player.queue.filter(q => q.kind === 'miner').length;
+  return d.cost + ECON.minerStep * Math.max(0, have - (ECON.minerFree + (s.mods.miners || 0)));
+}
+// Share of the ore the miners hand in that is kept after the fleet's upkeep (1 = all). Ships above ECON.supplyFree cost ECON.upkeep each.
+export function incomeShare(s) {
+  if (!ECON.upkeep) return 1;
+  const n = s.units.filter(u => u.side === 0 && FIGHTERS.includes(u.kind)).length;
+  return Math.max(ECON.upkeepFloor, 1 - ECON.upkeep * Math.max(0, n - ECON.supplyFree));
 }
 
 export function mergeOptions(s) {
@@ -208,7 +223,8 @@ export function step(s) {
       H.waves++; H.waveT = L.hive.waveEvery;
       const n = Math.round(H.waveSize); H.waveSize *= L.hive.waveGrow;
       const idle = s.units.filter(u => u.kind === 'drone' && !u.wave);
-      for (let i = 0; i < n; i++) { const d = idle[i] || spawnDrone(s, core); d.wave = true; }
+      const adapt = L.adaptViolet ? adaptation(s) : 0;
+      for (let i = 0; i < n; i++) { const d = idle[i] || spawnDrone(s, core); d.wave = true; if (adapt && !d.elite && s.rng.next() < adapt) makeElite(d, 2); }
       ev(s, { type: 'wave', n, x: core.x, y: core.y });
     }
   }
@@ -245,6 +261,14 @@ function rollElite(s) {
   const r = s.rng.next();
   return r < e.violet ? 2 : r < e.violet + e.amber ? 1 : 0;
 }
+// The hive counters a spammed type: when one ship type is most of the fleet, the next swarm brings violet (shielded) drones.
+function adaptation(s) {
+  const fl = s.units.filter(u => u.side === 0 && FIGHTERS.includes(u.kind));
+  if (fl.length < ECON.adaptMin) return 0;
+  const top = Math.max(...FIGHTERS.map(k => fl.filter(u => u.kind === k).length));
+  return top / fl.length >= ECON.adaptShare ? s.level.adaptViolet : 0;
+}
+function makeElite(d, tier) { const E = ELITES[tier]; d.elite = tier; d.hp = d.maxhp = Math.round(d.maxhp * E.hp); d.shield = E.shield; }
 function spawnDrone(s, core) {
   const a = s.rng.range(0, Math.PI * 2);
   const d = add(s, 'drone', 1, core.x + cos(a) * 18, core.y + sin(a) * 18);
@@ -364,7 +388,7 @@ function think(s, u, mother, core, od) {
     const flee = ai >= 1 && s.units.some(o => o.side === 1 && o.kind === 'drone' && o.wave && dist(o, u) < AI.fleeRange);
     if (u.side === 0 && (P.recall || flee)) { // recalled: fly home, hand in what you carry, wait in the field behind the mothership
       if (u.cargo && dist(u, home) < UNITS[home.kind].radius + 6) {
-        if (u.cargoKind === 'crystal') { P.crystal += u.cargo; P.stats.crystal += u.cargo; } else { P.ore += u.cargo; P.stats.ore += u.cargo; }
+        if (u.cargoKind === 'crystal') { P.crystal += u.cargo; P.stats.crystal += u.cargo; } else { const g = Math.round(u.cargo * incomeShare(s)); P.ore += g; P.stats.ore += g; }
         ev(s, { type: 'deposit', x: u.x, y: u.y, n: u.cargo, kind: u.cargoKind, side: 0 }); u.cargo = 0;
       }
       steer(u, home.x - 6 + cos(u.slot) * 30, home.y + sin(u.slot) * 26, d.speed, 10);
@@ -397,7 +421,7 @@ function think(s, u, mother, core, od) {
       if (dist(u, home) < UNITS[home.kind].radius + 6) {
         if (u.side === 0) {
           if (u.cargoKind === 'crystal') { P.crystal += u.cargo; P.stats.crystal += u.cargo; }
-          else { P.ore += u.cargo; P.stats.ore += u.cargo; }
+          else { const g = Math.round(u.cargo * incomeShare(s)); P.ore += g; P.stats.ore += g; }
         } else s.hive.ore += u.cargo;
         ev(s, { type: 'deposit', x: u.x, y: u.y, n: u.cargo, kind: u.cargoKind, side: u.side });
         u.cargo = 0; u.state = 'seek';
@@ -467,6 +491,7 @@ function separate(s) {
 
 function hurt(s, u, dmg, fromSide) {
   if (u.kind === 'core' && s.level.coreShield && s.units.some(o => o.kind === 'spine')) dmg *= s.level.coreShield; // spines guard the core
+  if (u.side === 1 && u.kind === 'drone' && fromSide === 0 && s.level.armor) dmg = Math.max(1, dmg - s.level.armor); // armour: small guns lose to it
   if (u.side === 0 && FIGHTERS.includes(u.kind)) dmg *= FORMATIONS[s.player.formation].taken; // formation: Wall and Ring are tougher, Spear is not
   if (u.shield > 0) { const k = Math.min(u.shield, dmg); u.shield -= k; dmg -= k; }
   u.hp -= dmg; u.flash = 0.12;

@@ -8,7 +8,7 @@ Run from the deepline folder:
 
 No node is needed: Playwright for Python brings its own driver, the browser is the installed Brave.
 """
-import argparse, functools, http.server, importlib.util, json, os, pathlib, socketserver, sys, threading, time, traceback
+import urllib.parse, argparse, functools, http.server, importlib.util, json, os, pathlib, socketserver, sys, threading, time, traceback
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 BRAVE = os.environ.get('DL_BROWSER', '/Applications/Brave Browser.app/Contents/MacOS/Brave Browser')
@@ -121,6 +121,35 @@ def cmd_sim(a):
     return 0
 
 
+def cmd_personas(a):
+    """Persona x scenario matrix over whole runs (PER-332) and the dominant-strategy report."""
+    from playwright.sync_api import sync_playwright
+    srv, base = serve()
+    with sync_playwright() as p:
+        b = browser(p)
+        pg = b.new_page()
+        pg.goto(f'{base}/tests/personas.html?personas={a.personas}&scenarios={a.scenarios}&seeds={a.seeds}&net={a.net}&rows={int(bool(a.out))}&tweak={urllib.parse.quote(a.tweak)}', wait_until='commit')
+        pg.wait_for_function('window.__result', timeout=1800000)
+        r = pg.evaluate('window.__result')
+        b.close()
+    srv.shutdown()
+    if a.out:
+        pathlib.Path(a.out).write_text(json.dumps(r))
+    if a.json:
+        print(json.dumps({k: v for k, v in r.items() if k != 'rows'}))
+        return 0
+    sc = r['scenarios']
+    print(f"{len(r['personas'])} personas x {len(sc)} scenarios x seeds {r['seeds'][0]}-{r['seeds'][1]}, {r['ms'] / 1000:.0f} s")
+    print(f"{'persona':<16}" + ''.join(f'{s[:9]:>10}' for s in sc) + f"{'ALL':>8}{'>70%':>6}{'win min':>9}{'clicks':>8}{'ore':>7}")
+    for p in r['personas']:
+        row = r['personas'][p]
+        print(f'{p:<16}' + ''.join(f"{round(r['cells'][p + '|' + s]['rate'] * 100):>9}%" for s in sc)
+              + f"{round(row['rate'] * 100):>7}%{row['above70']:>4}/{row['scenarios']}{(row['winT'] or 0) // 60:>6}:{(row['winT'] or 0) % 60:02d}{row['clicks']:>8}{row['spent']:>7}")
+    dom = [p for p, x in r['personas'].items() if x['above70'] >= max(1, x['scenarios'] * 0.75) and x['rate'] > 0.7 and x['clicks'] > 0]
+    print('DOMINANT (wins above 70 % overall and in 3 of 4 scenarios, without adapting):', ', '.join(dom) or 'none')
+    return 0
+
+
 def cmd_e2e(a):
     from playwright.sync_api import sync_playwright
     if a.bundle:
@@ -205,6 +234,7 @@ def main():
     sp = ap.add_subparsers(dest='cmd', required=True)
     s = sp.add_parser('sim'); s.add_argument('--bot', default='smart'); s.add_argument('--seeds', default='1-20')
     s.add_argument('--max', type=int, default=600); s.add_argument('--level', type=int, default=1); s.add_argument('--json', action='store_true'); s.add_argument('--ai', type=int, default=0, help='AI chip level the bot buys (whole runs)'); s.add_argument('--net', default='on', help='outposts: on (drill), relay, off'); s.add_argument('--run', action='store_true', help='whole runs (map, 3 duels, boss) instead of one duel')
+    q = sp.add_parser('personas'); q.add_argument('--personas', default='main', help='comma list, main (all but ablations) or all'); q.add_argument('--scenarios', default='main'); q.add_argument('--seeds', default='1-10'); q.add_argument('--net', default='on'); q.add_argument('--tweak', default='', help='numbers of data.js to set for this run, e.g. ECON.minerStep=10;UNITS.fighter.cost=30'); q.add_argument('--json', action='store_true'); q.add_argument('--out', help='write the full result with every run as JSON')
     e = sp.add_parser('e2e'); e.add_argument('-k'); e.add_argument('--headed', action='store_true'); e.add_argument('-v', '--verbose', action='store_true'); e.add_argument('--bundle', action='store_true', help='test the one-file build in dist/')
     h = sp.add_parser('sheet'); h.add_argument('out')
     h = sp.add_parser('shot'); h.add_argument('out'); h.add_argument('--w', type=int, default=1280); h.add_argument('--h', type=int, default=720)
@@ -216,7 +246,7 @@ def main():
         srv, base = serve(a.port)
         print('serving', base)
         threading.Event().wait()
-    sys.exit({'sim': cmd_sim, 'e2e': cmd_e2e, 'shot': cmd_shot, 'sheet': cmd_sheet}[a.cmd](a))
+    sys.exit({'sim': cmd_sim, 'personas': cmd_personas, 'e2e': cmd_e2e, 'shot': cmd_shot, 'sheet': cmd_sheet}[a.cmd](a))
 
 
 if __name__ == '__main__':
