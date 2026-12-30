@@ -84,7 +84,7 @@ def test_wishes_yes_no_deal_and_six_in_one_run(g):
 def test_wish_screen_in_hangar_blocks_leaving_until_answered(g):
     g.open('play=1&hold=1&dev=1&at=hangar&fleet=strong')
     assert g.page.is_visible('[data-screen=hangar]')
-    g.key('1')                                   # pick a card
+    g.key('3'); g.key('1')                       # open the card step, pick a card
     g.page.click('[data-hgstep="3"]'); g.page.wait_for_timeout(700)
     assert g.page.is_visible('#hg-wish') and 'ai chip' in g.page.inner_text('#wish-title').lower()
     g.shot('ai-wish')

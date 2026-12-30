@@ -33,7 +33,7 @@ def test_whole_run_from_start_to_boss_kill(g):
         if jump == 0:
             g.shot('hangar')
         g.key('m') if g.page.locator('#hg-merge:not(.off)').count() else None
-        g.key('1')                       # pick the first card with the keyboard
+        g.key('3'); g.key('1')           # open the card step, pick the first card with the keyboard
         assert g.page.is_enabled('#hg-go')
         seen_cards.append(g.js('window.__dl.run().cards.length'))
         assert g.js('window.__dl.save() !== null'), 'run must be saved after each sector'
@@ -41,7 +41,7 @@ def test_whole_run_from_start_to_boss_kill(g):
     assert seen_cards == [1, 2, 3]
     assert g.js('window.__dl.mode()') == 'map'
     assert g.page.inner_text('#pressure-n').strip() == '75 %'
-    assert g.page.locator('.mcol.eaten').count() == 3, 'the hive has eaten the three columns behind you'
+    assert g.page.locator('.mcol.taken').count() == 3, 'the three columns behind you are your outposts'
     g.shot('map-boss')
     g.page.click(".node.boss"); g.step(0.1)
     assert 'brood heart' in g.page.inner_text('#core-label').lower()
@@ -79,7 +79,7 @@ def test_save_and_continue_after_reload(g):
     g.open('play=1&map=1&seed=12&bot=smart&hold=1')
     g.page.click('.mcol.now .node:not([disabled]) >> nth=0')
     play_duel(g)
-    g.key('1')
+    g.key('3'); g.key('1')
     g.page.click('#hg-go')
     before = g.js('window.__dl.run()')
     assert before['jump'] == 1 and len(before['cards']) == 1

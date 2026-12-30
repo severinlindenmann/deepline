@@ -4,7 +4,7 @@ import { makeRng } from './rng.js';
 import { sin, cos, atan2, hypot } from './dmath.js';
 import { autoThink, AUTO_KEYS } from './auto.js';
 import { aiThink } from './ai.js';
-import { UNITS, MERGES, AUTO, OVERDRIVE, LEVELS, WORLD, CARDS, COMBAT, REPAIR, REPAIR_DRONE, FORMATIONS, FORMATION_KEYS, ELITES, AI } from './data.js';
+import { UNITS, MERGES, AUTO, OVERDRIVE, LEVELS, WORLD, CARDS, COMBAT, REPAIR, REPAIR_DRONE, RALLY, FORMATIONS, FORMATION_KEYS, ELITES, AI } from './data.js';
 
 export const DT = 1 / 60;
 const FIGHTERS = ['fighter', 'heavy', 'elite'];
@@ -171,9 +171,18 @@ export function step(s) {
       P.queue.shift();
       const u = add(s, q.kind, 0, mother.x + 22, mother.y + (q.kind === 'miner' ? 9 : -2));
       u.vx = 60; P.stats.built++;
+      if (FIGHTERS.includes(q.kind) && dist(P.order, mother) > RALLY.minOrder) { u.rally = true; u.rallyT = s.t; }
       ev(s, { type: 'launch', x: u.x, y: u.y, kind: q.kind });
     }
   }
+  // no soft-lock (PER-314): with no miner, none on the way and too little ore to build one, the hangar sends one for free
+  if (!P.queue.length && P.ore < UNITS.miner.cost && !s.units.some(u => u.side === 0 && u.kind === 'miner')) {
+    P.rescueT = (P.rescueT ?? COMBAT.rescueDelay) - DT;
+    if (P.rescueT <= 0) { P.rescueT = COMBAT.rescueDelay; P.queue.push({ kind: 'miner', left: UNITS.miner.build, total: UNITS.miner.build, free: true }); P.stats.rescued = (P.stats.rescued || 0) + 1; ev(s, { type: 'rescue', x: mother.x, y: mother.y }); }
+  } else P.rescueT = undefined;
+  // rally: ships built during an attack order wait beside the mothership, then all fly out together
+  { const w = s.units.filter(u => u.rally);
+    if (w.length && (w.length >= RALLY.group || s.t - Math.min(...w.map(u => u.rallyT)) >= RALLY.maxWait)) for (const u of w) u.rally = false; }
   // outpost network: ore sent in from taken outposts
   if (s.mods.outFlow) { P.outAcc = (P.outAcc || 0) + s.mods.outFlow * DT; if (P.outAcc >= 1) { const n = Math.floor(P.outAcc); P.outAcc -= n; P.ore += n; P.stats.ore += n; P.stats.outpost = (P.stats.outpost || 0) + n; } }
   // overdrive
@@ -408,6 +417,7 @@ function think(s, u, mother, core, od) {
     const t = focus || (F.leash && mother ? bestTarget(s, u, F.leash, mother) : bestTarget(s, u, d.range + COMBAT.engage));
     if (t) { fightAt(s, u, t, d); u.target = t.id; }
     else if (F.leash && mother) { steer(u, mother.x + u.fx, mother.y + u.fy, d.speed, 10); u.target = 0; }
+    else if (u.rally && dist(o, mother) > RALLY.minOrder) { steer(u, mother.x + RALLY.offset, mother.y + u.fy * 1.5, d.speed, 8); u.target = 0; }
     else {
       const gx = tgt ? tgt.x : o.x, gy = tgt ? tgt.y : o.y;
       const dx = gx - mother.x, dy = gy - mother.y, dl = hypot(dx, dy) || 1, ux = dx / dl, uy = dy / dl;

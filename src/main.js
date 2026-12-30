@@ -122,8 +122,8 @@ function renderMap() {
   $('map-title').textContent = jump >= ACT.duels ? 'The hive heart is waiting' : 'Choose the next sector';
   const pr = pressure(run); $('pressure-bar').style.width = Math.max(4, pr) + '%'; $('pressure-n').textContent = pr + ' %';
   $('map').innerHTML = run.map.map((col, c) => {
-    const cls = c < jump ? 'eaten' : c === jump ? 'now' : '';
-    return `<div class="mcol ${cls}"><div class="lbl">${c === ACT.duels ? 'Boss' : 'Sector ' + (c + 1)}${c < jump ? ' · lost to the hive' : ''}</div>` + col.map(n => {
+    const cls = c < jump ? (col.some(n => visited.includes(n.id)) ? 'taken' : 'eaten') : c === jump ? 'now' : '';
+    return `<div class="mcol ${cls}"><div class="lbl">${c === ACT.duels ? 'Boss' : 'Sector ' + (c + 1)}${c < jump ? (col.some(n => visited.includes(n.id)) ? ' · your outpost' : ' · lost to the hive') : ''}</div>` + col.map(n => {
       const t = TRAITS[n.trait];
       const d = (n.boss ? 'Core, 4 to 5 spines, enrages at half health.' : `${t.text}`) + (ghostFor(run, n) ? ` Ghost fleet of ${run.ghost.name} guards it.` : '');
       return `<button class="node ${n.trait || ''} ${n.boss ? 'boss' : ''} ${visited.includes(n.id) ? 'visited' : ''}" data-node="${n.id}" ${avail.includes(n.id) ? '' : 'disabled'}><span class="tag">${n.boss ? 'Act boss' : t.label}</span><b>${n.name}</b><small>${d}</small>${avail.includes(n.id) ? `<kbd>${avail.indexOf(n.id) + 1}</kbd>` : ''}</button>`;
@@ -134,6 +134,12 @@ function renderMap() {
   $('net-line').textContent = net.length ? `Outpost network: ${net.length} outpost${net.length === 1 ? '' : 's'}, ${Math.max(0, net.length - 1)} link${net.length === 2 ? '' : 's'}, ${outpostFlow(run).toFixed(1)} ore per second in every duel` : 'Take a sector and it becomes an outpost that sends you ore.';
   $('net').innerHTML = net.map((o, i) => `${i ? '<i class="nlink"></i>' : ''}<span class="nd">${o.name}<small>${OUTPOST[o.type].name} · ${o.flow.toFixed(1)}/s</small></span>`).join('');
   $('map-cards').innerHTML = (run.cards.length ? '<span class="lbl" style="width:100%;text-align:center">Your cards</span>' : '') + chips(run.cards);
+}
+// Autopilot switch: a big ON / OFF state (PER-314), also on the phone button
+function autoState(m) {
+  const v = Object.values(m.auto), all = v.every(Boolean), any = v.some(Boolean), t = all ? 'ON' : any ? 'PART' : 'OFF';
+  put('auto-b', 'Auto ' + t, 'textContent'); put('auto-s', all ? 'autopilot is on' : any ? 'some parts on' : 'tap to turn on', 'textContent'); put('auto-state', t, 'textContent');
+  $('b-auto').classList.toggle('on', any); $('b-auto').classList.toggle('full', all); $('auto-state').classList.toggle('on', any);
 }
 function hangarStep(n) {
   n = Math.max(1, Math.min(3, n));
@@ -278,7 +284,7 @@ function vsAct(c) {
   const fail = (c.type === 'build' && m.ore < UNITS[c.kind].cost) || (c.type === 'merge' && !vsMergeOptions(vs.s, vs.me).length) || (c.type === 'overdrive' && (m.overdrive < OVERDRIVE.max || m.odLeft > 0));
   if (fail) { sfx.play('nope'); nudge(c.type === 'build' ? (c.kind === 'miner' ? 'b-miner' : 'b-fighter') : c.type === 'merge' ? 'b-merge' : 'b-od'); return false; }
   vs.cmd(c);
-  if (c.type === 'auto') toast(Object.values(m.auto).every(Boolean) ? 'Autopilot off' : 'Autopilot on');
+  if (c.type === 'auto') toast(Object.values(m.auto).every(Boolean) ? 'Autopilot OFF' : 'Autopilot ON');
   if (c.type === 'formation') toast(`${FORMATIONS[c.key].name}: ${FORMATIONS[c.key].text}`);
   return true;
 }
@@ -298,6 +304,7 @@ function vsHud() {
   put('recall-what', m.recall ? 'Miners to work' : 'Recall miners', 'textContent'); put('recall-sub', m.recall ? 'miners are home' : 'home, repair field', 'textContent');
   $('b-recall').classList.toggle('active', m.recall);
   for (const b of document.querySelectorAll('[data-auto]')) b.classList.toggle('on', !!m.auto[b.dataset.auto]);
+  autoState(m);
   $('b-fighter').classList.toggle('off', m.ore < UNITS.fighter.cost); $('b-miner').classList.toggle('off', m.ore < UNITS.miner.cost);
   const mo = vsMergeOptions(vs.s, vs.me);
   $('b-merge').classList.toggle('off', !mo.length);
@@ -339,7 +346,7 @@ function act(c) {
   const ok = command(sim, c);
   if (ok && (c.type === 'order' || c.type === 'retreat')) ui.orders++;
   if (ok && c.type === 'overdrive') ui.overdrives++;
-  if (ok && c.type === 'auto') toast(Object.values(sim.player.auto).every(Boolean) ? 'Autopilot on' : Object.values(sim.player.auto).some(Boolean) ? 'Autopilot on for: ' + Object.keys(sim.player.auto).filter(k => sim.player.auto[k]).join(', ') : 'Autopilot off');
+  if (ok && c.type === 'auto') toast(Object.values(sim.player.auto).every(Boolean) ? 'Autopilot ON' : Object.values(sim.player.auto).some(Boolean) ? 'Autopilot ON for: ' + Object.keys(sim.player.auto).filter(k => sim.player.auto[k]).join(', ') : 'Autopilot OFF');
   if (ok && c.type === 'formation' && !c.auto) toast(`${FORMATIONS[c.key].name}: ${FORMATIONS[c.key].text}`);
   if (ok && c.type === 'retreat') toast(sim.player.recall ? 'Miners recalled to the repair field' : 'Miners back to work');
   if (!ok) sfx.play('nope');
@@ -356,7 +363,7 @@ addEventListener('keydown', (e) => {
   if (k === '`' || (e.shiftKey && k === 'd')) { devToggle(); return; }
   if (mode === 'title' && (k === 'enter' || k === ' ')) { e.preventDefault(); start(false); return; }
   if ((mode === 'runwon' || mode === 'runlost') && k === 'enter') { start(false); return; }
-  if (mode === 'hangar') { if (['1', '2', '3', '4'].includes(k)) chooseReward(+k - 1); else if (k === 'm') hangarAct('merge'); else if (k === 'b') hangarAct('build'); else if (k === 'a') hangarAct('auto'); else if (k === 'enter') leave(); return; }
+  if (mode === 'hangar') { const step = +document.querySelector('.hangar').dataset.step; if (['1', '2', '3', '4'].includes(k)) { if (step === 3) chooseReward(+k - 1); else if (k !== '4') hangarStep(+k); } else if (k === 'm') hangarAct('merge'); else if (k === 'b') hangarAct('build'); else if (k === 'a') hangarAct('auto'); else if (k === 'enter') leave(); return; }
   if (mode === 'map') { const a = availableNodes(run); if (['1', '2'].includes(k) && a[+k - 1]) { chooseNode(run, a[+k - 1].id); sfx.play('jump'); save(); enter(); } return; }
   if (mode === 'lobby' && k === 'escape') { if (vs) lobby(); else setMode('title'); return; }
   if (mode === 'vsend' && k === 'enter') { lobby(); return; }
@@ -434,6 +441,7 @@ function hud(force) {
   put('recall-what', m.recall ? 'Miners to work' : 'Recall miners', 'textContent'); put('recall-sub', m.recall ? 'miners are home' : 'home, repair field', 'textContent');
   $('b-recall').classList.toggle('active', m.recall);
   for (const b of document.querySelectorAll('[data-auto]')) b.classList.toggle('on', !!m.auto[b.dataset.auto]);
+  autoState(m);
   $('b-fighter').classList.toggle('off', m.ore < UNITS.fighter.cost);
   $('b-miner').classList.toggle('off', m.ore < UNITS.miner.cost);
   const mo = mergeOptions(sim);
@@ -506,7 +514,7 @@ function frame(now) {
       if (bot) for (const c of bot(sim)) { const ok = command(sim, c); if (ok && c.type === 'order') ui.orders++; if (ok && c.type === 'overdrive') ui.overdrives++; }
       step(sim);
     }
-    for (const e of sim.events) { fx.onEvent(e, sim); if (mode === 'play') { sfx.onEvent(e); if (e.type === 'ai') toast('AI: ' + e.text); } }
+    for (const e of sim.events) { fx.onEvent(e, sim); if (mode === 'play') { sfx.onEvent(e); if (e.type === 'ai') toast('AI: ' + e.text); if (e.type === 'rescue') toast('No miners left: the hangar builds one for free'); } }
     sim.events.length = 0;
     fx.update(dt); t1 = performance.now();
     if (mode === 'title' && sim.phase !== 'play' && sim.t > sim.tEnd + 4) newGame((Math.random() * 1e6) | 0, 'smart');

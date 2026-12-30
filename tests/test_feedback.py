@@ -77,7 +77,7 @@ def test_mothership_parts_upgrade_with_ore_and_change_the_duel(g):
     assert r['ship']['hull'] == hull0 + 1 and r['ore'] < ore0, r
     assert g.page.locator('[data-part=hull] .pips i.on').count() == 2
     g.shot('hangar-parts')
-    g.key('1'); g.page.click('#hg-go')
+    g.key('3'); g.key('1'); g.page.click('#hg-go')
     g.page.click('.mcol.now .node:not([disabled]) >> nth=0')
     assert g.js('window.__dl.mode()') == 'play'
     hp = next(u['hp'] for u in g.js('window.__dl.units()') if u['kind'] == 'mother')
