@@ -4,7 +4,7 @@
 
 import { kv } from './kv.js';
 
-const KEY = 'deepline.sound', MKEY = 'deepline.music', SKEY = 'deepline.mstyle', FKEY = 'deepline.sfxstyle';
+const KEY = 'deepline.sound', MKEY = 'deepline.music', SKEY = 'deepline.mstyle', FKEY = 'deepline.sfxstyle', VKEY = 'deepline.sfxvol', UKEY = 'deepline.musvol';
 
 // Music styles: tempo, chords (midi), key shift, pad/lead waves, filter, drums on or off.
 export const MUSIC_STYLES = {
@@ -16,9 +16,9 @@ export const MUSIC_STYLES = {
 export const SFX_STYLES = { classic: { name: 'Classic' }, soft: { name: 'Soft' } };
 
 export function makeAudio() {
-  let ctx = null, master = null, noiseBuf = null;
+  let ctx = null, master = null, sfxBus = null, noiseBuf = null, sfxVol = 1, musVol = 1; // volumes 0..1 (PER-350)
   let mstyle = 'classic', sfxStyle = 'classic', muted = false, musicOn = true, musicGain = null, mood = 'calm', nextStep = 0, step16 = 0, timer = 0;
-  const readMuted = () => { muted = kv.get(KEY) === 'off'; musicOn = kv.get(MKEY) !== 'off'; const ms = kv.get(SKEY), fs = kv.get(FKEY); if (MUSIC_STYLES[ms]) mstyle = ms; if (SFX_STYLES[fs]) sfxStyle = fs; if (master) master.gain.value = muted ? 0 : 0.32; syncMusic(); };
+  const readMuted = () => { muted = kv.get(KEY) === 'off'; musicOn = kv.get(MKEY) !== 'off'; const ms = kv.get(SKEY), fs = kv.get(FKEY); if (MUSIC_STYLES[ms]) mstyle = ms; if (SFX_STYLES[fs]) sfxStyle = fs; const vv = (k) => { const n = parseFloat(kv.get(k)); return n >= 0 && n <= 1 ? n : 1; }; sfxVol = vv(VKEY); musVol = vv(UKEY); if (master) master.gain.value = muted ? 0 : 0.32; if (sfxBus) sfxBus.gain.value = sfxVol; syncMusic(); };
   const lastAt = {};   // name -> time it last played (keeps many shots from turning into noise)
   const GAP = { shot: 0.045, hit: 0.05, beam: 0.09, deposit: 0.12, explode: 0.03, spawn: 0.15, order: 0.05, mined: 0.2, launch: 0.06 };
 
@@ -29,6 +29,7 @@ export function makeAudio() {
     master = ctx.createGain(); master.gain.value = muted ? 0 : 0.32;
     const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 6;
     master.connect(comp); comp.connect(ctx.destination);
+    sfxBus = ctx.createGain(); sfxBus.gain.value = sfxVol; sfxBus.connect(master);
     musicGain = ctx.createGain(); musicGain.gain.value = 0; musicGain.connect(master);
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const d = noiseBuf.getChannelData(0); let x = 1;
@@ -45,7 +46,7 @@ export function makeAudio() {
     const t = ctx.currentTime + at, o = ctx.createOscillator(), g = ctx.createGain();
     o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + len);
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
-    o.connect(g); g.connect(master); o.start(t); o.stop(t + len + 0.02);
+    o.connect(g); g.connect(sfxBus); o.start(t); o.stop(t + len + 0.02);
   }
   // ---------- background music: a small sequencer, A minor, 4 chords; the mood sets how many layers play ----------
   // calm = menus (pad + soft bass), play = a duel (adds a slow arpeggio), fight = swarm attacking (drums, faster arp),
@@ -91,7 +92,7 @@ export function makeAudio() {
     if (!ctx) return;
     const on = musicOn && !muted;
     musicGain.gain.cancelScheduledValues(ctx.currentTime);
-    musicGain.gain.setTargetAtTime(on ? 0.5 : 0, ctx.currentTime, 0.4);
+    musicGain.gain.setTargetAtTime(on ? 0.5 * musVol : 0, ctx.currentTime, on ? 0.15 : 0.4);
     if (on && !timer) { nextStep = ctx.currentTime + 0.1; timer = setInterval(tick, 90); }
     if (!on && timer) { clearInterval(timer); timer = 0; }
   }
@@ -101,6 +102,8 @@ export function makeAudio() {
   function nextSfxStyle() { sfxStyle = cycle(SFX_STYLES, sfxStyle); kv.set(FKEY, sfxStyle); play('card'); return SFX_STYLES[sfxStyle].name; }
   function setMusicStyle(k) { if (MUSIC_STYLES[k]) { mstyle = k; STEP = STEP_OF(); kv.set(SKEY, mstyle); if (ctx) nextStep = ctx.currentTime + 0.1; } return MUSIC_STYLES[mstyle].name; }
   function setSfxStyle(k) { if (SFX_STYLES[k]) { sfxStyle = k; kv.set(FKEY, sfxStyle); play('card'); } return SFX_STYLES[sfxStyle].name; }
+  function setSfxVol(v) { sfxVol = Math.min(1, Math.max(0, v)); kv.set(VKEY, String(sfxVol)); if (sfxBus) sfxBus.gain.value = sfxVol; }
+  function setMusicVol(v) { musVol = Math.min(1, Math.max(0, v)); kv.set(UKEY, String(musVol)); syncMusic(); }
   function toggleMusic() { musicOn = !musicOn; kv.set(MKEY, musicOn ? 'on' : 'off'); syncMusic(); return musicOn; }
 
   function noise(len, vol, cutoff, at = 0, endCut = cutoff) {
@@ -109,7 +112,7 @@ export function makeAudio() {
     src.buffer = noiseBuf; src.playbackRate.value = 0.7 + Math.random() * 0.6;
     f.type = 'lowpass'; f.frequency.setValueAtTime(cutoff, t); f.frequency.exponentialRampToValueAtTime(Math.max(60, endCut), t + len);
     g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
-    src.connect(f); f.connect(g); g.connect(master); src.start(t, Math.random() * 0.5); src.stop(t + len + 0.02);
+    src.connect(f); f.connect(g); g.connect(sfxBus); src.start(t, Math.random() * 0.5); src.stop(t + len + 0.02);
   }
 
   const SOUNDS = {
@@ -162,5 +165,5 @@ export function makeAudio() {
     syncMusic();
     return !muted;
   }
-  return { play, onEvent, toggle, unlock, readMuted, setMood, toggleMusic, nextMusicStyle, nextSfxStyle, setMusicStyle, setSfxStyle, get musicStyle() { return mstyle; }, get sfxStyle() { return sfxStyle; }, get music() { return musicOn; }, get mood() { return mood; }, get on() { return !muted; }, get started() { return !!ctx; } };
+  return { play, onEvent, toggle, unlock, readMuted, setMood, toggleMusic, nextMusicStyle, nextSfxStyle, setMusicStyle, setSfxStyle, setSfxVol, setMusicVol, get sfxVol() { return sfxVol; }, get musicVol() { return musVol; }, get musicStyle() { return mstyle; }, get sfxStyle() { return sfxStyle; }, get music() { return musicOn; }, get mood() { return mood; }, get on() { return !muted; }, get started() { return !!ctx; } };
 }
