@@ -48,12 +48,16 @@ export const REPAIR_DRONE = { speed: 95, mend: 15, motherMend: 22, reach: 170, m
 
 // Fleet formations (PER-298, from DarkOrbit's drone formations and Homeworld's stances): one choice, one shape, a trade-off.
 // dmg: what the fighters deal. taken: what they take (below 1 = tougher). near: how close they go to a target (share of weapon range).
+// give: x on what the fighters deal to this kind of target. from: x on what they take from this kind of attacker (PER-318: each formation has a moment).
 export const FORMATIONS = {
-  wall:  { name: 'Wall',  text: 'Line abreast. Takes 20 % less damage, hits 5 % softer.',      dmg: 0.95, taken: 0.8, near: 0.75, hold: 0.6 },
-  spear: { name: 'Spear', text: 'Arrow head. Hits 25 % harder, takes 20 % more damage.',        dmg: 1.25, taken: 1.2, near: 0.55, hold: 0.45 },
-  ring:  { name: 'Ring',  text: 'Circles the mothership, never far from it. Takes 30 % less.', dmg: 1,    taken: 0.7, near: 0.75, hold: 0.6, leash: 100, orbit: 48 },
+  wall:  { name: 'Wall',  text: 'Line abreast. Takes 55 % less from spines. Best against spines.',   dmg: 0.95, taken: 1.0, near: 0.75, hold: 0.6, from: { spine: 0.45 }, best: 'spines' },
+  spear: { name: 'Spear', text: 'Arrow head. Hits 15 % harder, 40 % more on the core. Best against the core.',     dmg: 1.15, taken: 1.2, near: 0.55, hold: 0.45, give: { core: 1.4, spine: 1.15 }, best: 'the core' },
+  ring:  { name: 'Ring',  text: 'Circles the mothership. Takes 20 % less, and 30 % less from drones. Best against swarms.', dmg: 1, taken: 0.8, near: 0.75, hold: 0.6, leash: 100, orbit: 48, give: { drone: 1.3 }, from: { drone: 0.7 }, best: 'swarms' },
 };
 export const FORMATION_KEYS = ['wall', 'spear', 'ring'];
+
+// Swarm telegraph (PER-318): this many seconds before a swarm the game shows where it comes from, how big it is and when it arrives.
+export const TELEGRAPH = { lead: 10 };
 
 // Elite hive drones (PER-298), told apart by colour: amber and violet. Same ship, more health and bite, and a bounty in ore.
 export const ELITES = [
@@ -208,7 +212,7 @@ export function sectorLevel(node, jump, heat = 0) {
 }
 
 // Autopilot (PER-297): the repeating verbs done by the game, slower and plainer than a person.
-export const AUTO = { every: 1.0, manualHold: 6, minersWanted: 4, attackPower: 16, keepAttack: 8, homeDrones: 3, dangerRange: 80 };
+export const AUTO = { every: 1.3, manualHold: 6, minersWanted: 4, attackPower: 16, bossPower: 22, keepAttack: 8, homeDrones: 3, dangerRange: 80 };
 
 // AI chip (PER-294, scenes 5 and 6 of the concept). Level 1: mining and targeting. Level 2: defence, Overdrive timing, merge hints, wishes.
 export const AI = {

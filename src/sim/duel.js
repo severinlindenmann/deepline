@@ -361,9 +361,9 @@ function fire(s, u, target, od) {
   const m = s.mods, mine = u.side === 0 && FIGHTERS.includes(u.kind);
   if (u.kind !== 'mother' && u.kind !== 'spine') { u.face = target.x >= u.x ? 1 : -1; u.aimT = COMBAT.aimTime; }
   const F = FORMATIONS[s.player.formation];
-  const dmg = (mine && m.dmg ? d.dmg * m.dmg : d.dmg) * (mine ? F.dmg : 1) * (u.elite ? ELITES[u.elite].dmg : 1) * (u.kind === 'mother' && m.motherDmg ? m.motherDmg : 1) * (u.side === 1 && s.level.hiveDmg ? s.level.hiveDmg : 1);
+  const dmg = (mine && m.dmg ? d.dmg * m.dmg : d.dmg) * (mine ? F.dmg * ((F.give && F.give[target.kind]) || 1) : 1) * (u.elite ? ELITES[u.elite].dmg : 1) * (u.kind === 'mother' && m.motherDmg ? m.motherDmg : 1) * (u.side === 1 && s.level.hiveDmg ? s.level.hiveDmg : 1);
   if (u.kind === 'mother') { // hitscan beam
-    hurt(s, target, dmg, u.side);
+    hurt(s, target, dmg, u.side, 'mother');
     ev(s, { type: 'beam', x: u.x + 10, y: u.y - 6, tx: target.x, ty: target.y, side: 0 });
     return;
   }
@@ -489,10 +489,10 @@ function separate(s) {
   }
 }
 
-function hurt(s, u, dmg, fromSide) {
+function hurt(s, u, dmg, fromSide, fromKind) {
   if (u.kind === 'core' && s.level.coreShield && s.units.some(o => o.kind === 'spine')) dmg *= s.level.coreShield; // spines guard the core
   if (u.side === 1 && u.kind === 'drone' && fromSide === 0 && s.level.armor) dmg = Math.max(1, dmg - s.level.armor); // armour: small guns lose to it
-  if (u.side === 0 && FIGHTERS.includes(u.kind)) dmg *= FORMATIONS[s.player.formation].taken; // formation: Wall and Ring are tougher, Spear is not
+  if (u.side === 0 && FIGHTERS.includes(u.kind)) dmg *= FORMATIONS[s.player.formation].taken * ((FORMATIONS[s.player.formation].from || {})[fromKind] || 1); // formation: Wall and Ring are tougher, Spear is not
   if (u.shield > 0) { const k = Math.min(u.shield, dmg); u.shield -= k; dmg -= k; }
   u.hp -= dmg; u.flash = 0.12;
   if (u.hp <= 0 && !u.dead) {
@@ -511,11 +511,11 @@ function moveShots(s) {
     for (const u of s.units) {
       if (u.side === sh.side || u.dead) continue;
       if (hypot(u.x - sh.x, u.y - sh.y) < UNITS[u.kind].radius + 2 + (u.elite ? 1 : 0)) {
-        hurt(s, u, sh.dmg, sh.side); sh.life = -1;
+        hurt(s, u, sh.dmg, sh.side, sh.kind); sh.life = -1;
         ev(s, { type: 'hit', x: sh.x, y: sh.y, side: sh.side, kind: sh.kind });
         if (sh.chain) {
           const n = nearestEnemy(s, u, 50, o => o !== u && !o.dead && o.side !== sh.side);
-          if (n) { hurt(s, n, Math.round(sh.dmg * 0.6), sh.side); ev(s, { type: 'chain', x: u.x, y: u.y, tx: n.x, ty: n.y }); }
+          if (n) { hurt(s, n, Math.round(sh.dmg * 0.6), sh.side, sh.kind); ev(s, { type: 'chain', x: u.x, y: u.y, tx: n.x, ty: n.y }); }
         }
         break;
       }
@@ -560,7 +560,7 @@ export function summary(s) {
     harvesters: s.units.filter(u => u.kind === 'harvester').length, enraged: s.hive.enraged, boss: !!s.level.boss,
     drones: s.units.filter(u => u.kind === 'drone').length,
     overdrive: Math.round(s.player.overdrive), odLeft: +s.player.odLeft.toFixed(2), odTotal: +s.player.odTotal.toFixed(2), formation: s.player.formation, rdrones: s.rdrones.length, eliteAlive: s.units.filter(u => u.elite).length,
-    auto: { ...s.player.auto }, order: { ...s.player.order }, recall: s.player.recall, waves: s.hive.waves, nextWave: +s.hive.waveT.toFixed(1),
+    auto: { ...s.player.auto }, order: { ...s.player.order }, recall: s.player.recall, waves: s.hive.waves, nextWave: +s.hive.waveT.toFixed(1), nextWaveSize: Math.round(s.hive.waveSize),
     stats: { ...s.player.stats }, ai: { level: s.mods.ai || 0, hint: s.player.hint && s.player.hint.until > s.t ? s.player.hint.text : '', acts: s.player.aiActs || 0, defending: !!s.player.aiDefending },
   };
 }

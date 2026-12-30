@@ -1,6 +1,6 @@
 import { K } from './palette.js';
 // Draws one frame of a duel into a 640x360 pixel buffer, then scales it up by whole numbers.
-import { WORLD } from '../sim/data.js';
+import { WORLD, TELEGRAPH } from '../sim/data.js';
 import { sprite, rockSprite, glowDot } from './sprites.js';
 import { blit, blitPixel } from './sheet.js';
 import { thruster, thrustClass, THRUST_FRAMES, blast, mergeFlash, beamStrip, beamSpark, repairDrone, BLAST_FRAMES, MERGE_FRAMES, BEAM_FRAMES } from './anim.js';
@@ -227,6 +227,29 @@ export function makeRenderer(screen) {
       }
       g.globalAlpha = 1;
       if (ready) light.push([mo.x, mo.y, K.cyan2, 30]);
+    }
+    // Swarm telegraph (PER-318): in the last seconds before a swarm, a dashed route from the hive core to the mothership,
+    // one square per drone above the core and a bar that drains until they launch.
+    if (mo && s.phase === 'play' && s.hive && !s.hive.enraged) { // (the live duel has no hive)
+      const core = s.units.find(u => u.kind === 'core'), left = s.hive.waveT;
+      if (core && left > 0 && left <= TELEGRAPH.lead && !s.units.some(u => u.kind === 'drone' && u.wave)) {
+        const pulse = 0.55 + 0.45 * Math.sin(t * (left < 3 ? 14 : 7)), n = Math.round(s.hive.waveSize);
+        const dx = mo.x - core.x, dy = mo.y - core.y, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len;
+        g.fillStyle = K.hive9; g.globalAlpha = 0.5 + 0.4 * pulse;
+        for (let d = 28, i = 0; d < len - 30; d += 8, i++) if (((i + (t * 6 | 0)) % 2) === 0) g.fillRect(Math.round(core.x + ux * d), Math.round(core.y + uy * d), 3, 3);
+        g.globalAlpha = 1;
+        // arrow head near the mothership
+        const ax = mo.x - ux * 34, ay = mo.y - uy * 34;
+        g.fillStyle = K.hive10; g.globalAlpha = 0.5 + 0.5 * pulse;
+        for (let k = 0; k < 4; k++) { g.fillRect(Math.round(ax - ux * k * 2 - uy * (3 - k)), Math.round(ay - uy * k * 2 + ux * (3 - k)), 2, 2); g.fillRect(Math.round(ax - ux * k * 2 + uy * (3 - k)), Math.round(ay - uy * k * 2 - ux * (3 - k)), 2, 2); }
+        // count: one square per drone (rows of 8), over the core; countdown bar under it
+        const cols = Math.min(n, 8), rows = Math.ceil(n / 8), w = cols * 7 + 2, x0 = Math.round(core.x - w / 2), y0 = Math.round(core.y - 36 - rows * 7);
+        g.fillStyle = K.ink; g.globalAlpha = 0.85; g.fillRect(x0 - 1, y0 - 2, w + 2, rows * 7 + 8); g.globalAlpha = 1;
+        g.fillStyle = K.hive10;
+        for (let i = 0; i < n; i++) g.fillRect(x0 + 2 + (i % 8) * 7, y0 + (i / 8 | 0) * 7, 5, 5);
+        g.fillStyle = K.hive7; g.fillRect(x0, y0 + rows * 7, Math.max(1, Math.round(w * left / TELEGRAPH.lead)), 3);
+        g.globalAlpha = 1;
+      }
     }
     // shots
     for (const b of s.shots) {
