@@ -654,6 +654,306 @@
     #toast { bottom: 196px; } .screen { padding-top: 58px; } #pressure { position: static; justify-items: start; margin-top: 6px; } #pressure-n { font-size: 22px; }
     #map { padding-left: 0; } #map-you { display: none; } .mcol { gap: 14px; padding: 6px 0; } .part small { font-size: 15px; }
   }
+  /* ===================== PER-317: one slim command bar =====================
+     One plate, no boxes inside it, thin dividers. Costs carry an ore icon. What you cannot pay is dimmed, never red. */
+  #turn { display: none !important; }
+  #actions { align-items: center; gap: 0; padding: 6px 8px; background: var(--plum); outline: 2px solid var(--edge); outline-offset: -2px; --c: 10px;
+    clip-path: polygon(var(--c) 0, 100% 0, 100% calc(100% - var(--c)), calc(100% - var(--c)) 100%, 0 100%, 0 var(--c)); filter: drop-shadow(0 6px 0 rgba(0,0,0,.45)); }
+  #actions .grp, #actions #b-od { background: none; outline: 0; clip-path: none; filter: none; min-height: 0; padding: 0 14px; border-left: 2px solid var(--edge); }
+  #actions > :first-child { border-left: 0; padding-left: 4px; }
+  #actions .gt { font: 600 11px var(--H); letter-spacing: .14em; text-transform: uppercase; color: var(--dust); }
+  #g-fighters, #g-miners { grid-template-columns: auto; grid-template-rows: auto auto; row-gap: 4px; }
+  #g-fighters .gt, #g-miners .gt { grid-column: 1; grid-row: 1; }
+  #g-fighters .cnt, #g-miners .cnt { grid-column: 1; grid-row: 1; justify-self: end; margin: 0; gap: 8px; }
+  #g-fighters .cnt small, #g-miners .cnt small { display: none; } .cnt img { height: 14px; } .cnt b { font-size: 15px; }
+  #queue { display: none; }
+  .chips2 { grid-column: 1; grid-row: 2; display: flex; gap: 6px; margin: 0; }
+  #actions .chips2 .act, #actions #b-auto { background: none; border-radius: 0; height: 32px; min-width: 0; padding: 0 8px; gap: 6px; border-bottom: 2px solid var(--edge); }
+  #actions .chips2 .act b { font-size: 14px; } #actions .chips2 .act small { font-size: 14px; display: inline-flex; align-items: center; }
+  #actions .chips2 .act:not(.off):hover, #actions #b-auto:hover { background: rgba(255,243,208,.06); transform: none; }
+  #actions .chips2 .act kbd { margin-left: 2px; }
+  #b-fighter small::before, #b-miner small::before, #hg-build small::before { content: ""; width: 9px; height: 9px; margin-right: 5px; background: var(--ore); flex: none; display: inline-block; }
+  #actions .chips2 .act.off, #hg-build.off, .hg-acts .act.off { opacity: .4; } #actions .chips2 .act.off small, .hg-acts .act.off small { color: var(--dust) !important; }
+  #b-merge:not(.off) { box-shadow: none !important; border-bottom-color: var(--gold) !important; }
+  #b-recall.active { box-shadow: none !important; border-bottom-color: #7dffb0 !important; }
+  #b-od { width: auto; min-width: 150px; grid-template-columns: 36px 1fr; grid-template-rows: auto auto; align-items: center; column-gap: 8px; }
+  #b-od .ring { grid-row: 1 / span 2; width: 34px; height: 34px; } #b-od .ring > span { width: 22px; height: 22px; } #b-od b { font-size: 15px; } #b-od small { font-size: 13px; } #b-od kbd { display: none; }
+  #b-od.ready { box-shadow: none; } #b-od.ready b { color: var(--gold); } #b-od.off { opacity: .55; }
+  #formbox .gt { display: none; } #formbox .row { display: flex; gap: 4px; margin: 0; } #fm-text { display: none; }
+  #actions .fm { background: none; border: 0; border-bottom: 2px solid var(--edge); min-width: 54px; min-height: 40px; display: grid; justify-items: center; align-content: center; gap: 0; padding: 2px 6px; }
+  #actions .fm b { font-size: 11px; } #actions .fm.on { border-bottom-color: var(--gold); color: var(--cream); background: rgba(255,243,208,.07); } #actions .fm kbd { display: none; }
+  #g-auto .gt { display: none; }
+  #g-auto { display: flex; align-items: center; gap: 8px; } #autobox { display: grid; grid-template-columns: auto auto; gap: 2px 8px; margin: 0; }
+  #autobox button { border: 0; padding: 1px 2px; font: 600 11px var(--H); color: var(--dust); } #autobox button.on { color: #7dffb0; box-shadow: none !important; text-decoration: underline; }
+  #actions #b-auto { min-width: 100px; justify-content: center; } #actions #b-auto small { display: none; }
+  #actions #b-auto.on { border-bottom-color: #7dffb0; }
+  #objective .hull { display: none; }
+  #actions kbd { display: none !important; } #b-recall small { display: none !important; } #b-merge small { font-size: 12px; color: var(--dust); }
+  #actions .grp, #actions #b-od { padding: 0 10px; } #b-od { min-width: 0; } #b-od small { white-space: nowrap; font-size: 12px; } #b-od b { white-space: nowrap; }
+  #actions #b-auto { min-width: 0; } #g-fighters .cnt, #g-miners .cnt { justify-self: start; }
+  #g-fighters, #g-miners { grid-template-columns: auto 1fr; column-gap: 10px; }
+  #g-fighters .cnt, #g-miners .cnt { grid-column: 2; justify-self: end; } .chips2 { grid-column: 1 / -1 !important; }
+  /* phones, both ways round: the same bar as a grid, field above it */
+  @media (max-width: 760px), (max-height: 520px) {
+    #actions { display: grid; grid-template-columns: repeat(12, 1fr); gap: 4px 4px; padding: 6px; width: 100%; max-width: none; }
+    #actions .grp, #actions #b-od { border-left: 0; padding: 0; min-width: 0; width: auto; flex: none; }
+    #g-fighters, #g-miners, #formbox, #g-auto { display: contents; }
+    #actions .gt { display: none; }
+    #g-fighters .cnt { grid-column: 1 / 9; grid-row: 1; justify-self: start; } #g-miners .cnt { grid-column: 9 / 13; grid-row: 1; justify-self: end; }
+    #g-fighters .cnt small, #g-miners .cnt small { display: inline; font-size: 10px; } #g-miners .cnt small { display: inline; }
+    .cnt { margin: 0; gap: 8px; } .cnt img { height: 13px; } .cnt b { font-size: 15px; }
+    .chips2 { display: contents; }
+    #actions .chips2 .act { grid-row: 2; height: 46px; justify-content: center; flex-direction: column; gap: 0; padding: 0 2px; line-height: 1.1; align-items: center; }
+    #b-fighter { grid-column: 1 / 4; } #b-merge { grid-column: 4 / 7; } #b-miner { grid-column: 7 / 10; } #b-recall { grid-column: 10 / 13; }
+    #actions .chips2 .act b { font-size: 14px; } #actions .chips2 .act small { font-size: 12px; } #actions .chips2 #b-fighter small, #actions .chips2 #b-miner small { display: inline-flex !important; } #actions .chips2 #b-merge small, #actions .chips2 #b-recall small { display: none !important; }
+    #b-recall #recall-what { font-size: 13px; }
+    #b-od { grid-column: 1 / 4; grid-row: 3; height: 46px; grid-template-columns: 30px 1fr; column-gap: 4px; padding: 0 2px; } #b-od .ring { width: 28px; height: 28px; } #b-od .ring > span { width: 18px; height: 18px; }
+    #b-od b { font-size: 12px; } #b-od small { font-size: 10px; }
+    #formbox .row { grid-column: 4 / 10; grid-row: 3; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; height: 46px; }
+    #actions .fm { min-width: 0; min-height: 0; height: 46px; } #actions .fm b { display: block; font-size: 11px; }
+    #g-auto #b-auto { grid-column: 10 / 13; grid-row: 3; height: 46px; width: auto; }
+    #autobox { display: none; }
+    #b-auto.on ~ #autobox, #g-auto:has(#b-auto.on) #autobox { display: grid; grid-template-columns: repeat(4, auto); position: absolute; right: 6px; bottom: calc(100% + 6px); background: var(--plum); outline: 2px solid var(--edge); padding: 4px 8px; gap: 10px; }
+    #autobox button { min-height: 32px; font-size: 13px; }
+    #top { flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+    #corebox { order: 1; flex: 1 1 0; padding: 0; } #core-label { font-size: 12px; } #wave { font-size: 12px; margin-top: 2px; }
+    #res::after, #res::before { display: none !important; } #res .lbl { font-size: 9px; letter-spacing: .08em; margin-right: 0 !important; }
+    #res { order: 2; background: none; outline: 0; clip-path: none; box-shadow: none; padding: 0; display: flex; gap: 10px; } #res > div { padding: 0; } #res b { font-size: 20px; }
+    #objective { order: 3; width: 100%; flex: none; padding: 5px 10px; background: rgba(27,21,48,.78); } #obj-name { display: none; } #obj-text { font-size: 12px; margin: 0; }
+  }
+  @media (max-height: 520px) and (min-width: 700px) {
+    #actions { grid-template-columns: repeat(24, 1fr); }
+    #g-fighters .cnt { grid-column: 1 / 13; } #g-miners .cnt { grid-column: 13 / 19; justify-self: start; }
+    #b-fighter { grid-column: 1 / 5; } #b-merge { grid-column: 5 / 8; } #b-miner { grid-column: 8 / 11; } #b-recall { grid-column: 11 / 14; }
+    #actions .chips2 .act { grid-row: 2; height: 44px; } #b-od { grid-column: 14 / 17; grid-row: 2; height: 44px; } #formbox .row { grid-column: 17 / 22; grid-row: 2; height: 44px; } #actions .fm { height: 44px; }
+    #g-auto #b-auto { grid-column: 22 / 25; grid-row: 2; height: 44px; }
+    #top { flex-wrap: nowrap; } #objective { order: 0; width: 250px; } #corebox { order: 1; } #res { order: 2; }
+  }
+  /* ===================== PER-317: hangar on one screen =====================
+     Fleet, parts and cards side by side, one big Next sector button. Auto hangar is the gold default action. */
+  #hg-steps, #hg-next, #hg-ship, .hg-explain, #hg-res span { display: none !important; }
+  .card-main.wide.hangar { width: min(1120px, 100%); padding: 14px 22px 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); column-gap: 18px; align-content: start; }
+  .hangar > .hg-head { grid-column: 1 / -1; align-items: center; } .hg-head h2 { font-size: 30px; margin: 0; }
+  .hangar .hg-grid { display: contents; }
+  .hangar .hg-grid > .sec, .hangar > .sec:not([hidden]) { display: block !important; margin: 0; padding: 0; }
+  .hangar .hg-grid > .sec:nth-child(1) { grid-column: 1; grid-row: 2; }
+  .hangar .hg-grid > .sec:nth-child(2) { grid-column: 1; grid-row: 3; margin-top: 10px; }
+  .hangar .hg-grid > #hg-net-sec { grid-column: 1; grid-row: 4; margin-top: 10px; }
+  .hangar > .ai-wish:not([hidden]) { grid-column: 1 / -1; grid-row: 5; margin-top: 10px; padding: 8px 12px; background: var(--ink); }
+  .hangar > .sec:not(.ai-wish) { grid-column: 2; grid-row: 2 / span 3; }
+  .hangar .foot { grid-column: 1 / -1; grid-row: 6; position: sticky; bottom: 0; margin: 12px -22px 0; padding: 12px 22px 16px; }
+  .hangar .foot #hg-go { display: block !important; width: 100%; font-size: 22px; padding: 16px 0; min-height: 56px; }
+  .hangar .foot #hg-go:disabled { opacity: .55; background: var(--plum2); color: var(--parch); }
+  .sec-t { margin-bottom: 6px; }
+  .hg-res { margin: 0 0 8px; gap: 22px; } .hg-res b { font-size: 22px; }
+  #hg-fleet { display: flex; gap: 6px; } #hg-fleet .mk { padding: 6px 4px; } #hg-fleet .mk img { height: 28px; } #hg-fleet .mk b { font-size: 22px; }
+  .hg-acts { grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; } .hg-acts #hg-auto { grid-column: 1 / -1; order: -1; background: var(--gold); min-height: 48px; }
+  #hg-auto b, #hg-auto small { color: var(--ink) !important; } #hg-auto small { font-size: 13px; } #hg-auto kbd { background: rgba(0,0,0,.15); color: var(--ink); }
+  .hg-acts .act { min-height: 44px; } .hg-acts .act small { font-size: 12px; }
+  #hg-parts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } .part { padding: 7px 9px; row-gap: 1px; } .part small { font-size: 14px; } .part b { font-size: 12px; } .part em { font-size: 12px; grid-column: 1 / -1; }
+  #hg-net .ob { padding: 2px 0; }
+  .hangar #rewards { grid-template-columns: repeat(3, 1fr); gap: 12px; } .hangar #rewards.four { grid-template-columns: repeat(2, 1fr); } .hangar #rewards .card { min-height: 0; grid-template-rows: 110px auto 1fr auto; }
+  .hangar #rewards .card:nth-child(n) { transform: none; } .hangar #rewards .card b { font-size: 19px; } .hangar #rewards .card > span:not(.art) { font-size: 14px; }
+  .hangar #rewards .card kbd { display: none !important; } .hangar > .sec.done #rewards { opacity: 1; }
+  @media (max-width: 760px), (max-height: 520px) {
+    .card-main.wide.hangar { display: block; padding: 10px 12px 0; } .hg-head { gap: 6px; } .hg-head h2 { font-size: 22px; }
+    #hg-stats.stats { display: none; } .sec-t { font-size: 15px; margin: 8px 0 4px; } #hg-sub { font-size: 12px; }
+    .hg-res { gap: 14px; } .hg-res b { font-size: 17px; }
+    #hg-fleet .mk img { height: 22px; } #hg-fleet .mk b { font-size: 17px; } #hg-fleet .mk { display: flex; align-items: center; justify-content: center; gap: 6px; } #hg-fleet .mk span { font-size: 11px !important; }
+    #hg-parts .part em { display: none; } .part { padding: 5px 8px; }
+    .hangar #rewards, .hangar #rewards.four { grid-template-columns: 1fr; gap: 6px; }
+    .hangar #rewards .card { grid-template-rows: auto; grid-template-columns: 64px 1fr; grid-template-areas: "a b" "a t" "a s"; justify-items: start; text-align: left; padding: 6px 8px; gap: 0 10px; min-height: 0; }
+    .hangar #rewards .card .art { grid-area: a; height: 56px; width: 64px; align-self: center; } .hangar #rewards .card b { grid-area: b; margin: 0; font-size: 16px; } .hangar #rewards .card > span:not(.art) { grid-area: t; font-size: 12px; padding: 0; line-height: 1.2; } .hangar #rewards .card small { grid-area: s; display: none; }
+    .hangar .foot { margin: 8px -12px 0; padding: 8px 12px 10px; } .hangar .foot #hg-go { font-size: 18px; padding: 12px 0; min-height: 48px; }
+  }
+  @media (max-height: 520px) and (min-width: 700px) {
+    .card-main.wide.hangar { display: grid; grid-template-columns: 1fr 1.3fr; column-gap: 12px; padding: 8px 12px 0; } #hg-parts .part small { font-size: 12px; } .hg-head h2 { font-size: 18px; }
+    .hangar #rewards { grid-template-columns: 1fr; } .hangar .foot { margin: 6px -12px 0; padding: 6px 12px 8px; } .hangar .foot #hg-go { min-height: 40px; padding: 8px 0; font-size: 16px; }
+    .hg-acts { grid-template-columns: 1fr 1fr 1fr; } .hg-acts #hg-auto { grid-column: 1 / -1; min-height: 38px; } .hg-acts .act { min-height: 40px; } .hg-acts .act small { display: none; } .hg-acts #hg-auto small { display: none; }
+    .hangar #rewards .card { grid-template-columns: 56px 1fr; } .hangar #rewards .card .art { width: 56px; height: 44px; }
+    .hg-fleet, #hg-fleet { display: flex; } .hg-res { display: none; } #hg-parts { grid-template-columns: 1fr 1fr; } #hg-net-sec { display: none !important; }
+  }
+  [data-screen=hangar] { padding-top: 56px; } .hg-head { margin-bottom: 4px; } #hg-stats.stats div { padding: 3px 10px; } #hg-stats.stats b { font-size: 16px; } #hg-stats.stats span { font-size: 11px; }
+  #hg-parts .part b { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); } #hg-parts .part { position: relative; } #hg-parts .part em { font-size: 13px; line-height: 1.2; }
+  .hangar > .sec:not(.ai-wish):not([hidden]) { display: flex !important; flex-direction: column; } .hangar #rewards { flex: 1; align-items: stretch; margin-bottom: 4px; }
+  .hangar #rewards .card { grid-template-rows: minmax(110px, 1fr) auto auto auto; } .hangar #map-cards2 { margin-top: 4px; }
+  @media (max-width: 760px), (max-height: 520px) { [data-screen=hangar] { padding-top: 46px; } .hangar > .sec:not(.ai-wish):not([hidden]) { display: block !important; } }
+  .card-main.wide.hangar { max-height: calc(100vh - 58px); overflow-y: auto; }
+  .hangar .hg-head { gap: 4px 14px; } #hg-stats.stats { gap: 4px; } #hg-stats.stats div { padding: 1px 8px; background: none; display: flex; flex-direction: row; gap: 6px; align-items: baseline; } #hg-stats.stats b { font-size: 15px !important; } #hg-stats.stats span { order: 0; font-size: 12px !important; }
+  .hangar .hg-head h2 { font-size: 26px; } .hg-res { margin: 0 0 6px; } .hg-res b { font-size: 19px; } #hg-fleet .mk { padding: 3px 4px; } #hg-fleet .mk img { height: 22px; } #hg-fleet .mk b { font-size: 18px; }
+  .hg-acts .act { min-height: 40px; padding: 4px 10px 4px 8px; } .hg-acts #hg-auto { min-height: 44px; } .hg-acts .act img { width: 30px; }
+  .hangar .foot { margin-top: 8px; padding: 8px 22px 12px; } .hangar .foot #hg-go { min-height: 50px; padding: 12px 0; font-size: 20px; }
+  .hangar #rewards .card .art { height: auto; min-height: 110px; } .hangar #rewards .card { min-height: 0; }
+  @media (max-width: 760px), (max-height: 520px) {
+    .card-main.wide.hangar { max-height: calc(100vh - 50px); } .hg-head { display: block; } #hg-sub { display: inline; margin-right: 8px; } .hg-head > div { display: flex; align-items: baseline; gap: 10px; }
+    .hangar .hg-grid > .sec:nth-child(1) .sec-t, .hangar > .sec:not(.ai-wish) .sec-t { margin: 6px 0 3px; } .hg-res { margin-bottom: 4px; } .hg-res b { font-size: 16px; }
+    .hg-acts { gap: 4px; margin-top: 4px; } .hg-acts .act { min-height: 38px; } .hg-acts #hg-auto { min-height: 42px; } .hg-acts .act img { width: 24px; } .hg-acts .act b { font-size: 15px; }
+    .hg-acts .act small { font-size: 11px; } #hg-merge small { display: none; }
+    #hg-parts .part { padding: 3px 7px; } #hg-parts .part small { font-size: 13px; } #hg-parts .part em { display: block; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+    #hg-net-sec .sec-t em { display: none; } #hg-net .ob { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 0; } #hg-net .ob button { min-height: 34px; padding: 4px 12px; }
+    .hangar #rewards .card .art { height: 52px !important; min-height: 0; width: 64px; }
+  }
+  @media (max-width: 760px), (max-height: 520px) {
+    .hangar #rewards .card, .hangar #rewards .card:nth-child(n) { grid-template-rows: auto auto auto !important; }
+    #sound-top .pick { display: none; }
+  }
+  /* ===================== PER-317: the map as a star chart ===================== */
+  #map { background: repeating-linear-gradient(0deg, rgba(138,116,160,.09) 0 1px, transparent 1px 44px), repeating-linear-gradient(90deg, rgba(138,116,160,.09) 0 1px, transparent 1px 44px); outline: 2px solid var(--edge); outline-offset: 0; margin-top: 10px; }
+  #map::before { content: ""; position: absolute; right: 0; top: 0; bottom: 0; width: calc(var(--pr, 0) * 1%); min-width: 6%; pointer-events: none; z-index: 0;
+    background: radial-gradient(ellipse at 100% 50%, rgba(255,90,138,.38), rgba(255,90,138,.12) 55%, rgba(255,90,138,0) 100%); }
+  #map::after { content: "HIVE"; position: absolute; right: 8px; bottom: 4px; font: 600 11px var(--H); color: var(--hive); opacity: .7; }
+  #map > .mcol { position: relative; z-index: 1; } #map-lines { z-index: 1; }
+  .mcol .lbl { font-variant: small-caps; }
+  #map-note { display: none; } #net-line { text-align: left; font-size: 13px; margin-top: 8px; } #net { justify-content: flex-start; }
+  @media (max-width: 760px) and (min-height: 521px) {
+    #map { flex-direction: row !important; padding-left: 0; min-height: 0; height: 330px; padding-top: 22px; gap: 0; }
+    #map-you { display: grid !important; left: 2px; top: auto; bottom: 4px; transform: none; } #map-you img { width: 44px; } #map-you span { display: none; }
+    .mcol { gap: 14px; padding: 0 2px; flex: 1; justify-content: space-around; min-width: 0; align-items: center; }
+    .mcol .lbl { font-size: 10px; text-align: center; position: absolute; top: -18px; left: 0; right: 0; }
+    .node { min-width: 0; min-height: 0; } .node b { font-size: 11px !important; line-height: 1.1; } .mcol.now .node b { font-size: 12px !important; }
+    .node .pl { width: 30px !important; height: 30px !important; } .mcol.now .node .pl { width: 46px !important; height: 46px !important; }
+    .mcol.now .node .tag { display: none; } #pressure { position: absolute; top: 4px; right: 10px; margin: 0; } #map-title { font-size: 22px; }
+  }
+  /* ===================== PER-317: end screens with your fleet ===================== */
+  .end-fleet { flex-direction: column; gap: 8px; margin: 14px 0 6px; } .end-fleet .ef-row { display: flex; justify-content: center; align-items: center; gap: 6px; max-width: 100%; }
+  .end-fleet .ef-row img { image-rendering: pixelated; min-width: 0; } .fleet-cap { font: 600 16px var(--H); color: var(--cream); text-align: center; }
+  .rankup .saved { color: #7dffb0; font-weight: 600; } #lost-retry { margin-top: 12px; }
+  [data-screen=runlost] #lost-retry:not([hidden]) + [data-again] { background: var(--plum2); color: var(--cream); }
+  @media (max-width: 760px) { .end-fleet .ef-row img { height: auto; max-width: 14%; } .fleet-cap { font-size: 14px; } .mcol.now .node.boss .tag { display: none; } }
+  [data-screen=runwon] .card-main, [data-screen=runlost] .card-main { width: min(900px, 100%); }
+  @media (max-width: 760px) and (min-height: 521px) {
+    .hangar .hg-grid > .sec:nth-child(1) > .sec-t, .hangar .hg-grid > .sec:nth-child(2) > .sec-t { display: none; }
+    .hangar .hg-grid > .sec:nth-child(2) { margin-top: 6px; } #hg-net-sec .sec-t { margin: 4px 0 0; font-size: 13px; }
+    .hangar > .sec:not(.ai-wish) > .sec-t { margin: 4px 0 3px; }
+  }
+  @media (max-width: 760px) and (min-height: 521px) {
+    #hg-net { max-height: 74px; overflow-y: auto; } .hangar #rewards .card { padding-top: 4px !important; padding-bottom: 4px !important; } .hangar .foot { padding-bottom: 8px; }
+  }
+  /* ===================== PER-317 polish: every label inside its box, the same press feel everywhere ===================== */
+  #actions #b-auto { border: 0 !important; border-bottom: 2px solid var(--edge) !important; box-shadow: none !important; background: none; min-width: 112px; padding: 0 12px; white-space: nowrap; justify-content: center; }
+  #actions #b-auto b { font: 600 15px var(--H); letter-spacing: .02em; color: var(--parch); white-space: nowrap; }
+  #actions #b-auto.on { border-bottom-color: #7dffb0 !important; background: rgba(125,255,176,.08); } #actions #b-auto.on b { color: #7dffb0; }
+  #actions #b-auto.full { background: rgba(125,255,176,.16); } #actions #b-auto.full b { color: #7dffb0; }
+  #autobox button { text-decoration: none !important; display: inline-flex; align-items: center; gap: 4px; }
+  #autobox button::before { content: ""; width: 6px; height: 6px; background: var(--edge); flex: none; } #autobox button.on::before { background: #7dffb0; }
+  #actions .act b, #actions .act small, #b-od b, #b-od small, .fm b { white-space: nowrap; }
+  /* press feel: every bar button sinks a little when pressed, on touch too */
+  #actions .chips2 .act:not(.off):active, #actions #b-auto:active, #actions .fm:active, #b-od:not(.off):active, .hg-acts .act:not(.off):active, .part:not(.off):active, #autobox button:active { transform: translateY(1px) scale(.97); }
+  #actions .chips2 .act, #actions #b-auto, #actions .fm, #b-od, #autobox button { transition: transform .08s, background .15s, border-color .15s, color .15s, opacity .2s; }
+  #b-od.ready .ring { animation: odready 1s ease-in-out infinite alternate; } @keyframes odready { from { filter: brightness(1); } to { filter: brightness(1.5) drop-shadow(0 0 4px #5ef0f0); } }
+  #map::before { animation: hivebreath 4s ease-in-out infinite alternate; } @keyframes hivebreath { from { opacity: .75; } to { opacity: 1; } }
+  .hangar #rewards .card { transition: transform .12s, outline-color .15s; } .hangar #hg-go:not(:disabled) { animation: goready .5s ease-out 1; } @keyframes goready { 0% { transform: scale(.96); } 60% { transform: scale(1.02); } 100% { transform: none; } }
+  @media (max-width: 760px), (max-height: 520px) {
+    #actions #b-auto { min-width: 0; padding: 0 4px; } #actions #b-auto b { font-size: 13px; }
+    #actions #b-recall b, #actions #b-recall #recall-what { white-space: normal; text-align: center; font-size: 13px; line-height: 1.1; }
+    #b-od small { font-size: 10px; } #b-od b { font-size: 12px; }
+  }
+  @media (max-height: 520px) and (min-width: 700px) {
+    #b-od { grid-template-columns: 26px 1fr; } #b-od .ring { width: 24px; height: 24px; } #b-od .ring > span { width: 16px; height: 16px; }
+    #formbox .row { grid-column: 17 / 21; } #g-auto #b-auto { grid-column: 21 / 25; } #b-od { grid-column: 14 / 17; }
+    /* landscape phone: map, end screens, title fit in the screen height */
+    [data-screen=map] .card-main.wide { padding: 4px 14px; } #map-sub { display: none; } #map-title { font-size: 18px; } #pressure { top: 6px; right: 14px; } #pressure-n { font-size: 18px; }
+    #map { min-height: 0; height: calc(100vh - 92px); padding-left: 64px; margin-top: 4px; } #map-you img { width: 52px; } #map-you span { display: none; }
+    .mcol { gap: 6px; } .node .pl { width: 28px !important; height: 28px !important; } .mcol.now .node .pl { width: 40px !important; height: 40px !important; } .node b { font-size: 12px !important; } .mcol.now .node b { font-size: 14px !important; } .node .tag { font-size: 10px !important; line-height: 14px !important; } .mcol .lbl { font-size: 10px; }
+    #net-line, #net, #map-cards { display: none; }
+    [data-screen=runwon], [data-screen=runlost] { padding-top: 6px; } [data-screen=runwon] .card-main, [data-screen=runlost] .card-main { padding: 4px 12px; }
+    [data-screen=runwon] h2, [data-screen=runlost] h2 { font-size: 22px; line-height: 1.1; } .end-fleet { margin: 4px 0 0; gap: 2px; } .end-fleet .ef-row img { max-height: 30px; width: auto; } .fleet-cap { font-size: 13px; }
+    .stats b { font-size: 18px !important; } .stats { gap: 2px 26px; margin-top: 4px; } .rankup { margin-top: 2px; font-size: 13px; } .tip { margin-top: 4px; padding: 4px 10px; font-size: 13px; }
+    #won-cards, [data-screen=runwon] .lbl { display: none !important; } [data-screen=runwon] .go, [data-screen=runlost] .go { margin-top: 6px; min-height: 40px; padding: 8px 24px; }
+    .title .sub { display: none; } .title h2 { display: none; } .cta { margin-top: 6px; } .pilot { margin-top: 6px; }
+  }
+  /* the AI chip's wish is a question that must be answered: on phones it comes up as a dialog over the hangar */
+  @media (max-width: 760px), (max-height: 520px) {
+    .hangar > .ai-wish:not([hidden]) { position: fixed; z-index: 30; left: 10px; right: 10px; top: 50%; transform: translateY(-50%); max-width: 520px; margin: 0 auto; padding: 12px 14px; background: var(--plum); outline: 2px solid var(--gold); filter: drop-shadow(0 10px 0 rgba(0,0,0,.6)); max-height: calc(100vh - 20px); overflow-y: auto; }
+    .ai-wish .wish-btns .act { min-height: 44px; flex: 1 1 140px; }
+  }
+  #actions #g-auto { width: auto !important; min-width: 0; flex: none; }
+  #actions .chips2 .act, #b-od, #actions .fm { flex-shrink: 0; }
+  @media (min-width: 761px) and (max-width: 1279px) and (min-height: 521px) { #actions { zoom: .78; } }
+  @media (min-width: 1000px) and (max-width: 1279px) and (min-height: 521px) { #actions { zoom: .8; } }
+  @media (min-width: 1150px) and (max-width: 1279px) and (min-height: 521px) { #actions { zoom: .9; } }
+  @media (max-width: 380px) { #b-od small { display: none !important; } #b-od { grid-template-columns: 22px 1fr !important; column-gap: 3px !important; } #b-od .ring { width: 22px !important; height: 22px !important; } #b-od .ring > span { width: 14px !important; height: 14px !important; } #b-od b { font-size: 11px !important; } }
+  /* the AI chip's wish must be answered: a dialog over the hangar on every screen */
+  #hg-wish:not([hidden]) { position: fixed; z-index: 30; left: 12px; right: 12px; top: 50%; transform: translateY(-50%); width: auto; max-width: 620px; margin: 0 auto; padding: 14px 16px; background: var(--plum); outline: 2px solid var(--gold); filter: drop-shadow(0 10px 0 rgba(0,0,0,.6)); max-height: calc(100vh - 24px); overflow-y: auto; animation: wishIn .25s ease-out both; }
+  @keyframes wishIn { from { opacity: 0; transform: translateY(-46%); } to { opacity: 1; transform: translateY(-50%); } }
+  #hg-wish:not([hidden]) { box-shadow: 0 0 0 100vmax rgba(4,5,11,.66) !important; font: 15px var(--B); color: var(--parch); }
+  body:not([data-mode=hangar]) #hg-wish { display: none !important; }
+  #hg-wish .sec-t { font: 600 18px var(--H); color: var(--cream); } #hg-wish .sec-t i { display: none; } #hg-wish .wish-say { margin: 8px 0 12px; }
+  #hg-wish .wish-btns .act { all: unset; box-sizing: border-box; cursor: pointer; flex: 1 1 160px; padding: 10px 12px; background: var(--ink); border-radius: 3px; min-height: 52px; display: block; }
+  #hg-wish .wish-btns .act b { display: block; font: 600 16px var(--H); color: var(--cream); } #hg-wish .wish-btns .act small { display: block; color: var(--parch); font-size: 13px; margin-top: 2px; }
+  #hg-wish #wish-yes:not(.off) { box-shadow: inset 0 0 0 2px var(--gold) !important; } #hg-wish .act.off { opacity: .45; } #hg-wish .act:not(.off):hover { background: #17122a; }
+  /* cards keep their art size; the Next sector bar is solid so nothing shows through it */
+  .hangar #rewards { flex: none; align-items: start; } .hangar #rewards .card { grid-template-rows: 120px auto 1fr auto; } .hangar #rewards .card .art { height: 120px; min-height: 0; }
+  .hangar .foot { background: var(--plum) !important; border-top: 2px solid var(--edge) !important; }
+  @media (min-width: 761px) and (max-width: 1150px) { #hg-merge small { display: none; } #hg-parts .part em { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #hg-parts .part small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .hangar #rewards .card { grid-template-rows: 90px auto 1fr auto; } .hangar #rewards .card .art { height: 90px; } }
+  @media (max-height: 680px) and (min-width: 761px) { .hangar #rewards .card { grid-template-rows: 84px auto 1fr auto; } .hangar #rewards .card .art { height: 84px; } .hangar .card > span:not(.art) { font-size: 13px !important; } #hg-fleet .mk img { height: 18px; } .hg-res { display: none; } }
+  @media (max-width: 760px), (max-height: 520px) {
+    #hg-parts .part { grid-template-columns: minmax(0, 1fr) auto; } #hg-parts .part small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; display: block; font-size: 13px; }
+    #hg-parts .part small::before { display: inline-block; vertical-align: 1px; margin-right: 6px; } .part .pips { gap: 2px; display: flex; align-self: center; } .part .pips i { width: 7px; height: 7px; }
+    #hg-net .ob span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1; } #hg-net .ob small { display: none; }
+  }
+  @media (max-width: 760px) and (max-height: 780px) and (min-height: 521px) {
+    .hg-res { display: none; } #hg-fleet .mk { padding: 2px 4px; } .hangar #rewards .card .art { height: 44px !important; width: 54px; } .hangar #rewards .card { grid-template-columns: 54px 1fr; }
+    .hg-acts .act, .hg-acts #hg-auto { min-height: 38px; }
+  }
+  @media (max-height: 520px) and (min-width: 700px) {
+    [data-screen=hangar] { padding-top: 6px; } .card-main.wide.hangar { max-height: calc(100vh - 12px); padding-top: 6px; }
+    .hangar .foot { margin: 4px -12px 0; padding: 4px 12px 6px; }
+    .hangar .foot #hg-go { min-height: 38px; padding: 6px 0; font-size: 15px; }
+    .hangar .hg-head h2 { font-size: 18px; } .hangar .hg-grid > .sec:nth-child(1) > .sec-t { display: none; } .hangar > .sec:not(.ai-wish) > .sec-t { margin: 0 0 3px; font-size: 14px; }
+    #hg-parts .part em { display: none !important; } #hg-parts .part { padding: 4px 8px; min-height: 32px; }
+    .hangar .hg-grid > .sec:nth-child(2) .sec-t em { display: none; }
+    .hangar #rewards .card { padding: 3px 8px !important; } .hangar #rewards .card .art { height: 40px !important; width: 52px; }
+  }
+  #autobox button { background: none !important; padding: 2px 4px; }
+  @media (max-width: 380px) { #b-od b { grid-row: 1 / span 2; align-self: center; } }
+
+  /* ===================== PER-333: in-run overlays (star map G, inventory I) ===================== */
+  #ovbtns { display: flex; padding: 0; } #ovbtns button { all: unset; cursor: pointer; display: grid; align-content: center; justify-items: center; gap: 2px; min-width: 76px; min-height: 48px; padding: 4px 10px; border-left: 2px solid var(--edge); font: 600 13px var(--H); color: var(--cream); }
+  #ovbtns button:first-child { border-left: 0; } #ovbtns button:hover, #ovbtns button.on { background: rgba(255,243,208,.09); } #ovbtns button.on { box-shadow: inset 0 -3px 0 var(--gold); }
+  #ovbtns kbd, .ov-x kbd { font: 600 10px var(--H); color: var(--dust); border: 1px solid var(--edge); padding: 0 4px; }
+  #ov { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 14px; background: rgba(4,5,11,.72); animation: fadeIn .15s linear both; }
+  #ov[hidden] { display: none; }
+  .ov-card { position: relative; width: min(1120px, 100%); max-height: 100%; overflow: auto; background: var(--plum); outline: 2px solid var(--edge); outline-offset: -2px; padding: 16px 20px 18px; color: var(--parch); scrollbar-width: thin; scrollbar-color: var(--edge) transparent; }
+  .ov-x { all: unset; cursor: pointer; position: absolute; top: 12px; right: 14px; padding: 8px 12px; min-height: 24px; border-bottom: 2px solid var(--edge); font: 600 13px var(--H); color: var(--cream); } .ov-x:hover { background: rgba(255,243,208,.09); }
+  .ov-head { display: flex; align-items: baseline; gap: 14px; margin: 0 110px 10px 0; } .ov-head h2 { margin: 0; font: 600 26px var(--H); color: var(--cream); text-shadow: none; } .ov-head .sub { color: var(--dust); font-size: 13px; }
+  .ov-grid { display: grid; gap: 12px; } .ov-grid.map { grid-template-columns: 220px 1fr 230px; } .ov-grid.inv { grid-template-columns: 1fr 1fr; } .ov-grid.vs { grid-template-columns: 1fr 1fr 1fr; }
+  .ov-sec { background: rgba(255,243,208,.04); border: 2px solid var(--edge); padding: 10px 12px; min-width: 0; } .ov-sec.wide { grid-column: auto; } .ov-grid.inv .wide, .ov-grid.vs .wide { grid-column: 1 / -1; }
+  .ov-sec h3 { margin: 0 0 8px; font: 600 12px var(--H); letter-spacing: .12em !important; text-transform: uppercase !important; color: var(--dust); } .ov-sec h3 small { text-transform: none; letter-spacing: 0; font: 500 12px var(--B); margin-left: 6px; }
+  .ov-sec h3:not(:first-child) { margin-top: 12px; } .note { margin: 6px 0 0; color: var(--dust); font-size: 13px; } .total { margin: 8px 0 0; font-size: 13px; } .total b { color: var(--ore); }
+  .route { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; } .route li { display: grid; padding: 4px 8px; border-left: 3px solid var(--edge); } .route li b { color: var(--cream); font: 600 14px var(--H); } .route li span { font-size: 12px; color: var(--dust); }
+  .route li.done { border-left-color: var(--cyan2); } .route li.now { border-left-color: var(--gold); background: rgba(255,216,74,.08); }
+  .pressure { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; margin-top: 10px; font-size: 13px; } .pressure .bar { margin: 0; } .pressure b { color: var(--hive); } .pressure .bar.own > i { background: linear-gradient(90deg, #16506a, var(--cyan2) 60%, var(--cyan)); }
+  .ncols { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(150px, 1fr); gap: 8px; } .ncol { display: grid; align-content: start; gap: 6px; } .ncol h4 { margin: 0; font: 600 14px var(--H); color: var(--cream); } .ncol h4 small { display: block; font: 500 11px var(--B); color: var(--dust); }
+  .ncol.here h4 { color: var(--gold); } .nx { display: flex; gap: 8px; border: 2px solid var(--edge); padding: 6px 8px; background: rgba(11,10,20,.55); } .nx.boss { border-color: var(--hive); } .nx img { width: 40px; height: 40px; image-rendering: pixelated; flex: none; }
+  .nx b { font: 600 14px var(--H); color: var(--cream); } .nx small { display: block; color: var(--dust); font-size: 12px; } .nx ul { margin: 4px 0 0; padding: 0; list-style: none; font-size: 12.5px; } .nx li.amber { color: var(--gold); } .nx li.violet { color: #c79bff; } .nx li.arm, .nx li.boss { color: var(--hive); }
+  .nx em { display: block; margin-top: 5px; font-style: normal; font-size: 12.5px; color: var(--cyan); }
+  .posts { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; } .posts li { display: grid; grid-template-columns: 1fr auto; font-size: 13px; } .posts li b { color: var(--cream); } .posts li span { grid-column: 1; color: var(--dust); font-size: 12px; } .posts li i { grid-row: 1 / 3; grid-column: 2; align-self: center; font-style: normal; color: var(--ore); }
+  svg.field { width: 100%; height: auto; max-height: 40vh; display: block; border: 2px solid var(--edge); }
+  .ov-res { display: flex; gap: 10px; margin: 0 0 10px; } .ov-res div { border: 2px solid var(--edge); padding: 4px 14px; display: grid; } .ov-res b { font: 600 22px var(--H); } .ov-res span { color: var(--dust); font-size: 12px; }
+  .fleet4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; } .fleet4 .mk { display: grid; justify-items: center; gap: 2px; border: 2px solid var(--edge); padding: 6px 4px; } .fleet4 .mk b { font: 600 20px var(--H); color: var(--cream); } .fleet4 .mk span { color: var(--dust); font-size: 12px; } .fleet4 img { height: 28px; width: auto; image-rendering: pixelated; }
+  .slots { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } .slot { border: 2px solid var(--edge); padding: 6px 8px; display: grid; gap: 2px; } .slot small { color: var(--dust); font-size: 12px; } .slot b { font: 600 13px var(--H); color: var(--cream); }
+  .slot .pips { display: flex; gap: 3px; } .slot .pips i { width: 14px; height: 5px; background: var(--edge); } .slot .pips i.on { background: var(--gold); }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; } .ic { display: grid; grid-template-columns: 34px 1fr; gap: 2px 8px; border: 2px solid var(--edge); padding: 5px 8px; align-items: center; } .ic svg, .ic img, .ic canvas { grid-row: 1 / 3; width: 34px; height: 34px; } .ic b { font: 600 13px var(--H); color: var(--cream); } .ic small { grid-column: 2; color: var(--dust); font-size: 11.5px; line-height: 1.25; }
+  .ic.rare { border-color: #5a82c8; } .ic.legendary { border-color: var(--gold2); } .rel { margin: 8px 0 0; padding: 0; list-style: none; font-size: 12.5px; color: var(--dust); } .rel b { color: var(--cream); }
+  .ups { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; }
+  .up { all: unset; cursor: pointer; position: relative; display: grid; gap: 3px; align-content: start; border: 2px solid var(--edge); border-bottom-width: 4px; padding: 8px 10px 8px 30px; min-height: 84px; background: rgba(11,10,20,.55); } .up:hover:not(:disabled) { background: rgba(255,243,208,.08); border-color: var(--parch); }
+  .up kbd { all: unset; position: absolute; left: 9px; top: 8px; font: 600 12px var(--H); color: var(--dust); } .up b { font: 600 15px var(--H); color: var(--cream); } .up span { font-size: 12.5px; color: var(--parch); } .up i { font: 600 14px var(--H); font-style: normal; color: var(--ore); margin-top: 2px; }
+  .up.poor { opacity: .6; } .up.poor i { color: var(--hive); } .up.done { opacity: .5; cursor: default; } .up.done i { color: var(--green); } .up.flash { animation: picked .4s; }
+  @media (max-width: 900px) { .ov-grid.inv .wide { order: -1; } .ov-grid.map, .ov-grid.inv, .ov-grid.vs { grid-template-columns: 1fr; } .ncols { grid-auto-flow: row; grid-auto-columns: auto; } }
+  @media (max-width: 760px), (max-height: 520px) {
+    #ov { padding: 0; place-items: stretch; } .ov-card { width: 100%; padding: 10px 10px 14px; outline: 0; } .ov-head { margin: 0 80px 8px 0; } .ov-head h2 { font-size: 20px; } .ov-head .sub { display: none; }
+    .ov-x { top: 6px; right: 6px; min-width: 56px; min-height: 40px; display: grid; place-items: center; } .ov-x kbd { display: none; }
+    #ovbtns button { min-width: 56px; min-height: 44px; padding: 2px 6px; } #ovbtns kbd { display: none; }
+    .fleet4 { grid-template-columns: repeat(4, 1fr); } .slots { grid-template-columns: 1fr; } .ups { grid-template-columns: 1fr; } .up { min-height: 44px; } .ov-res b { font-size: 18px; } .ov-res div { padding: 3px 10px; }
+  }
+  @media (max-height: 520px) and (min-width: 700px) { .ov-grid.inv, .ov-grid.map { grid-template-columns: 1fr 1fr; } .ups { grid-template-columns: 1fr 1fr; } }
+  /* PER-317 polish: the in-run Map and Inventory buttons (PER-333) sit in the phone's top line without crowding it */
+  @media (max-width: 760px), (max-height: 520px) {
+    #ovbtns { order: 4; flex: none; } #ovbtns button { min-width: 0; min-height: 40px; padding: 0 10px; } #ovbtns button b { font-size: 12px; white-space: nowrap; }
+  }
+  @media (max-width: 760px) and (min-height: 521px) { #top { flex-wrap: wrap !important; } #corebox { flex: 1 1 60% !important; min-width: 0; } #objective { width: auto !important; flex: 1 1 60% !important; min-width: 0; } }
+  @media (max-height: 520px) and (min-width: 700px) { #ovbtns { order: 3; } #objective { width: 230px; } }
   /* PER-320: a bigger map with routes, new node types, events and the trade post */
   #map { overflow-x: auto; overflow-y: visible; scrollbar-width: thin; }
   #map-lines { z-index: 0; } .mcol, #map-you { z-index: 1; position: relative; }
@@ -697,7 +997,9 @@
     <div><b id="crystal">0</b><span class="lbl ico-cry">crystal</span></div>
     <div><b id="clock">0:00</b><span class="lbl">time</span></div>
   </div>
+  <div class="panel" id="ovbtns"><button id="b-map" title="Star map (G)"><b>Map</b><kbd>G</kbd></button><button id="b-inv" title="Inventory and upgrades (I)"><b>Inventory</b><kbd>I</kbd></button></div>
 </div>
+<div id="ov" hidden><div class="ov-card" role="dialog" aria-modal="true"><button id="ov-x" class="ov-x">Close <kbd>Esc</kbd></button><div id="ov-body"></div></div></div>
 <div id="toast"></div>
 <div id="turn">Turn the phone sideways for a bigger view</div>
 <div id="sound-top"><button class="b-sound b-music">Music J</button> <button class="b-sound">Sound N</button> <span class="pick" id="pick-music"><span class="pl">Music</span><button data-mstyle="classic">A</button><button data-mstyle="synthwave">B</button><button data-mstyle="ambient">C</button></span> <span class="pick" id="pick-sfx"><span class="pl">Sound</span><button data-sstyle="classic">A</button><button data-sstyle="soft">B</button></span></div>
@@ -713,15 +1015,15 @@
     <div class="grp" id="g-fighters"><div class="gt">Fighters</div>
       <div id="fleet-mk" class="cnt"><span class="mk fighter"><img id="fl-fighter" alt=""><b id="fl-n-fighter">0</b><small>Mk I</small></span><span class="mk heavy"><img id="fl-heavy" alt=""><b id="fl-n-heavy">0</b><small>Mk II</small></span><span class="mk elite"><img id="fl-elite" alt=""><b id="fl-n-elite">0</b><small>Mk III</small></span></div><b id="fleet" hidden>0 · 0 · 0</b>
       <div id="queue"></div>
-      <div class="chips2"><button class="act" id="b-fighter"><b>Build</b><small>25 ore</small><kbd>F</kbd></button><button class="act" id="b-merge"><b>Merge</b><small id="merge-what">need 2 of a kind</small><kbd>M</kbd></button></div></div>
+      <div class="chips2"><button class="act" id="b-fighter"><b>Fighter</b><small>25 ore</small><kbd>F</kbd></button><button class="act" id="b-merge"><b>Merge</b><small id="merge-what">need 2 of a kind</small><kbd>M</kbd></button></div></div>
     <div class="grp" id="g-miners"><div class="gt">Miners</div>
       <div class="cnt"><span class="mk"><img id="i-miner" alt=""><b id="miners">2</b><small>mining</small></span></div>
-      <div class="chips2"><button class="act" id="b-miner"><b>Build</b><small id="miner-cost">30 ore</small><kbd>B</kbd></button><button class="act" id="b-recall"><b id="recall-what">Recall miners</b><small id="recall-sub">home, repair field</small><kbd>R</kbd></button></div></div>
+      <div class="chips2"><button class="act" id="b-miner"><b>Miner</b><small id="miner-cost">30 ore</small><kbd>B</kbd></button><button class="act" id="b-recall"><b id="recall-what">Recall miners</b><small id="recall-sub">home, repair field</small><kbd>R</kbd></button></div></div>
     <button class="act grp" id="b-od" title="Overdrive: your ships fly faster and fire twice as fast for 6 seconds. Use it when enemies are near."><span class="ring" id="od-ring"><span></span></span><b>Overdrive</b><small id="od-sub">charging</small><kbd>Space</kbd></button>
     <div class="grp" id="formbox"><div class="gt">Formation</div><div class="row">
-      <button class="fm" data-form="wall" title="Wall: line abreast, takes less damage"><svg viewBox="-1 -1 14 18" width="22" height="28" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M5 1h2v2H5zM5 5h2v2H5zM5 9h2v2H5zM5 13h2v2H5z"/></svg><b>Wall</b><kbd>1</kbd></button>
-      <button class="fm" data-form="spear" title="Spear: arrow head, hits harder"><svg viewBox="-1 -1 14 18" width="22" height="28" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M1 1h2v2H1zM4 4h2v2H4zM7 7h2v2H7zM4 10h2v2H4zM1 13h2v2H1z"/></svg><b>Spear</b><kbd>2</kbd></button>
-      <button class="fm" data-form="ring" title="Ring: circles the mothership"><svg viewBox="-1 -1 14 18" width="22" height="28" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M5 1h2v2H5zM9 3h2v2H9zM10 7h2v2h-2zM9 11h2v2H9zM5 13h2v2H5zM1 11h2v2H1zM0 7h2v2H0zM1 3h2v2H1z"/></svg><b>Ring</b><kbd>3</kbd></button></div><div id="fm-text"></div></div>
+      <button class="fm" data-form="wall" title="Wall: line abreast. Best against spines (55 % less damage from them)."><svg viewBox="-1 -1 14 18" width="22" height="28" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M5 1h2v2H5zM5 5h2v2H5zM5 9h2v2H5zM5 13h2v2H5z"/></svg><b>Wall</b><kbd>1</kbd></button>
+      <button class="fm" data-form="spear" title="Spear: arrow head. Best against the open core (40 % more damage on it), best with Overdrive."><svg viewBox="-1 -1 14 18" width="22" height="28" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M1 1h2v2H1zM4 4h2v2H4zM7 7h2v2H7zM4 10h2v2H4zM1 13h2v2H1z"/></svg><b>Spear</b><kbd>2</kbd></button>
+      <button class="fm" data-form="ring" title="Ring: circles the mothership. Best against swarms (hits them 20 % harder, takes 20 % less)."><svg viewBox="-1 -1 14 18" width="22" height="28" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M5 1h2v2H5zM9 3h2v2H9zM10 7h2v2h-2zM9 11h2v2H9zM5 13h2v2H5zM1 11h2v2H1zM0 7h2v2H0zM1 3h2v2H1z"/></svg><b>Ring</b><kbd>3</kbd></button></div><div id="fm-text"></div></div>
     <div class="grp" id="g-auto"><div class="gt">Autopilot <b id="auto-state" class="auto-state">OFF</b></div>
       <button class="act" id="b-auto"><b id="auto-b">Auto OFF</b><small id="auto-s">tap to turn on</small><kbd>A</kbd></button>
       <div id="autobox"><button data-auto="build" title="Builds miners and fighters by itself when you have ore">Build</button><button data-auto="merge" title="Merges two ships of a kind by itself">Merge</button><button data-auto="attack" title="Sends every new ship at the hive by itself (risky: ships arrive one by one)">Attack</button><button data-auto="recall" title="Brings miners home by itself when a swarm comes">Recall</button></div></div>
@@ -800,7 +1102,7 @@
       <div id="rewards"></div>
       <div id="map-cards2" class="chips"></div>
     </section>
-    <div class="foot"><button class="go" id="hg-next">Next</button><button class="go" id="hg-go" disabled>Back to the map</button></div>
+    <div class="foot"><button class="go" id="hg-next">Next</button><button class="go" id="hg-go" disabled>Next sector</button></div>
   </div>
 </div>
 <div class="screen" data-screen="runwon" hidden>
@@ -817,7 +1119,7 @@
     <div class="sub" id="lost-sub">Signal lost</div><h2>Mothership destroyed</h2><div class="rule"></div><div class="end-fleet" id="lost-fleet"></div>
     <div class="stats" id="lost-stats"></div><div class="rankup" id="lost-rank"></div>
     <p class="tip"><span class="lbl">Tip</span><span id="lost-tip"></span></p>
-    <button class="go" data-again>New run</button>
+    <button class="go" id="lost-retry" hidden>Retry this sector</button> <button class="go alt" data-again>New run</button>
   </div>
 </div>
 <div class="screen" data-screen="lobby" hidden>

@@ -17,7 +17,7 @@ Needs Python 3 and [uv](https://docs.astral.sh/uv/) only for the dev tool; any s
 ```
 python3 -m http.server -b 127.0.0.1 8000    # then open http://127.0.0.1:8000/?play=1
 ```
-ES modules do not load from `file://`. Click to send the fleet, `F` fighter, `B` miner, `M` merge, `R` recall miners, `Space` Overdrive, `1 2 3` formations, `N` sound, `J` music, `Y` music style (Classic, Synthwave, Ambient), `X` sound style (Classic, Soft).
+ES modules do not load from `file://`. Click to send the fleet, `F` fighter, `B` miner, `M` merge, `R` recall miners, `G` star map and `I` inventory with mid-round upgrades (PER-333; they pause a duel, in a live duel only the map opens and time runs on), `Space` Overdrive, `1 2 3` formations, `N` sound, `J` music, `Y` music style (Classic, Synthwave, Ambient), `X` sound style (Classic, Soft).
 
 ## Dev tool
 ```
@@ -42,6 +42,7 @@ Balance gate (every change to `src/sim/` ends with it, PER-343): `sh tools/balan
 | `index.html` | Page, HUD panels, screens (title, pause, won, lost), all CSS |
 | `src/sim/` | **Simulation, pure**: `run.js` (the run: map, fleet and cards carried between duels, hangar, save as JSON), `data.js` (every number, cards, traits, `sectorLevel`), `duel.js` (fixed step 1/60 s, commands, events), `rng.js` (seeded), `bot.js` (test players) |
 | `src/render/` | `sprites.js` (pixel maps, palette, rocks, hive, glow, pixel font), `background.js` (nebula, planet, stars), `fx.js` (particles), `renderer.js` (frame, scaling, light) |
+| `src/ui/overlays.js` | Star map and inventory overlays (HTML builders, `forecast` of next sectors, `moduleSlots`); mid-round upgrades are `FIELD_UPGRADES` in data.js and the `field` command in duel.js |
 | `src/ui/tutorial.js` | Objectives of the first duel (only in jump 1) |
 | `src/ui/dev.js` | Dev mode: ready-made runs at any point |
 | `src/audio.js` | Sound effects (Web Audio, no files), reads events like fx.js |

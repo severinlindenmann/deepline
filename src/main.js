@@ -1,6 +1,6 @@
 // Game shell: screens, input, HUD, fixed-step loop, and the test hooks (window.__dl).
 import { buildCost, createDuel, step, command, summary, hash, mergeOptions, DT } from './sim/duel.js';
-import { UNITS, OVERDRIVE, CARDS, TRAITS, ACT, NODE_TYPES, SHOP, sectorLevel, SHIP_PARTS, AI_WISHES, MARK, FORMATIONS, FORMATION_KEYS, ELITES, OUTPOST, HEAT, MUTATORS } from './sim/data.js';
+import { TELEGRAPH, UNITS, OVERDRIVE, CARDS, TRAITS, ACT, NODE_TYPES, SHOP, sectorLevel, SHIP_PARTS, AI_WISHES, MARK, FORMATIONS, FORMATION_KEYS, ELITES, OUTPOST, HEAT, MUTATORS, FIELD_UPGRADES } from './sim/data.js';
 import { RANKS, newPilot, migratePilot, rankOf, nextRank, sectorXp, lostXp, addXp, heatAvailable, heatWon, xpFactor } from './sim/pilot.js';
 import { newRun, chooseNode, duelSetup, finishDuel, pickCard, hangarMerge, hangarBuild, hangarMergeOptions, leaveHangar, availableNodes, currentNode, pressure, totalJumps, migrateRun, cleanGhost, ghostFor, hangarUpgrade, partCost, hangarAuto, suggestCard, buyCard, buyCrystal, cardPrice, currentEvent, eventChoose, eventCanPay, answerWish, wishCost, wishAffordable, aiLevel, outpostNet, outpostFlow, setOutpost } from './sim/run.js';
 import { makeAudio } from './audio.js';
@@ -14,6 +14,7 @@ import { currentObjective, OBJECTIVES, touchText } from './ui/tutorial.js';
 import { duelApi, makeLockstep } from './ui/versus.js';
 import { planetUrl, drawRoutes, nodeDetail, cardArt, hangarShip, fleetPicture } from './ui/look.js';
 import { toGame, mergeOptions as vsMergeOptions } from './sim/versus.js';
+import { mapHtml, inventoryHtml, versusMapHtml } from './ui/overlays.js';
 
 const Q = new URLSearchParams(location.search);
 const $ = (id) => document.getElementById(id);
@@ -60,6 +61,7 @@ function newGame(seed, withBot, setup) {
 }
 
 function setMode(m) {
+  if (m !== 'play' && m !== 'versus') ovHide();
   mode = m; document.body.dataset.mode = m === 'versus' ? 'play' : m; document.body.classList.toggle('vs', m === 'versus');
   if (m !== 'play' && m !== 'paused') sfx.setMood('calm');
   for (const el of document.querySelectorAll('[data-screen]')) el.hidden = el.dataset.screen !== m;
@@ -101,7 +103,9 @@ function enter() {
   else if (run.phase === 'won') { runEnd(true); }
   else if (run.phase === 'lost') { runEnd(false); }
 }
+let retrySnap = null; // PER-317: the run as it was when the duel began, for "Retry this sector"
 function startDuel() {
+  retrySnap = run.dev ? null : JSON.stringify(run);
   newGame(0, Q.get('bot'), duelSetup(run));
   setMode('play');
 }
@@ -133,7 +137,7 @@ function renderMap() {
   const visited = run.history.map(h => h.node);
   $('map-sub').textContent = `${run.mode === 'quick' ? 'Quick run' : 'Act 1'} · jump ${jump + 1} of ${totalJumps(run)}`;
   $('map-title').textContent = jump >= boss ? 'The hive heart is waiting' : 'Choose the next stop';
-  const pr = pressure(run); $('pressure-bar').style.width = Math.max(4, pr) + '%'; $('pressure-n').textContent = pr + ' %';
+  const pr = pressure(run); $('pressure-bar').style.width = Math.max(4, pr) + '%'; $('pressure-n').textContent = pr + ' %'; $('map').style.setProperty('--pr', pr);
   $('map').innerHTML = `<div id="map-you"><img src="${spriteDataUrl('mother', 2)}" alt=""><span>Your fleet</span></div>` + run.map.map((col, c) => {
     const cls = c < jump ? 'taken' : c === jump ? 'now' : '';
     return `<div class="mcol ${cls}"><div class="lbl">${c === boss ? 'Boss' : 'Sector ' + (c + 1)}${c < jump ? (col.some(n => visited.includes(n.id) && (n.type === 'fight' || n.type === 'elite')) ? ' · your outpost' : ' · passed') : ''}</div>` + col.map(n => {
@@ -211,12 +215,13 @@ function hangarRefresh() {
   for (const b of document.querySelectorAll('[data-ob]')) b.onclick = () => { const [id, t] = b.dataset.ob.split(':'); if (setOutpost(run, id, t)) { sfx.play('upgrade'); hangarRefresh(); save(); } };
   $('hg-merge').classList.toggle('off', !mo.length);
   $('hg-merge-what').textContent = mo.length ? (mo[mo.length - 1].to === 'elite' ? '2 Mk II and 1 crystal into a Mk III' : '2 Mk I into a Mk II') : 'need 2 of a kind';
-  $('hg-ore').textContent = `${UNITS.fighter.cost} ore · you have ${run.ore}`;
+  $('hg-ore').textContent = `${UNITS.fighter.cost} ore`;
   $('hg-build').classList.toggle('off', run.ore < UNITS.fighter.cost);
 }
 const costText = (c) => [c.ore && c.ore + ' ore', c.crystal && c.crystal + ' crystal'].filter(Boolean).join(' + ');
 function renderWish() {
   const w = run.wish && AI_WISHES.find(x => x.id === run.wish), box = $('hg-wish');
+  if (box.parentElement !== document.body) document.body.appendChild(box); // PER-317: a dialog over the hangar, outside its clipped panel
   box.hidden = !w;
   if (!w) return;
   $('wish-title').textContent = `Message from your AI chip · ${w.name}`;
@@ -233,6 +238,7 @@ $('wish-yes').onclick = () => wishAnswer('yes'); $('wish-deal').onclick = () => 
 function syncReward() {
   renderWish();
   $('hg-go').disabled = !run.offerPicked || !!run.wish;
+  $('hg-go').textContent = !run.offerPicked ? 'Pick a card' : run.wish ? 'Answer your AI first' : 'Next sector';
   $('hg-pick').textContent = run.shop ? 'Trade post: buy cards for ore (as many as you can pay)' : !run.offer.length ? 'Your fleet is ready' : run.offerPicked ? (run.wish ? 'Card chosen. Your AI is waiting for an answer.' : 'Card chosen. Your fleet is ready.') : 'Choose one card for the rest of the run';
   $('map-cards2').innerHTML = chips(run.cards);
   $('rewards').closest('.sec').classList.toggle('done', !!run.offerPicked);
@@ -260,12 +266,14 @@ function runEnd(won) {
   $(won ? 'won-fleet' : 'lost-fleet').innerHTML = fleetPicture(run.fleet);
   box.innerHTML = [['Run time', fmt(s.time)], ['Sectors won', s.duels], ['Ships lost', s.lost]].map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
   const ru = run.rankUp ? RANKS.find(x => x.rank === run.rankUp) : null;
-  $(won ? 'won-rank' : 'lost-rank').innerHTML = (run.xpGained ? `Pilot xp +${run.xpGained}${run.heat ? ` (${HEAT[run.heat].name}${run.mutator ? ', ' + MUTATORS[run.mutator].name : ''})` : ''}. ` : '') + (ru ? `<b>New rank: ${ru.name}.</b> ${ru.unlock}` : `Rank ${rankOf(pilot.xp).name}, ${pilot.xp} xp.`);
+  $(won ? 'won-rank' : 'lost-rank').innerHTML = '<span class="saved">Run saved.</span> ' + (run.xpGained ? `Pilot xp +${run.xpGained}${run.heat ? ` (${HEAT[run.heat].name}${run.mutator ? ', ' + MUTATORS[run.mutator].name : ''})` : ''}. ` : '') + (ru ? `<b>New rank: ${ru.name}.</b> ${ru.unlock}` : `Rank ${rankOf(pilot.xp).name}, ${pilot.xp} xp.`);
   if (!won) $('lost-tip').textContent = s.merged === 0 ? 'Merge early: one heavy fighter beats two small ones.' : s.lost > 8 ? 'Recall the miners (R) when a swarm comes near them. Press R again to send them back.' : 'Kill the hive harvesters first: fewer drones later.';
   if (won) { const nx = Math.min(HEAT.length - 1, (run.heat || 0) + 1), can = nx > (run.heat || 0) && nx <= heatAvailable(pilot, HEAT.length); $('won-harder').hidden = !can; $('won-harder').textContent = can ? `Again, harder: ${HEAT[nx].name}` : ''; if (can) $('won-hard-text').textContent = HEAT[nx].text; $('won-hard-text').hidden = !can; }
   if (won) $('won-cards').innerHTML = chips(run.cards); else $('lost-sub').textContent = `Lost in ${last ? last.name : 'the dark'} · jump ${run.jump + 1} of ${totalJumps(run)}`;
+  if (!won) { const snap = retrySnap && JSON.parse(retrySnap); $('lost-retry').hidden = !(snap && snap.jump === 0); }
   setMode(won ? 'runwon' : 'runlost');
 }
+$('lost-retry').onclick = () => { if (!retrySnap) return; run = migrateRun(JSON.parse(retrySnap)); save(); enter(); };
 
 // ---------- dev mode (` or Shift+D, or ?dev=1) ----------
 let dev = Q.get('dev') === '1';
@@ -378,6 +386,35 @@ function vsCheck() {
   el.className = 'vs-check ' + (st.agree === true ? 'ok' : st.agree === false || (st.desync !== null && st.desync !== undefined) ? 'bad' : '');
 }
 
+// ---------- in-run overlays (PER-333): star map G, inventory I ----------
+// In a single-player duel they pause the game (the loop skips its steps), in a live duel only the map opens and time runs on.
+const ovCan = (which) => (mode === 'play' && !!run) || (mode === 'versus' && which === 'map');
+function ovRender() {
+  if (!ui.ov) return;
+  let html;
+  if (mode === 'versus') html = versusMapHtml(vs.summary(), vs.st, vs.view().units, 0);
+  else if (ui.ov === 'map') { html = mapHtml(run, sim); }
+  else html = inventoryHtml(run, sim, summary(sim));
+  const body = $('ov-body'), keep = $('ov').querySelector('.ov-card').scrollTop;
+  body.innerHTML = html; $('ov').querySelector('.ov-card').scrollTop = keep;
+  $('ov').dataset.kind = ui.ov;
+  $('b-map').classList.toggle('on', ui.ov === 'map'); $('b-inv').classList.toggle('on', ui.ov === 'inv');
+  ui.ovAt = wall;
+}
+function ovHide() { if (typeof ui === 'undefined' || !ui) return; ui.ov = ''; const el = $('ov'); if (el) el.hidden = true; $('b-map').classList.remove('on'); $('b-inv').classList.remove('on'); }
+function ovToggle(which) {
+  if (ui.ov === which) { ovHide(); return true; }
+  if (!ovCan(which)) return false;
+  ui.ov = which; $('ov').hidden = false; ovRender(); sfx.play('card'); return true;
+}
+function ovBuy(id) {
+  if (mode !== 'play' || !act({ type: 'field', id })) { if (mode === 'play') sfx.play('nope'); return false; }
+  sfx.play('upgrade'); toast('Fitted: ' + id); ovRender(); hud(true); return true;
+}
+$('b-map').onclick = () => ovToggle('map'); $('b-inv').onclick = () => ovToggle('inv'); $('ov-x').onclick = ovHide;
+$('ov').addEventListener('pointerdown', (e) => { if (e.target === $('ov')) ovHide(); });
+$('ov-body').addEventListener('click', (e) => { const b = e.target.closest('[data-field]'); if (b && !b.disabled) ovBuy(b.dataset.field); });
+
 // ---------- input ----------
 function act(c) {
   if (mode === 'versus') return vsAct(c);
@@ -410,6 +447,13 @@ addEventListener('keydown', (e) => {
   if (mode === 'lobby' && k === 'escape') { if (vs) lobby(); else setMode('title'); return; }
   if (mode === 'vsend' && k === 'enter') { lobby(); return; }
   if (mode !== 'play' && mode !== 'paused' && mode !== 'versus') return;
+  if (k === 'g') { ovToggle('map'); return; }
+  if (k === 'i') { ovToggle('inv'); return; }
+  if (ui.ov) { // an overlay is open: Escape closes it; in the inventory the number keys buy the upgrades; nothing else reaches the game
+    if (k === 'escape') { ovHide(); return; }
+    if (mode === 'play' && ui.ov === 'inv' && /^[1-9]$/.test(k)) { const u = FIELD_UPGRADES[+k - 1]; if (u) ovBuy(u.id); }
+    if (mode === 'play') return;
+  }
   if (mode === 'versus' && (k === 'escape' || k === 'p')) return; // a live duel cannot pause
   if (k === 'escape' || k === 'p') { setMode(mode === 'paused' ? 'play' : 'paused'); return; }
   if (dev && ['k', 'l', 'o', 'u'].includes(k)) { devDuel({ k: 'win', l: 'lose', o: 'ore', u: 'od' }[k]); return; }
@@ -486,8 +530,8 @@ function hud(force) {
   }
   sfx.setMood(m.boss ? 'boss' : drones > 0 ? 'fight' : 'play');
   if (m.waves > 0 && drones === 0 && !ui.waveClearedAt) ui.waveClearedAt = m.t;
-  put('wave', drones ? `${drones} drones attacking` : `next swarm in ${Math.ceil(m.nextWave)} s`, 'textContent');
-  $('wave').classList.toggle('hot', drones > 0 || m.nextWave < 6);
+  put('wave', drones ? `${drones} drones attacking` : m.nextWave <= TELEGRAPH.lead && !m.enraged ? `swarm of ${m.nextWaveSize} in ${Math.ceil(m.nextWave)} s` : `next swarm in ${Math.ceil(m.nextWave)} s`, 'textContent');
+  $('wave').classList.toggle('hot', drones > 0 || m.nextWave < TELEGRAPH.lead);
   put('recall-what', m.recall ? 'Miners to work' : 'Recall miners', 'textContent'); put('recall-sub', m.recall ? 'miners are home' : 'home, repair field', 'textContent');
   $('b-recall').classList.toggle('active', m.recall);
   for (const b of document.querySelectorAll('[data-auto]')) b.classList.toggle('on', !!m.auto[b.dataset.auto]);
@@ -500,7 +544,7 @@ function hud(force) {
   const odPct = m.odLeft > 0 ? m.odLeft / m.odTotal * 100 : m.overdrive;
   $('od-ring').style.setProperty('--p', Math.round(odPct));
   const odLeftToFull = Math.ceil((OVERDRIVE.max - m.overdrive) / (OVERDRIVE.perSecond * (sim.mods.odRate || 1)));
-  put('od-sub', m.odLeft > 0 ? `${m.odLeft.toFixed(0)} s left` : m.overdrive >= 100 ? 'ready: 2x fire' : `full in ${odLeftToFull} s, or kills`, 'textContent');
+  put('od-sub', m.odLeft > 0 ? `${m.odLeft.toFixed(0)} s left` : m.overdrive >= 100 ? 'ready: 2x fire' : `full in ${odLeftToFull} s`, 'textContent');
   $('b-od').classList.toggle('run', m.odLeft > 0);
   for (const b of document.querySelectorAll('[data-form]')) b.classList.toggle('on', b.dataset.form === m.formation);
   put('fm-text', FORMATIONS[m.formation].text, 'textContent');
@@ -550,7 +594,7 @@ function frame(now) {
     const view = vs.view();
     for (const e of vs.drain()) { fx.onEvent(e, view); if (mode === 'versus') sfx.onEvent(e); }
     fx.takeStop(); fx.update(dt); t1 = performance.now();
-    if (mode === 'versus') { vsHud(); if ((vs.s.phase !== 'play' || vs.st.gone) && !vsEndAt) vsEndAt = wall; if (vsEndAt && wall > vsEndAt + 2.2) vsEnd(); }
+    if (mode === 'versus') { vsHud(); if (ui.ov && wall - ui.ovAt > 0.25) ovRender(); if ((vs.s.phase !== 'play' || vs.st.gone) && !vsEndAt) vsEndAt = wall; if (vsEndAt && wall > vsEndAt + 2.2) vsEnd(); }
     else vsCheck();
     t2 = performance.now();
     if (wall > toastT) $('toast').className = '';
@@ -559,7 +603,7 @@ function frame(now) {
   }
   if (mode === 'play' || mode === 'title') {
     const held = freeze > 0 && speed <= 2; if (held) freeze -= dt; // hit stop (renderer only: the game steps just wait)
-    if (!held && !(hold && mode === 'play')) acc += dt * speed;
+    if (!held && !(hold && mode === 'play') && !(ui.ov && mode === 'play')) acc += dt * speed;
     while (acc >= DT) {
       acc -= DT;
       if (bot) for (const c of bot(sim)) { const ok = command(sim, c); if (ok && c.type === 'order') ui.orders++; if (ok && c.type === 'overdrive') ui.overdrives++; }
@@ -571,7 +615,7 @@ function frame(now) {
     fx.update(held ? dt * 0.12 : dt); t1 = performance.now();
     if (mode === 'title' && sim.phase !== 'play' && sim.t > sim.tEnd + 4) newGame((Math.random() * 1e6) | 0, 'smart');
     if (sim.phase !== 'play' && !sim.tEnd) sim.tEnd = sim.t;
-    if (mode === 'play') { hud(); if (sim.phase !== 'play' && sim.t > sim.tEnd + 2.2) duelEnd(); }
+    if (mode === 'play') { hud(); if (ui.ov === 'map' && wall - ui.ovAt > 0.5) ovRender(); if (sim.phase !== 'play' && sim.t > sim.tEnd + 2.2) duelEnd(); }
     t2 = performance.now();
   } else { fx.update(dt * 0.3); t1 = t2 = performance.now(); }
   if (wall > toastT) $('toast').className = '';
@@ -601,6 +645,7 @@ async function boot() {
   requestAnimationFrame(frame);
   // ---------- test hooks (used by tools/dl.py and the e2e tests) ----------
   window.__dl = {
+    overlay: () => (ui && ui.ov) || '', setOre: (n) => { sim.player.ore = n; }, log: () => sim.log.map(c => ({ ...c })),
     hangarStep: (n) => hangarStep(n), ready: true, version: 'run-2026-12-30', storage: () => kv.where, dev: (where, fleet) => { dev = true; syncDev(); devStart(where, fleet); }, upgrade: (part) => { const ok = hangarUpgrade(run, part); if (ok) hangarRefresh(); return ok; }, sound: () => ({ on: sfx.on, started: sfx.started, music: sfx.music, mood: sfx.mood, musicStyle: sfx.musicStyle, sfxStyle: sfx.sfxStyle }), run: () => run, save: () => (loadSave()), resume: () => start(true), hangar: (w) => hangarAct(w), pick: (i) => chooseReward(i), leave, node: (id) => { if (chooseNode(run, id)) { save(); enter(); return true; } return false; },
     pilot: () => ({ ...pilot, rank: rankOf(pilot.xp).rank }), setPilot: (xp) => { pilot.xp = xp; savePilot(); pilotHtml(); }, hard: (on) => { heatSel = on ? 1 : 0; pilotHtml(); }, heat: (n, m = '') => { heatSel = n; mutSel = m; pilotHtml(); },
     sendGhostForTest: () => sendGhost(),

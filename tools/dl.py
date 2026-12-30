@@ -123,6 +123,28 @@ def cmd_sim(a):
     return 0
 
 
+def cmd_formations(a):
+    """Wall, Spear and Ring in three situations (PER-318): the same fleet, the same enemy, once per formation."""
+    from playwright.sync_api import sync_playwright
+    srv, base = serve()
+    with sync_playwright() as p:
+        b = browser(p)
+        pg = b.new_page()
+        pg.goto(f'{base}/tests/blank.html')
+        r = pg.evaluate(f"(async () => {{ const S = await import('/src/sim/situations.js'); return S.table({a.seeds}); }})()")
+        b.close()
+    srv.shutdown()
+    if a.json:
+        print(json.dumps(r))
+        return 0
+    print(f"{'situation':<10} {'formation':<8} {'hp lost':>8} {'seconds':>8} {'won':>4} {'cost':>6}")
+    for kind, row in r.items():
+        for f in ('wall', 'spear', 'ring'):
+            x = row[f]
+            print(f"{kind:<10} {f:<8} {x['lostHp']:>8} {x['t']:>8} {x['won']:>4} {x['cost']:>6}{'   <- best' if row['best'] == f else ''}")
+    return 0
+
+
 def cmd_personas(a):
     """Persona x scenario matrix over whole runs (PER-332) and the dominant-strategy report."""
     from playwright.sync_api import sync_playwright
@@ -236,6 +258,7 @@ def main():
     sp = ap.add_subparsers(dest='cmd', required=True)
     s = sp.add_parser('sim'); s.add_argument('--bot', default='smart'); s.add_argument('--seeds', default='1-20')
     s.add_argument('--max', type=int, default=600); s.add_argument('--level', type=int, default=1); s.add_argument('--json', action='store_true'); s.add_argument('--ai', type=int, default=0, help='AI chip level the bot buys (whole runs)'); s.add_argument('--net', default='on', help='outposts: on (drill), relay, off'); s.add_argument('--run', action='store_true', help='whole runs (map, 3 duels, boss) instead of one duel')
+    f = sp.add_parser('formations'); f.add_argument('--seeds', type=int, default=6); f.add_argument('--json', action='store_true')
     q = sp.add_parser('personas'); q.add_argument('--personas', default='main', help='comma list, main (all but ablations) or all'); q.add_argument('--scenarios', default='main'); q.add_argument('--seeds', default='1-10'); q.add_argument('--net', default='on'); q.add_argument('--tweak', default='', help='numbers of data.js to set for this run, e.g. ECON.minerStep=10;UNITS.fighter.cost=30'); q.add_argument('--json', action='store_true'); q.add_argument('--out', help='write the full result with every run as JSON')
     e = sp.add_parser('e2e'); e.add_argument('-k'); e.add_argument('--headed', action='store_true'); e.add_argument('-v', '--verbose', action='store_true'); e.add_argument('--bundle', action='store_true', help='test the one-file build in dist/')
     h = sp.add_parser('sheet'); h.add_argument('out')
@@ -248,7 +271,7 @@ def main():
         srv, base = serve(a.port)
         print('serving', base)
         threading.Event().wait()
-    sys.exit({'sim': cmd_sim, 'personas': cmd_personas, 'e2e': cmd_e2e, 'shot': cmd_shot, 'sheet': cmd_sheet}[a.cmd](a))
+    sys.exit({'sim': cmd_sim, 'personas': cmd_personas, 'formations': cmd_formations, 'e2e': cmd_e2e, 'shot': cmd_shot, 'sheet': cmd_sheet}[a.cmd](a))
 
 
 if __name__ == '__main__':

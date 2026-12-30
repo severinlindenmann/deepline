@@ -41,7 +41,8 @@ function planBot(o) {
       attacking = false;
     } else if (m.power >= need || (attacking && m.power >= (o.keepAttack ?? 8))) {
       if (o.forms) {
-        const f = s.player.odLeft > 0 ? 'spear' : 'wall';
+        // PER-318: Wall against spines and drones, Spear for the Overdrive burst at the open core (each formation has its moment)
+        const f = s.player.odLeft > 0 && !s.units.some(u => u.kind === 'spine') ? 'spear' : 'wall';
         if (s.player.formation !== f) cmds.push({ type: 'formation', key: f });
       }
       attacking = true;
