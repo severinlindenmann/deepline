@@ -194,6 +194,7 @@ function hangarRefresh() {
 const costText = (c) => [c.ore && c.ore + ' ore', c.crystal && c.crystal + ' crystal'].filter(Boolean).join(' + ');
 function renderWish() {
   const w = run.wish && AI_WISHES.find(x => x.id === run.wish), box = $('hg-wish');
+  if (box.parentElement !== document.body) document.body.appendChild(box); // PER-317: a dialog over the hangar, outside its clipped panel
   box.hidden = !w;
   if (!w) return;
   $('wish-title').textContent = `Message from your AI chip · ${w.name}`;
@@ -536,7 +537,7 @@ function hud(force) {
   const odPct = m.odLeft > 0 ? m.odLeft / m.odTotal * 100 : m.overdrive;
   $('od-ring').style.setProperty('--p', Math.round(odPct));
   const odLeftToFull = Math.ceil((OVERDRIVE.max - m.overdrive) / (OVERDRIVE.perSecond * (sim.mods.odRate || 1)));
-  put('od-sub', m.odLeft > 0 ? `${m.odLeft.toFixed(0)} s left` : m.overdrive >= 100 ? 'ready: 2x fire' : `full in ${odLeftToFull} s, or kills`, 'textContent');
+  put('od-sub', m.odLeft > 0 ? `${m.odLeft.toFixed(0)} s left` : m.overdrive >= 100 ? 'ready: 2x fire' : `full in ${odLeftToFull} s`, 'textContent');
   $('b-od').classList.toggle('run', m.odLeft > 0);
   for (const b of document.querySelectorAll('[data-form]')) b.classList.toggle('on', b.dataset.form === m.formation);
   put('fm-text', FORMATIONS[m.formation].text, 'textContent');

@@ -828,6 +828,84 @@
   @media (max-width: 760px) and (min-height: 521px) {
     #hg-net { max-height: 74px; overflow-y: auto; } .hangar #rewards .card { padding-top: 4px !important; padding-bottom: 4px !important; } .hangar .foot { padding-bottom: 8px; }
   }
+  /* ===================== PER-317 polish: every label inside its box, the same press feel everywhere ===================== */
+  #actions #b-auto { border: 0 !important; border-bottom: 2px solid var(--edge) !important; box-shadow: none !important; background: none; min-width: 112px; padding: 0 12px; white-space: nowrap; justify-content: center; }
+  #actions #b-auto b { font: 600 15px var(--H); letter-spacing: .02em; color: var(--parch); white-space: nowrap; }
+  #actions #b-auto.on { border-bottom-color: #7dffb0 !important; background: rgba(125,255,176,.08); } #actions #b-auto.on b { color: #7dffb0; }
+  #actions #b-auto.full { background: rgba(125,255,176,.16); } #actions #b-auto.full b { color: #7dffb0; }
+  #autobox button { text-decoration: none !important; display: inline-flex; align-items: center; gap: 4px; }
+  #autobox button::before { content: ""; width: 6px; height: 6px; background: var(--edge); flex: none; } #autobox button.on::before { background: #7dffb0; }
+  #actions .act b, #actions .act small, #b-od b, #b-od small, .fm b { white-space: nowrap; }
+  /* press feel: every bar button sinks a little when pressed, on touch too */
+  #actions .chips2 .act:not(.off):active, #actions #b-auto:active, #actions .fm:active, #b-od:not(.off):active, .hg-acts .act:not(.off):active, .part:not(.off):active, #autobox button:active { transform: translateY(1px) scale(.97); }
+  #actions .chips2 .act, #actions #b-auto, #actions .fm, #b-od, #autobox button { transition: transform .08s, background .15s, border-color .15s, color .15s, opacity .2s; }
+  #b-od.ready .ring { animation: odready 1s ease-in-out infinite alternate; } @keyframes odready { from { filter: brightness(1); } to { filter: brightness(1.5) drop-shadow(0 0 4px #5ef0f0); } }
+  #map::before { animation: hivebreath 4s ease-in-out infinite alternate; } @keyframes hivebreath { from { opacity: .75; } to { opacity: 1; } }
+  .hangar #rewards .card { transition: transform .12s, outline-color .15s; } .hangar #hg-go:not(:disabled) { animation: goready .5s ease-out 1; } @keyframes goready { 0% { transform: scale(.96); } 60% { transform: scale(1.02); } 100% { transform: none; } }
+  @media (max-width: 760px), (max-height: 520px) {
+    #actions #b-auto { min-width: 0; padding: 0 4px; } #actions #b-auto b { font-size: 13px; }
+    #actions #b-recall b, #actions #b-recall #recall-what { white-space: normal; text-align: center; font-size: 13px; line-height: 1.1; }
+    #b-od small { font-size: 10px; } #b-od b { font-size: 12px; }
+  }
+  @media (max-height: 520px) and (min-width: 700px) {
+    #b-od { grid-template-columns: 26px 1fr; } #b-od .ring { width: 24px; height: 24px; } #b-od .ring > span { width: 16px; height: 16px; }
+    #formbox .row { grid-column: 17 / 21; } #g-auto #b-auto { grid-column: 21 / 25; } #b-od { grid-column: 14 / 17; }
+    /* landscape phone: map, end screens, title fit in the screen height */
+    [data-screen=map] .card-main.wide { padding: 4px 14px; } #map-sub { display: none; } #map-title { font-size: 18px; } #pressure { top: 6px; right: 14px; } #pressure-n { font-size: 18px; }
+    #map { min-height: 0; height: calc(100vh - 92px); padding-left: 64px; margin-top: 4px; } #map-you img { width: 52px; } #map-you span { display: none; }
+    .mcol { gap: 6px; } .node .pl { width: 28px !important; height: 28px !important; } .mcol.now .node .pl { width: 40px !important; height: 40px !important; } .node b { font-size: 12px !important; } .mcol.now .node b { font-size: 14px !important; } .node .tag { font-size: 10px !important; line-height: 14px !important; } .mcol .lbl { font-size: 10px; }
+    #net-line, #net, #map-cards { display: none; }
+    [data-screen=runwon], [data-screen=runlost] { padding-top: 6px; } [data-screen=runwon] .card-main, [data-screen=runlost] .card-main { padding: 4px 12px; }
+    [data-screen=runwon] h2, [data-screen=runlost] h2 { font-size: 22px; line-height: 1.1; } .end-fleet { margin: 4px 0 0; gap: 2px; } .end-fleet .ef-row img { max-height: 30px; width: auto; } .fleet-cap { font-size: 13px; }
+    .stats b { font-size: 18px !important; } .stats { gap: 2px 26px; margin-top: 4px; } .rankup { margin-top: 2px; font-size: 13px; } .tip { margin-top: 4px; padding: 4px 10px; font-size: 13px; }
+    #won-cards, [data-screen=runwon] .lbl { display: none !important; } [data-screen=runwon] .go, [data-screen=runlost] .go { margin-top: 6px; min-height: 40px; padding: 8px 24px; }
+    .title .sub { display: none; } .title h2 { display: none; } .cta { margin-top: 6px; } .pilot { margin-top: 6px; }
+  }
+  /* the AI chip's wish is a question that must be answered: on phones it comes up as a dialog over the hangar */
+  @media (max-width: 760px), (max-height: 520px) {
+    .hangar > .ai-wish:not([hidden]) { position: fixed; z-index: 30; left: 10px; right: 10px; top: 50%; transform: translateY(-50%); max-width: 520px; margin: 0 auto; padding: 12px 14px; background: var(--plum); outline: 2px solid var(--gold); filter: drop-shadow(0 10px 0 rgba(0,0,0,.6)); max-height: calc(100vh - 20px); overflow-y: auto; }
+    .ai-wish .wish-btns .act { min-height: 44px; flex: 1 1 140px; }
+  }
+  #actions #g-auto { width: auto !important; min-width: 0; flex: none; }
+  #actions .chips2 .act, #b-od, #actions .fm { flex-shrink: 0; }
+  @media (min-width: 761px) and (max-width: 1279px) and (min-height: 521px) { #actions { zoom: .78; } }
+  @media (min-width: 1000px) and (max-width: 1279px) and (min-height: 521px) { #actions { zoom: .8; } }
+  @media (min-width: 1150px) and (max-width: 1279px) and (min-height: 521px) { #actions { zoom: .9; } }
+  @media (max-width: 380px) { #b-od small { display: none !important; } #b-od { grid-template-columns: 22px 1fr !important; column-gap: 3px !important; } #b-od .ring { width: 22px !important; height: 22px !important; } #b-od .ring > span { width: 14px !important; height: 14px !important; } #b-od b { font-size: 11px !important; } }
+  /* the AI chip's wish must be answered: a dialog over the hangar on every screen */
+  #hg-wish:not([hidden]) { position: fixed; z-index: 30; left: 12px; right: 12px; top: 50%; transform: translateY(-50%); width: auto; max-width: 620px; margin: 0 auto; padding: 14px 16px; background: var(--plum); outline: 2px solid var(--gold); filter: drop-shadow(0 10px 0 rgba(0,0,0,.6)); max-height: calc(100vh - 24px); overflow-y: auto; animation: wishIn .25s ease-out both; }
+  @keyframes wishIn { from { opacity: 0; transform: translateY(-46%); } to { opacity: 1; transform: translateY(-50%); } }
+  #hg-wish:not([hidden]) { box-shadow: 0 0 0 100vmax rgba(4,5,11,.66) !important; font: 15px var(--B); color: var(--parch); }
+  body:not([data-mode=hangar]) #hg-wish { display: none !important; }
+  #hg-wish .sec-t { font: 600 18px var(--H); color: var(--cream); } #hg-wish .sec-t i { display: none; } #hg-wish .wish-say { margin: 8px 0 12px; }
+  #hg-wish .wish-btns .act { all: unset; box-sizing: border-box; cursor: pointer; flex: 1 1 160px; padding: 10px 12px; background: var(--ink); border-radius: 3px; min-height: 52px; display: block; }
+  #hg-wish .wish-btns .act b { display: block; font: 600 16px var(--H); color: var(--cream); } #hg-wish .wish-btns .act small { display: block; color: var(--parch); font-size: 13px; margin-top: 2px; }
+  #hg-wish #wish-yes:not(.off) { box-shadow: inset 0 0 0 2px var(--gold) !important; } #hg-wish .act.off { opacity: .45; } #hg-wish .act:not(.off):hover { background: #17122a; }
+  /* cards keep their art size; the Next sector bar is solid so nothing shows through it */
+  .hangar #rewards { flex: none; align-items: start; } .hangar #rewards .card { grid-template-rows: 120px auto 1fr auto; } .hangar #rewards .card .art { height: 120px; min-height: 0; }
+  .hangar .foot { background: var(--plum) !important; border-top: 2px solid var(--edge) !important; }
+  @media (min-width: 761px) and (max-width: 1150px) { #hg-merge small { display: none; } #hg-parts .part em { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #hg-parts .part small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .hangar #rewards .card { grid-template-rows: 90px auto 1fr auto; } .hangar #rewards .card .art { height: 90px; } }
+  @media (max-height: 680px) and (min-width: 761px) { .hangar #rewards .card { grid-template-rows: 84px auto 1fr auto; } .hangar #rewards .card .art { height: 84px; } .hangar .card > span:not(.art) { font-size: 13px !important; } #hg-fleet .mk img { height: 18px; } .hg-res { display: none; } }
+  @media (max-width: 760px), (max-height: 520px) {
+    #hg-parts .part { grid-template-columns: minmax(0, 1fr) auto; } #hg-parts .part small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; display: block; font-size: 13px; }
+    #hg-parts .part small::before { display: inline-block; vertical-align: 1px; margin-right: 6px; } .part .pips { gap: 2px; display: flex; align-self: center; } .part .pips i { width: 7px; height: 7px; }
+    #hg-net .ob span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1; } #hg-net .ob small { display: none; }
+  }
+  @media (max-width: 760px) and (max-height: 780px) and (min-height: 521px) {
+    .hg-res { display: none; } #hg-fleet .mk { padding: 2px 4px; } .hangar #rewards .card .art { height: 44px !important; width: 54px; } .hangar #rewards .card { grid-template-columns: 54px 1fr; }
+    .hg-acts .act, .hg-acts #hg-auto { min-height: 38px; }
+  }
+  @media (max-height: 520px) and (min-width: 700px) {
+    [data-screen=hangar] { padding-top: 6px; } .card-main.wide.hangar { max-height: calc(100vh - 12px); padding-top: 6px; }
+    .hangar .foot { margin: 4px -12px 0; padding: 4px 12px 6px; }
+    .hangar .foot #hg-go { min-height: 38px; padding: 6px 0; font-size: 15px; }
+    .hangar .hg-head h2 { font-size: 18px; } .hangar .hg-grid > .sec:nth-child(1) > .sec-t { display: none; } .hangar > .sec:not(.ai-wish) > .sec-t { margin: 0 0 3px; font-size: 14px; }
+    #hg-parts .part em { display: none !important; } #hg-parts .part { padding: 4px 8px; min-height: 32px; }
+    .hangar .hg-grid > .sec:nth-child(2) .sec-t em { display: none; }
+    .hangar #rewards .card { padding: 3px 8px !important; } .hangar #rewards .card .art { height: 40px !important; width: 52px; }
+  }
+  #autobox button { background: none !important; padding: 2px 4px; }
+  @media (max-width: 380px) { #b-od b { grid-row: 1 / span 2; align-self: center; } }
 
   /* ===================== PER-333: in-run overlays (star map G, inventory I) ===================== */
   #ovbtns { display: flex; padding: 0; } #ovbtns button { all: unset; cursor: pointer; display: grid; align-content: center; justify-items: center; gap: 2px; min-width: 76px; min-height: 48px; padding: 4px 10px; border-left: 2px solid var(--edge); font: 600 13px var(--H); color: var(--cream); }
@@ -869,6 +947,7 @@
     .fleet4 { grid-template-columns: repeat(4, 1fr); } .slots { grid-template-columns: 1fr; } .ups { grid-template-columns: 1fr; } .up { min-height: 44px; } .ov-res b { font-size: 18px; } .ov-res div { padding: 3px 10px; }
   }
   @media (max-height: 520px) and (min-width: 700px) { .ov-grid.inv, .ov-grid.map { grid-template-columns: 1fr 1fr; } .ups { grid-template-columns: 1fr 1fr; } }
+<<<<<<< HEAD
   /* PER-345: key caps show on desktop; a touch device (no keyboard) has none */
   body.touch kbd, body.touch #b-help, body.touch #b-help-top, body.touch .keyfold { display: none !important; }
   .ov-grid.keys { grid-template-columns: repeat(3, 1fr); } .keylist { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; }
@@ -880,6 +959,14 @@
   .up kbd { justify-self: start; position: static !important; margin-bottom: 2px; }
   .b-sound kbd { margin-left: 6px; } .hg-steps kbd { display: none; }
   @media (max-width: 900px) { .ov-grid.keys { grid-template-columns: 1fr 1fr; } } @media (max-width: 600px) { .ov-grid.keys { grid-template-columns: 1fr; } }
+=======
+  /* PER-317 polish: the in-run Map and Inventory buttons (PER-333) sit in the phone's top line without crowding it */
+  @media (max-width: 760px), (max-height: 520px) {
+    #ovbtns { order: 4; flex: none; } #ovbtns button { min-width: 0; min-height: 40px; padding: 0 10px; } #ovbtns button b { font-size: 12px; white-space: nowrap; }
+  }
+  @media (max-width: 760px) and (min-height: 521px) { #top { flex-wrap: wrap !important; } #corebox { flex: 1 1 60% !important; min-width: 0; } #objective { width: auto !important; flex: 1 1 60% !important; min-width: 0; } }
+  @media (max-height: 520px) and (min-width: 700px) { #ovbtns { order: 3; } #objective { width: 230px; } }
+>>>>>>> origin/main
 </style>
 </head>
 <body data-mode="title">
