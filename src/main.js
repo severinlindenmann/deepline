@@ -12,6 +12,7 @@ import { makeFx } from './render/fx.js';
 import { spriteDataUrl } from './render/sprites.js';
 import { currentObjective, OBJECTIVES, touchText } from './ui/tutorial.js';
 import { duelApi, makeLockstep } from './ui/versus.js';
+import { planetUrl, drawRoutes, nodeDetail, cardArt, hangarShip, fleetPicture } from './ui/look.js';
 import { toGame, mergeOptions as vsMergeOptions } from './sim/versus.js';
 
 const Q = new URLSearchParams(location.search);
@@ -121,14 +122,15 @@ function renderMap() {
   $('map-sub').textContent = `Act 1 · jump ${jump + 1} of ${totalJumps()}`;
   $('map-title').textContent = jump >= ACT.duels ? 'The hive heart is waiting' : 'Choose the next sector';
   const pr = pressure(run); $('pressure-bar').style.width = Math.max(4, pr) + '%'; $('pressure-n').textContent = pr + ' %';
-  $('map').innerHTML = run.map.map((col, c) => {
+  $('map').innerHTML = `<div id="map-you"><img src="${spriteDataUrl('mother', 2)}" alt=""><span>Your fleet</span></div>` + run.map.map((col, c) => {
     const cls = c < jump ? (col.some(n => visited.includes(n.id)) ? 'taken' : 'eaten') : c === jump ? 'now' : '';
     return `<div class="mcol ${cls}"><div class="lbl">${c === ACT.duels ? 'Boss' : 'Sector ' + (c + 1)}${c < jump ? (col.some(n => visited.includes(n.id)) ? ' · your outpost' : ' · lost to the hive') : ''}</div>` + col.map(n => {
-      const t = TRAITS[n.trait];
-      const d = (n.boss ? 'Core, 4 to 5 spines, enrages at half health.' : `${t.text}`) + (ghostFor(run, n) ? ` Ghost fleet of ${run.ghost.name} guards it.` : '');
-      return `<button class="node ${n.trait || ''} ${n.boss ? 'boss' : ''} ${visited.includes(n.id) ? 'visited' : ''}" data-node="${n.id}" ${avail.includes(n.id) ? '' : 'disabled'}><span class="tag">${n.boss ? 'Act boss' : t.label}</span><b>${n.name}</b><small>${d}</small>${avail.includes(n.id) ? `<kbd>${avail.indexOf(n.id) + 1}</kbd>` : ''}</button>`;
+      const t = TRAITS[n.trait] || {}, won = visited.includes(n.id);
+      const d = nodeDetail(t, n.boss, ghostFor(run, n) ? `<br>Ghost fleet of ${run.ghost.name} guards it.` : '');
+      return `<button class="node ${n.trait || ''} ${n.boss ? 'boss' : ''} ${won ? 'visited' : ''}" data-node="${n.id}" ${avail.includes(n.id) ? '' : 'disabled'}><img class="pl" src="${planetUrl(won ? 'won' : n.boss ? 'boss' : n.trait, c === jump ? 9 : 7)}" alt=""><b>${n.name}</b><span class="tag">${n.boss ? 'Act boss' : t.label}</span><small>${d}</small>${avail.includes(n.id) ? `<kbd>${avail.indexOf(n.id) + 1}</kbd>` : ''}</button>`;
     }).join('') + '</div>';
   }).join('');
+  requestAnimationFrame(() => drawRoutes($('map')));
   for (const b of document.querySelectorAll('[data-node]')) b.onclick = () => { if (chooseNode(run, b.dataset.node)) { sfx.play('jump'); save(); enter(); } };
   const net = outpostNet(run);
   $('net-line').textContent = net.length ? `Outpost network: ${net.length} outpost${net.length === 1 ? '' : 's'}, ${Math.max(0, net.length - 1)} link${net.length === 2 ? '' : 's'}, ${outpostFlow(run).toFixed(1)} ore per second in every duel` : 'Take a sector and it becomes an outpost that sends you ore.';
@@ -153,7 +155,7 @@ function renderHangar() {
   $('hg-stats').innerHTML = [['Time', fmt(l.t)], ['Hive kills', l.st.kills], ['Ships lost', l.st.lost], ['Salvage', '+' + (run.salvage || 0) + ' ore']].map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
   hangarRefresh(); hangarStep(1);
   $('rewards').className = run.offer.length === 4 ? 'four' : '';
-  $('rewards').innerHTML = run.offer.map((id, i) => { const r = CARDS.find(c => c.id === id); return `<button class="card ${r.rarity}" data-r="${i}"><small>${r.rarity}</small><b>${r.name}</b><span>${r.text}</span><kbd>${i + 1}</kbd></button>`; }).join('');
+  $('rewards').innerHTML = run.offer.map((id, i) => { const r = CARDS.find(c => c.id === id); return `<button class="card ${r.rarity}" data-r="${i}">${cardArt(id)}<b>${r.name}</b><span>${r.text}</span><small>${r.rarity.charAt(0).toUpperCase() + r.rarity.slice(1)}</small><kbd>${i + 1}</kbd></button>`; }).join('');
   for (const b of document.querySelectorAll('[data-r]')) b.onclick = () => chooseReward(+b.dataset.r);
   syncReward();
 }
@@ -161,8 +163,9 @@ for (const b of document.querySelectorAll('[data-hgstep]')) b.onclick = () => ha
 $('hg-next').onclick = () => hangarStep(+document.querySelector('.hangar').dataset.step + 1);
 function hangarRefresh() {
   const f = run.fleet, mo = hangarMergeOptions(run);
-  $('hg-fleet').innerHTML = ['fighter', 'heavy', 'elite'].map(k => `<div class="mk ${k}"><img src="${spriteDataUrl(k, 2)}" alt=""><span>${MARK[k]}</span><b>${f[k]}</b></div>`).join('') +
-    `<div class="mk"><span>Crystal</span><b style="color:var(--gold)">${run.crystal}</b></div><div class="mk"><span>Ore</span><b style="color:var(--ore)">${run.ore}</b></div>`;
+  $('hg-fleet').innerHTML = ['fighter', 'heavy', 'elite'].map(k => `<div class="mk ${k}"><img src="${spriteDataUrl(k, 3)}" alt=""><b>${f[k]}</b><span>${MARK[k]}</span></div>`).join('');
+  $('hg-res').innerHTML = `<div><b style="color:var(--ore)">${run.ore} ore</b><span>pays for ships and upgrades</span></div><div><b style="color:var(--gold)">${run.crystal} crystal</b><span>needed to merge into Mk III</span></div>`;
+  if (!$('hg-ship').firstChild) $('hg-ship').innerHTML = hangarShip();
   $('hg-parts').innerHTML = Object.entries(SHIP_PARTS).map(([id, P]) => {
     const l = run.ship[id] || 0, c = partCost(run, id);
     const pips = P.mods.map((_, i) => `<i class="${i <= l ? 'on' : ''}"></i>`).join('');
@@ -175,7 +178,7 @@ function hangarRefresh() {
   $('hg-net').innerHTML = net.map(o => `<div class="ob"><span>${o.name}<small> ${o.links} link${o.links === 1 ? '' : 's'} · ${o.flow.toFixed(1)}/s</small></span>` + ['drill', 'relay'].map(t => `<button class="${o.type === t ? 'on' : ''}" data-ob="${o.id}:${t}" title="${OUTPOST[t].text}">${OUTPOST[t].name}</button>`).join('') + '</div>').join('');
   for (const b of document.querySelectorAll('[data-ob]')) b.onclick = () => { const [id, t] = b.dataset.ob.split(':'); if (setOutpost(run, id, t)) { sfx.play('upgrade'); hangarRefresh(); save(); } };
   $('hg-merge').classList.toggle('off', !mo.length);
-  $('hg-merge-what').textContent = mo.length ? (mo[mo.length - 1].to === 'elite' ? '2 Mk II + 1 crystal → Mk III' : '2 Mk I → Mk II') : 'need 2 of a kind';
+  $('hg-merge-what').textContent = mo.length ? (mo[mo.length - 1].to === 'elite' ? '2 Mk II and 1 crystal into a Mk III' : '2 Mk I into a Mk II') : 'need 2 of a kind';
   $('hg-ore').textContent = `${UNITS.fighter.cost} ore · you have ${run.ore}`;
   $('hg-build').classList.toggle('off', run.ore < UNITS.fighter.cost);
 }
@@ -220,7 +223,8 @@ function runEnd(won) {
   sendGhost();
   const s = run.stats, box = won ? $('won-stats') : $('lost-stats');
   const last = run.history[run.history.length - 1];
-  box.innerHTML = [['Run time', fmt(s.time)], ['Sectors won', s.duels], ['Hive kills', s.kills], ['Ships lost', s.lost], ['Merges', s.merged], ['Cards', run.cards.length]].map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
+  $(won ? 'won-fleet' : 'lost-fleet').innerHTML = fleetPicture(run.fleet);
+  box.innerHTML = [['Run time', fmt(s.time)], ['Sectors won', s.duels], ['Ships lost', s.lost]].map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
   const ru = run.rankUp ? RANKS.find(x => x.rank === run.rankUp) : null;
   $(won ? 'won-rank' : 'lost-rank').innerHTML = (run.xpGained ? `Pilot xp +${run.xpGained}${run.hard ? ' (veteran hive)' : ''}. ` : '') + (ru ? `<b>New rank: ${ru.name}.</b> ${ru.unlock}` : `Rank ${rankOf(pilot.xp).name}, ${pilot.xp} xp.`);
   if (!won) $('lost-tip').textContent = s.merged === 0 ? 'Merge early: one heavy fighter beats two small ones.' : s.lost > 8 ? 'Recall the miners (R) when a swarm comes near them. Press R again to send them back.' : 'Kill the hive harvesters first: fewer drones later.';
@@ -294,7 +298,7 @@ function vsHud() {
   const m = vs.summary(), st = vs.st;
   put('ore', m.ore, 'textContent'); put('ore-flow', '', 'textContent'); put('crystal', m.crystal, 'textContent');
   put('fl-n-fighter', m.fighters, 'textContent'); put('fl-n-heavy', m.heavies, 'textContent'); put('fl-n-elite', m.elites, 'textContent'); put('miners', m.miners, 'textContent');
-  $('mother-bar').style.width = m.motherHp / m.motherMax * 100 + '%';
+  $('mother-bar').style.width = m.motherHp / m.motherMax * 100 + '%'; put('mother-n', Math.round(m.motherHp / m.motherMax * 100) + ' %', 'textContent'); put('obj-name', 'Live duel', 'textContent');
   $('core-bar').style.width = m.rivalHp / m.rivalMax * 100 + '%';
   put('core-label', `Rival · ${st.rival || 'pilot'} · fleet power ${m.rivalPower}`, 'textContent');
   const net = st.gone ? 'rival signal lost' : st.stalled > 0.5 ? 'waiting for the rival signal' : `link ${st.ping} ms`;
@@ -308,7 +312,7 @@ function vsHud() {
   $('b-fighter').classList.toggle('off', m.ore < UNITS.fighter.cost); $('b-miner').classList.toggle('off', m.ore < UNITS.miner.cost);
   const mo = vsMergeOptions(vs.s, vs.me);
   $('b-merge').classList.toggle('off', !mo.length);
-  put('merge-what', mo.length ? (mo[mo.length - 1].to === 'elite' ? '2 Mk II + 1 crystal → Mk III' : '2 Mk I → Mk II') : 'need 2 of a kind', 'textContent');
+  put('merge-what', mo.length ? (mo[mo.length - 1].to === 'elite' ? 'to Mk III, 1 crystal' : 'to Mk II') : 'need 2 alike', 'textContent');
   const odPct = m.odLeft > 0 ? m.odLeft / m.odTotal * 100 : m.overdrive;
   $('od-ring').style.setProperty('--p', Math.round(odPct));
   put('od-sub', m.odLeft > 0 ? `${m.odLeft.toFixed(0)} s left` : m.overdrive >= 100 ? 'ready: 2x fire' : 'charging, or kills', 'textContent');
@@ -432,7 +436,8 @@ function hud(force) {
   $('mother-bar').style.width = (mom ? mom.hp / mom.maxhp * 100 : 0) + '%';
   $('core-bar').style.width = (core ? core.hp / core.maxhp * 100 : 0) + '%';
   const nm = sim.level.name || 'Hive outpost';
-  put('core-label', (m.boss ? `${nm}${m.enraged ? ' · ENRAGED' : ''}` : nm) + (m.spines ? ` · ${m.spines} spine${m.spines > 1 ? 's' : ''} guard the core` : ' · core open'), 'textContent');
+  put('obj-name', run ? nm : 'Deepline', 'textContent'); put('mother-n', (mom ? Math.round(mom.hp / mom.maxhp * 100) : 0) + ' %', 'textContent');
+  put('core-label', (m.boss ? `${nm}${m.enraged ? ' · enraged' : ''}` : 'Hive outpost') + (m.spines ? ` · ${m.spines} spine${m.spines > 1 ? 's' : ''} guard the core` : ' · core open'), 'textContent');
   const drones = sim.units.filter(u => u.kind === 'drone' && u.wave).length;
   if (m.waves > ui.waveSeen) {
     ui.waveSeen = m.waves; const am = sim.units.filter(u => u.elite === 1 && u.wave).length, vi = sim.units.filter(u => u.elite === 2 && u.wave).length;
@@ -450,7 +455,7 @@ function hud(force) {
   $('b-miner').classList.toggle('off', m.ore < UNITS.miner.cost);
   const mo = mergeOptions(sim);
   $('b-merge').classList.toggle('off', !mo.length);
-  put('merge-what', mo.length ? (mo[mo.length - 1].to === 'elite' ? '2 Mk II + 1 crystal → Mk III' : '2 Mk I → Mk II') : 'need 2 of a kind', 'textContent');
+  put('merge-what', mo.length ? (mo[mo.length - 1].to === 'elite' ? 'to Mk III, 1 crystal' : 'to Mk II') : 'need 2 alike', 'textContent');
   const odPct = m.odLeft > 0 ? m.odLeft / m.odTotal * 100 : m.overdrive;
   $('od-ring').style.setProperty('--p', Math.round(odPct));
   const odLeftToFull = Math.ceil((OVERDRIVE.max - m.overdrive) / (OVERDRIVE.perSecond * (sim.mods.odRate || 1)));
@@ -527,7 +532,7 @@ function frame(now) {
     t2 = performance.now();
   } else { fx.update(dt * 0.3); t1 = t2 = performance.now(); }
   if (wall > toastT) $('toast').className = '';
-  R.draw(sim, fx, wall, { dim: mode === 'title' ? 0.35 : mode === 'paused' ? 0.5 : 0, hideOrder: mode === 'title' });
+  R.draw(sim, fx, wall, { dim: mode === 'title' ? 0.35 : mode === 'paused' ? 0.5 : mode === 'play' ? 0 : 0.55, hideOrder: mode !== 'play' });
   const t3 = performance.now(), ms = t3 - t0; perf.frames++; perf.ms += ms; perf.worst = Math.max(perf.worst, ms);
   perf.sim += t1 - t0; perf.hud += t2 - t1; perf.draw += t3 - t2;
   if (window.__dlPerfLog) perf.log.push([+gap.toFixed(1), +ms.toFixed(2), +(t1 - t0).toFixed(2), +(t2 - t1).toFixed(2), +(t3 - t2).toFixed(2), mode]);
@@ -536,11 +541,11 @@ function frame(now) {
 
 async function boot() {
   await loadKv(); sfx.readMuted(); loadPilot(); pilotHtml();
-  for (const [id, k] of [['i-fighter', 'fighter'], ['i-miner', 'miner'], ['i-merge', 'heavy'], ['i-recall', 'miner'], ['i-od', 'elite'], ['i-hg-merge', 'heavy'], ['i-hg-build', 'fighter'], ['i-hg-auto', 'elite'], ['logo-ship', 'mother'], ['fl-fighter', 'fighter'], ['fl-heavy', 'heavy'], ['fl-elite', 'elite']]) {
+  for (const [id, k] of [['i-miner', 'miner'], ['i-hg-merge', 'heavy'], ['i-hg-build', 'fighter'], ['i-hg-auto', 'elite'], ['logo-ship', 'mother'], ['fl-fighter', 'fighter'], ['fl-heavy', 'heavy'], ['fl-elite', 'elite']]) {
     const el = $(id); if (el) el.src = spriteDataUrl(k, id === 'logo-ship' ? 4 : 2);
   }
   R.warm(['mother', 'fighter', 'heavy', 'elite', 'drone', 'harvester', 'miner', 'brute', 'spine']);
-  R.resize(); addEventListener('resize', () => R.resize());
+  R.resize(); addEventListener('resize', () => { R.resize(); if (mode === 'map') drawRoutes($('map')); });
   newGame(Number(Q.get('seed') || 3), 'smart'); // title screen: the AI plays behind the menu
   setMode('title');
   const sv = loadSave(); $('continue').hidden = !sv;

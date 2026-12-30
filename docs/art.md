@@ -10,3 +10,24 @@
 - **Juice:** hit sparks, explosions with flash, smoke and a ring, screen shake by size, merge streaks and ring, floating +ore numbers, order reticle. Effects only read sim events; they never change the game.
 - **No emoji** anywhere in the UI (Severin dislikes them). Use drawn icons (the HUD buttons show the ship sprites).
 - **HUD:** DOM panels over the canvas, monospace, small caps labels, cyan for the player, pink for the hive, orange for ore, gold for crystal.
+
+## UI look (PER-331, 30 Dec 2026)
+
+The screens around the pixel world follow one art bible (full text on ticket PER-331, `deepline-art-bible-2026-12-30.md`).
+Later UI tickets (PER-315, PER-317) build on it.
+
+- **Pixel art only for the world** (ships, rocks, planets, card art). Type and panels are smooth.
+- **Fonts:** Chakra Petch SemiBold for headings and numbers, Barlow Medium/SemiBold for text (OFL, in `assets/fonts/`,
+  inlined by `tools/bundle.py`). No upper-case letter spacing.
+- **Palette:** ink #0b0a14, plum #1b1530, plum edge #3a2a52, dust #8a74a0, parchment #d9c8a0, cream #fff3d0, steel #8d9bb4,
+  ore #ffb347. Accents: gold #ffd84a (best action, chosen) and hive pink #ff5a8a (hive, danger). Cyan #5ef0f0 means your ships.
+- **Plate:** one panel shape everywhere: 2 px edge, 45 degree cuts top-left and bottom-right, flat 6 px drop shadow.
+- **Buttons:** one gold filled primary button per screen. Other actions are dark chips with the words written out
+  ("Build 25 ore"); the key sits in its own small box at the right and never covers words.
+- **Duel HUD:** mission plate top-left (sector, objective, mothership hull), hive bar top centre, ore/crystal/time top right;
+  bottom bar of five groups: Fighters, Miners, Overdrive, Formation (shape previews), Autopilot. The phone shows the same
+  groups in the same order, without key letters.
+- **Map:** a star chart: planets per sector kind (rich gold ring, quiet teal, nest pink spikes, boss), dashed routes, gold
+  routes from your fleet to the sectors you can pick, details on hover.
+- **Never:** emoji, glow on text, upper-case spaced labels, more than one gold button, key letters on top of a label,
+  colours outside the palette.
