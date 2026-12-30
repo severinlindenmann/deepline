@@ -1027,6 +1027,23 @@
     #map .node b, #map .mcol.now .node b { font-size: 11px !important; line-height: 1.05; } #map .node .tag, #map .mcol.now .node .tag { display: none !important; } #map .node kbd { display: none; }
     #map-note { display: none; }
   }
+  /* ===================== PER-349: planet detail card (hover on desktop, tap on touch; second tap jumps) ===================== */
+  .mcol .node small.ncard, .mcol.now .node small.ncard { display: none !important; } /* only the source of the card; it is shown in #node-sheet (PER-349) */
+  .ncard .nh { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 6px; }
+  .ncard .nh strong { font: 700 22px/1.1 var(--H); color: var(--cream); } .ncard .ntag { font: 600 13px/18px var(--H); font-style: normal; padding: 0 8px; border-radius: 3px; background: var(--ink); color: var(--gold); white-space: nowrap; }
+  .ncard .nt { display: block; margin-bottom: 8px; color: var(--parch); }
+  .ncard .nr { display: grid; grid-template-columns: 112px 1fr; gap: 6px; padding: 2px 0; } .ncard .nr em { font-style: normal; color: var(--dust); } .ncard .nr u { text-decoration: none; color: var(--cream); font-weight: 700; display: inline-flex; align-items: center; gap: 6px; }
+  .ncard .nr u.bad { color: var(--hive); } .ncard .nr u.good { color: #7fe0a8; } .ncard .nr u.gold { color: var(--gold); } .ncard .ic { width: 14px; height: 14px; flex: none; display: inline-block; } .ncard .ic.rock { background: #9a8680; clip-path: polygon(12% 35%, 35% 8%, 70% 8%, 92% 35%, 92% 68%, 65% 92%, 32% 92%, 8% 68%); } .ncard .ic.crys { background: var(--gold); clip-path: polygon(50% 0, 90% 30%, 90% 65%, 50% 100%, 10% 65%, 10% 30%); }
+  .mcol:has(.node:hover) { position: relative; z-index: 8; }
+  .ncard .ngo { display: none; margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--edge); color: var(--gold); font: 600 14px/1.2 var(--H); }
+  #node-sheet { position: fixed; left: 8px; right: 8px; bottom: 8px; max-width: 560px; margin: 0 auto; z-index: 60; padding: 10px 12px; font: 500 14px/1.3 var(--B); color: var(--parch); pointer-events: none;
+    background: var(--plum); outline: 2px solid var(--gold); outline-offset: -2px; clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px); }
+  #node-sheet[hidden] { display: none; } #node-sheet .ngo { display: block; }
+  #node-sheet.float { right: auto; bottom: auto; width: 300px; margin: 0; padding: 14px 16px 12px; font-size: 15px; } #node-sheet.float .ngo { display: none; }
+  #node-sheet.float .nh strong { font-size: 22px; } #node-sheet.float .nr { grid-template-columns: 112px 1fr; padding: 2px 0; }
+  .node.peek .pl { outline: 3px solid var(--gold); outline-offset: 3px; border-radius: 50%; }
+  #node-sheet .nh strong { font-size: 19px; } #node-sheet .nr { grid-template-columns: 100px 1fr; padding: 1px 0; }
+  @media (max-height: 520px) { #node-sheet { bottom: 4px; font-size: 12px; padding: 5px 10px; } #node-sheet .nh { margin-bottom: 2px; } #node-sheet .nh strong { font-size: 16px; } #node-sheet .nt { margin-bottom: 3px; } #node-sheet .nr { padding: 0; } #node-sheet .nr em, #node-sheet .nr u { font-size: 12px; } #node-sheet .ngo { margin-top: 3px; padding-top: 3px; font-size: 12px; } }
 </style>
 </head>
 <body data-mode="title">
