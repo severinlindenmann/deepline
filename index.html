@@ -379,7 +379,7 @@
     #motherbox, #fleetbox { display: none; }
     #bottom { bottom: 6px; left: 6px; right: 6px; justify-content: center; }
     #actions { flex-wrap: wrap; justify-content: center; gap: 5px; padding: 5px; margin: 0; }
-    #actions .act, #actions #b-od { min-width: 0; min-height: 46px; grid-template-columns: 26px auto; column-gap: 6px; padding: 5px 9px; } #actions .act small, #actions .act kbd { display: none; } #sound-top .b-sound { padding: 5px 8px; }
+    #actions .act, #actions #b-od { min-width: 0; min-height: 46px; grid-template-columns: 26px auto; column-gap: 6px; padding: 5px 9px; } #actions .act small { display: none; } #sound-top .b-sound { padding: 5px 8px; }
     #actions .act b { font-size: 12px; } #b-od .ring { width: 30px; height: 30px; } #b-od .ring > span { width: 22px; height: 22px; }
     #actions .phone-only { display: grid; grid-template-columns: auto; justify-items: center; }
     #formbox { padding-left: 5px; } #formbox .lbl, #fm-text { display: none; } .fm { min-width: 46px; min-height: 46px; } .fm b { display: none; }
@@ -628,7 +628,6 @@
     .chips2 .act small { display: inline !important; } #b-recall small, #b-merge small { display: none !important; } #b-od small { display: block !important; }
     .chips2 { grid-column: 1; grid-row: 2; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 4px; }
     .chips2 .act, #b-auto { min-width: 0; height: 40px; padding: 0 8px; font-size: 13px; gap: 4px; } .chips2 .act b, #b-auto b { font-size: 13px; } .chips2 .act small { font-size: 12px; }
-    .chips2 .act kbd, #b-auto kbd, .fm kbd, #b-od kbd { display: none !important; }
     #b-recall small, #b-merge small { display: none; }
     #b-od { width: 118px; grid-template-columns: 32px 1fr; padding: 8px; } #b-od .ring { width: 32px; height: 32px; } #b-od .ring > span { width: 20px; height: 20px; } #b-od b { font-size: 14px; } #b-od small { font-size: 11px; }
     #formbox { width: 168px; } #formbox .gt { display: none; } #formbox .row { margin: 0; height: 100%; } .fm { min-height: 64px; } .fm b { font-size: 12px; } .fm svg { width: 16px; height: 20px; }
@@ -677,18 +676,18 @@
   #b-merge:not(.off) { box-shadow: none !important; border-bottom-color: var(--gold) !important; }
   #b-recall.active { box-shadow: none !important; border-bottom-color: #7dffb0 !important; }
   #b-od { width: auto; min-width: 150px; grid-template-columns: 36px 1fr; grid-template-rows: auto auto; align-items: center; column-gap: 8px; }
-  #b-od .ring { grid-row: 1 / span 2; width: 34px; height: 34px; } #b-od .ring > span { width: 22px; height: 22px; } #b-od b { font-size: 15px; } #b-od small { font-size: 13px; } #b-od kbd { display: none; }
+  #b-od .ring { grid-row: 1 / span 2; width: 34px; height: 34px; } #b-od .ring > span { width: 22px; height: 22px; } #b-od b { font-size: 15px; } #b-od small { font-size: 13px; }
   #b-od.ready { box-shadow: none; } #b-od.ready b { color: var(--gold); } #b-od.off { opacity: .55; }
   #formbox .gt { display: none; } #formbox .row { display: flex; gap: 4px; margin: 0; } #fm-text { display: none; }
   #actions .fm { background: none; border: 0; border-bottom: 2px solid var(--edge); min-width: 54px; min-height: 40px; display: grid; justify-items: center; align-content: center; gap: 0; padding: 2px 6px; }
-  #actions .fm b { font-size: 11px; } #actions .fm.on { border-bottom-color: var(--gold); color: var(--cream); background: rgba(255,243,208,.07); } #actions .fm kbd { display: none; }
+  #actions .fm b { font-size: 11px; } #actions .fm.on { border-bottom-color: var(--gold); color: var(--cream); background: rgba(255,243,208,.07); }
   #g-auto .gt { display: none; }
   #g-auto { display: flex; align-items: center; gap: 8px; } #autobox { display: grid; grid-template-columns: auto auto; gap: 2px 8px; margin: 0; }
   #autobox button { border: 0; padding: 1px 2px; font: 600 11px var(--H); color: var(--dust); } #autobox button.on { color: #7dffb0; box-shadow: none !important; text-decoration: underline; }
   #actions #b-auto { min-width: 100px; justify-content: center; } #actions #b-auto small { display: none; }
   #actions #b-auto.on { border-bottom-color: #7dffb0; }
   #objective .hull { display: none; }
-  #actions kbd { display: none !important; } #b-recall small { display: none !important; } #b-merge small { font-size: 12px; color: var(--dust); }
+  #b-recall small { display: none !important; } #b-merge small { font-size: 12px; color: var(--dust); }
   #actions .grp, #actions #b-od { padding: 0 10px; } #b-od { min-width: 0; } #b-od small { white-space: nowrap; font-size: 12px; } #b-od b { white-space: nowrap; }
   #actions #b-auto { min-width: 0; } #g-fighters .cnt, #g-miners .cnt { justify-self: start; }
   #g-fighters, #g-miners { grid-template-columns: auto 1fr; column-gap: 10px; }
@@ -754,7 +753,7 @@
   #hg-net .ob { padding: 2px 0; }
   .hangar #rewards { grid-template-columns: repeat(3, 1fr); gap: 12px; } .hangar #rewards.four { grid-template-columns: repeat(2, 1fr); } .hangar #rewards .card { min-height: 0; grid-template-rows: 110px auto 1fr auto; }
   .hangar #rewards .card:nth-child(n) { transform: none; } .hangar #rewards .card b { font-size: 19px; } .hangar #rewards .card > span:not(.art) { font-size: 14px; }
-  .hangar #rewards .card kbd { display: none !important; } .hangar > .sec.done #rewards { opacity: 1; }
+ .hangar > .sec.done #rewards { opacity: 1; }
   @media (max-width: 760px), (max-height: 520px) {
     .card-main.wide.hangar { display: block; padding: 10px 12px 0; } .hg-head { gap: 6px; } .hg-head h2 { font-size: 22px; }
     #hg-stats.stats { display: none; } .sec-t { font-size: 15px; margin: 8px 0 4px; } #hg-sub { font-size: 12px; }
@@ -865,11 +864,22 @@
   @media (max-width: 900px) { .ov-grid.inv .wide { order: -1; } .ov-grid.map, .ov-grid.inv, .ov-grid.vs { grid-template-columns: 1fr; } .ncols { grid-auto-flow: row; grid-auto-columns: auto; } }
   @media (max-width: 760px), (max-height: 520px) {
     #ov { padding: 0; place-items: stretch; } .ov-card { width: 100%; padding: 10px 10px 14px; outline: 0; } .ov-head { margin: 0 80px 8px 0; } .ov-head h2 { font-size: 20px; } .ov-head .sub { display: none; }
-    .ov-x { top: 6px; right: 6px; min-width: 56px; min-height: 40px; display: grid; place-items: center; } .ov-x kbd { display: none; }
-    #ovbtns button { min-width: 56px; min-height: 44px; padding: 2px 6px; } #ovbtns kbd { display: none; }
+    .ov-x { top: 6px; right: 6px; min-width: 56px; min-height: 40px; display: grid; place-items: center; }
+    #ovbtns button { min-width: 56px; min-height: 44px; padding: 2px 6px; }
     .fleet4 { grid-template-columns: repeat(4, 1fr); } .slots { grid-template-columns: 1fr; } .ups { grid-template-columns: 1fr; } .up { min-height: 44px; } .ov-res b { font-size: 18px; } .ov-res div { padding: 3px 10px; }
   }
   @media (max-height: 520px) and (min-width: 700px) { .ov-grid.inv, .ov-grid.map { grid-template-columns: 1fr 1fr; } .ups { grid-template-columns: 1fr 1fr; } }
+  /* PER-345: key caps show on desktop; a touch device (no keyboard) has none */
+  body.touch kbd, body.touch #b-help, body.touch #b-help-top, body.touch .keyfold { display: none !important; }
+  .ov-grid.keys { grid-template-columns: repeat(3, 1fr); } .keylist { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; }
+  .keylist li { display: grid; grid-template-columns: 112px 1fr; gap: 10px; align-items: center; font-size: 14px; color: var(--parch); }
+  .keylist .caps { display: flex; gap: 4px; flex-wrap: wrap; } .keylist kbd { font-size: 14px !important; line-height: 22px !important; min-width: 26px !important; }
+  #ovbtns #b-help b, .b-sound kbd, .go kbd { font-family: var(--H); } .go kbd { margin-left: 8px; vertical-align: 2px; background: rgba(0,0,0,.18) !important; color: inherit !important; }
+  .go.alt kbd { background: var(--plum2) !important; }
+  .hangar .foot #hg-go kbd { font-size: 14px !important; }
+  .up kbd { justify-self: start; position: static !important; margin-bottom: 2px; }
+  .b-sound kbd { margin-left: 6px; } .hg-steps kbd { display: none; }
+  @media (max-width: 900px) { .ov-grid.keys { grid-template-columns: 1fr 1fr; } } @media (max-width: 600px) { .ov-grid.keys { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body data-mode="title">
@@ -885,12 +895,12 @@
     <div><b id="crystal">0</b><span class="lbl ico-cry">crystal</span></div>
     <div><b id="clock">0:00</b><span class="lbl">time</span></div>
   </div>
-  <div class="panel" id="ovbtns"><button id="b-map" title="Star map (G)"><b>Map</b><kbd>G</kbd></button><button id="b-inv" title="Inventory and upgrades (I)"><b>Inventory</b><kbd>I</kbd></button></div>
+  <div class="panel" id="ovbtns"><button id="b-map" title="Star map"><b>Map</b><kbd data-kbd="starmap"></kbd></button><button id="b-inv" title="Inventory and upgrades"><b>Inventory</b><kbd data-kbd="inv"></kbd></button><button id="b-help" title="All keys"><b>Keys</b><kbd data-kbd="help"></kbd></button></div>
 </div>
-<div id="ov" hidden><div class="ov-card" role="dialog" aria-modal="true"><button id="ov-x" class="ov-x">Close <kbd>Esc</kbd></button><div id="ov-body"></div></div></div>
+<div id="ov" hidden><div class="ov-card" role="dialog" aria-modal="true"><button id="ov-x" class="ov-x">Close <kbd data-kbd="close"></kbd></button><div id="ov-body"></div></div></div>
 <div id="toast"></div>
 <div id="turn">Turn the phone sideways for a bigger view</div>
-<div id="sound-top"><button class="b-sound b-music">Music J</button> <button class="b-sound">Sound N</button> <span class="pick" id="pick-music"><span class="pl">Music</span><button data-mstyle="classic">A</button><button data-mstyle="synthwave">B</button><button data-mstyle="ambient">C</button></span> <span class="pick" id="pick-sfx"><span class="pl">Sound</span><button data-sstyle="classic">A</button><button data-sstyle="soft">B</button></span></div>
+<div id="sound-top"><button class="b-sound b-music">Music <kbd data-kbd="music"></kbd></button> <button class="b-sound b-snd">Sound <kbd data-kbd="sound"></kbd></button> <button class="b-sound" id="b-help-top">Keys <kbd data-kbd="help"></kbd></button> <span class="pick" id="pick-music"><span class="pl">Music</span><button data-mstyle="classic">A</button><button data-mstyle="synthwave">B</button><button data-mstyle="ambient">C</button></span> <span class="pick" id="pick-sfx"><span class="pl">Sound</span><button data-sstyle="classic">A</button><button data-sstyle="soft">B</button></span></div>
 <div class="panel" id="dev" hidden>
   <div class="lbl" style="color:var(--ore)">Dev mode</div>
   <select id="dev-where"></select><select id="dev-fleet"></select>
@@ -903,17 +913,17 @@
     <div class="grp" id="g-fighters"><div class="gt">Fighters</div>
       <div id="fleet-mk" class="cnt"><span class="mk fighter"><img id="fl-fighter" alt=""><b id="fl-n-fighter">0</b><small>Mk I</small></span><span class="mk heavy"><img id="fl-heavy" alt=""><b id="fl-n-heavy">0</b><small>Mk II</small></span><span class="mk elite"><img id="fl-elite" alt=""><b id="fl-n-elite">0</b><small>Mk III</small></span></div><b id="fleet" hidden>0 · 0 · 0</b>
       <div id="queue"></div>
-      <div class="chips2"><button class="act" id="b-fighter"><b>Fighter</b><small>25 ore</small><kbd>F</kbd></button><button class="act" id="b-merge"><b>Merge</b><small id="merge-what">need 2 of a kind</small><kbd>M</kbd></button></div></div>
+      <div class="chips2"><button class="act" id="b-fighter"><b>Fighter</b><small>25 ore</small><kbd data-kbd="fighter"></kbd></button><button class="act" id="b-merge"><b>Merge</b><small id="merge-what">need 2 of a kind</small><kbd data-kbd="merge"></kbd></button></div></div>
     <div class="grp" id="g-miners"><div class="gt">Miners</div>
       <div class="cnt"><span class="mk"><img id="i-miner" alt=""><b id="miners">2</b><small>mining</small></span></div>
-      <div class="chips2"><button class="act" id="b-miner"><b>Miner</b><small id="miner-cost">30 ore</small><kbd>B</kbd></button><button class="act" id="b-recall"><b id="recall-what">Recall miners</b><small id="recall-sub">home, repair field</small><kbd>R</kbd></button></div></div>
-    <button class="act grp" id="b-od" title="Overdrive: your ships fly faster and fire twice as fast for 6 seconds. Use it when enemies are near."><span class="ring" id="od-ring"><span></span></span><b>Overdrive</b><small id="od-sub">charging</small><kbd>Space</kbd></button>
+      <div class="chips2"><button class="act" id="b-miner"><b>Miner</b><small id="miner-cost">30 ore</small><kbd data-kbd="miner"></kbd></button><button class="act" id="b-recall"><b id="recall-what">Recall miners</b><small id="recall-sub">home, repair field</small><kbd data-kbd="recall"></kbd></button></div></div>
+    <button class="act grp" id="b-od" title="Overdrive: your ships fly faster and fire twice as fast for 6 seconds. Use it when enemies are near."><span class="ring" id="od-ring"><span></span></span><b>Overdrive</b><small id="od-sub">charging</small><kbd data-kbd="od"></kbd></button>
     <div class="grp" id="formbox"><div class="gt">Formation</div><div class="row">
-      <button class="fm" data-form="wall" title="Wall: line abreast, takes less damage"><svg viewBox="-1 -1 14 18" width="22" height="28" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M5 1h2v2H5zM5 5h2v2H5zM5 9h2v2H5zM5 13h2v2H5z"/></svg><b>Wall</b><kbd>1</kbd></button>
-      <button class="fm" data-form="spear" title="Spear: arrow head, hits harder"><svg viewBox="-1 -1 14 18" width="22" height="28" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M1 1h2v2H1zM4 4h2v2H4zM7 7h2v2H7zM4 10h2v2H4zM1 13h2v2H1z"/></svg><b>Spear</b><kbd>2</kbd></button>
-      <button class="fm" data-form="ring" title="Ring: circles the mothership"><svg viewBox="-1 -1 14 18" width="22" height="28" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M5 1h2v2H5zM9 3h2v2H9zM10 7h2v2h-2zM9 11h2v2H9zM5 13h2v2H5zM1 11h2v2H1zM0 7h2v2H0zM1 3h2v2H1z"/></svg><b>Ring</b><kbd>3</kbd></button></div><div id="fm-text"></div></div>
+      <button class="fm" data-form="wall" title="Wall: line abreast, takes less damage"><svg viewBox="-1 -1 14 18" width="22" height="28" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M5 1h2v2H5zM5 5h2v2H5zM5 9h2v2H5zM5 13h2v2H5z"/></svg><b>Wall</b><kbd data-kbd="form1"></kbd></button>
+      <button class="fm" data-form="spear" title="Spear: arrow head, hits harder"><svg viewBox="-1 -1 14 18" width="22" height="28" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M1 1h2v2H1zM4 4h2v2H4zM7 7h2v2H7zM4 10h2v2H4zM1 13h2v2H1z"/></svg><b>Spear</b><kbd data-kbd="form2"></kbd></button>
+      <button class="fm" data-form="ring" title="Ring: circles the mothership"><svg viewBox="-1 -1 14 18" width="22" height="28" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M5 1h2v2H5zM9 3h2v2H9zM10 7h2v2h-2zM9 11h2v2H9zM5 13h2v2H5zM1 11h2v2H1zM0 7h2v2H0zM1 3h2v2H1z"/></svg><b>Ring</b><kbd data-kbd="form3"></kbd></button></div><div id="fm-text"></div></div>
     <div class="grp" id="g-auto"><div class="gt">Autopilot <b id="auto-state" class="auto-state">OFF</b></div>
-      <button class="act" id="b-auto"><b id="auto-b">Auto OFF</b><small id="auto-s">tap to turn on</small><kbd>A</kbd></button>
+      <button class="act" id="b-auto"><b id="auto-b">Auto OFF</b><small id="auto-s">tap to turn on</small><kbd data-kbd="auto"></kbd></button>
       <div id="autobox"><button data-auto="build" title="Builds miners and fighters by itself when you have ore">Build</button><button data-auto="merge" title="Merges two ships of a kind by itself">Merge</button><button data-auto="attack" title="Sends every new ship at the hive by itself (risky: ships arrive one by one)">Attack</button><button data-auto="recall" title="Brings miners home by itself when a swarm comes">Recall</button></div></div>
   </div>
 </div>
@@ -929,18 +939,15 @@
       <div class="st"><svg viewBox="0 0 16 16" width="28" height="28" shape-rendering="crispEdges" aria-hidden="true"><path d="M1 3h5v2h2v2H6v2h2v2H6v2H1V3z" fill="currentColor" opacity=".55"/><path d="M8 5h5v2h2v2h-2v2H8V5z" fill="currentColor"/></svg><b>Build and merge</b><span>Mine ore, build fighters, merge two into one stronger ship.</span></div>
       <div class="st"><svg viewBox="0 0 16 16" width="28" height="28" shape-rendering="crispEdges" aria-hidden="true"><path d="M3 1h2v2h2v2h2v2h2v2H8v2h2v2H8v-2H6v-2H4V9H3z" fill="currentColor"/><rect x="11" y="2" width="3" height="1" fill="currentColor" opacity=".6"/><rect x="13" y="4" width="1" height="2" fill="currentColor" opacity=".6"/></svg><b>Send the fleet</b><span>Click to attack. Break the spines, then the core.</span></div>
     </div>
-    <div class="cta"><button class="go" id="start">Launch</button> <button class="go alt" id="continue" hidden>Continue run</button> <button class="go alt" id="vs-go" hidden>Live duel</button></div>
+    <div class="cta"><button class="go" id="start">Launch <kbd data-kbd="launch"></kbd></button> <button class="go alt" id="continue" hidden>Continue run</button> <button class="go alt" id="vs-go" hidden>Live duel</button></div>
     <div class="pilot" id="pilot"><div class="row"><span>Pilot rank <b class="rk" id="pilot-rank">Cadet</b></span><span id="pilot-xp"></span></div><div class="bar"><i id="pilot-bar"></i></div><small id="pilot-next"></small></div>
     <button id="hard" hidden>Harder run: off</button>
     <button id="mut" hidden>Handicap: none</button>
-    <details class="keyfold"><summary>Controls</summary>
-      <div class="keys"><span><kbd>F</kbd>fighter</span><span><kbd>B</kbd>miner</span><span><kbd>M</kbd>merge</span><span><kbd>R</kbd>miners home</span><span><kbd>1 2 3</kbd>formation</span><span><kbd>A</kbd>autopilot</span><span><kbd>Space</kbd>overdrive</span><span><kbd>Click</kbd>send fleet</span><span><kbd>N</kbd>sound</span><span><kbd>J</kbd>music</span><span><kbd>Y</kbd>music style</span><span><kbd>X</kbd>sound style</span></div>
-    </details>
     <div id="ver"></div>
   </div>
 </div>
 <div class="screen" data-screen="paused" hidden>
-  <div class="panel card-main"><h2>Paused</h2><button class="go" id="resume">Resume</button></div>
+  <div class="panel card-main"><h2>Paused</h2><button class="go" id="resume">Resume <kbd data-kbd="pause"></kbd></button></div>
 </div>
 <div class="screen" data-screen="map" hidden>
   <div class="panel card-main wide">
@@ -962,9 +969,9 @@
         <p class="hg-explain">They fly with you into the next sector. Two of a kind merge into one stronger ship.</p>
         <div id="hg-fleet"></div>
         <div class="hg-acts">
-          <button class="act" id="hg-merge"><img id="i-hg-merge" alt=""><b>Merge</b><small id="hg-merge-what">need 2 of a kind</small><kbd>M</kbd></button>
-          <button class="act" id="hg-build"><img id="i-hg-build" alt=""><b>Fighter</b><small id="hg-ore">25 ore</small><kbd>B</kbd></button>
-          <button class="act" id="hg-auto"><img id="i-hg-auto" alt=""><b>Auto hangar</b><small>parts, merge, build, card</small><kbd>A</kbd></button>
+          <button class="act" id="hg-merge"><img id="i-hg-merge" alt=""><b>Merge</b><small id="hg-merge-what">need 2 of a kind</small><kbd data-kbd="hgmerge"></kbd></button>
+          <button class="act" id="hg-build"><img id="i-hg-build" alt=""><b>Fighter</b><small id="hg-ore">25 ore</small><kbd data-kbd="hgbuild"></kbd></button>
+          <button class="act" id="hg-auto"><img id="i-hg-auto" alt=""><b>Auto hangar</b><small>parts, merge, build, card</small><kbd data-kbd="hgauto"></kbd></button>
         </div>
       </section>
       <section class="sec"><div class="sec-t"><i>2</i>Mothership parts <em>pay with ore</em></div>
@@ -981,7 +988,7 @@
       <div id="rewards"></div>
       <div id="map-cards2" class="chips"></div>
     </section>
-    <div class="foot"><button class="go" id="hg-next">Next</button><button class="go" id="hg-go" disabled>Next sector</button></div>
+    <div class="foot"><button class="go" id="hg-next">Next <kbd data-kbd="next"></kbd></button><button class="go" id="hg-go" disabled>Next sector <kbd data-kbd="next"></kbd></button></div>
   </div>
 </div>
 <div class="screen" data-screen="runwon" hidden>
@@ -990,7 +997,7 @@
     <div class="stats" id="won-stats"></div><div class="rankup" id="won-rank"></div>
     <div class="lbl" style="margin-top:16px">Your cards</div><div id="won-cards" class="chips"></div>
     <p class="tip" id="won-hard-text" hidden></p>
-    <button class="go" id="won-harder" hidden>Again, harder</button> <button class="go alt" data-again>New run</button>
+    <button class="go" id="won-harder" hidden>Again, harder</button> <button class="go alt" data-again>New run <kbd data-kbd="again"></kbd></button>
   </div>
 </div>
 <div class="screen lost" data-screen="runlost" hidden>
@@ -998,7 +1005,7 @@
     <div class="sub" id="lost-sub">Signal lost</div><h2>Mothership destroyed</h2><div class="rule"></div><div class="end-fleet" id="lost-fleet"></div>
     <div class="stats" id="lost-stats"></div><div class="rankup" id="lost-rank"></div>
     <p class="tip"><span class="lbl">Tip</span><span id="lost-tip"></span></p>
-    <button class="go" id="lost-retry" hidden>Retry this sector</button> <button class="go alt" data-again>New run</button>
+    <button class="go" id="lost-retry" hidden>Retry this sector</button> <button class="go alt" data-again>New run <kbd data-kbd="again"></kbd></button>
   </div>
 </div>
 <div class="screen" data-screen="lobby" hidden>
