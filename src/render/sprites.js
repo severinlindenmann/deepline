@@ -9,13 +9,15 @@ export const PAL = {
   1: K.steel1, 2: K.steel2, 3: K.steel3, 4: K.steel4, 5: K.steel5, 6: K.steel6,
   c: K.cyan1, C: K.cyan2, W: K.cyan3,
   o: K.fire1, y: K.fire3, Y: K.fire4,
-  e: K.gold1, E: K.gold2,
+  e: K.gold1, E: K.gold2, q: K.ore1, Q: K.ore3, d: K.cyan0,
   v: K.violet0, V: K.violet1, u: K.violet2, U: K.violet3,
   a: K.hive1, b: K.hive3, r: K.hive5, R: K.hive7, p: K.hive9, P: K.hive10, g: K.acid1,
 };
 const DARKER = { v: 'a', V: 'v', u: 'V', U: 'u', 6: '5', 5: '4', 4: '3', 3: '2', 2: '1', P: 'p', p: 'R', R: 'r', r: 'b', W: 'C', E: 'e' };
 // elite colours: amber is the hive drone in gold and orange (violet has its own bigger map, 'brute')
 const AMBER = { b: 'e', r: 'o', R: 'y', p: 'Y', P: 'W', a: '1' };
+// the outline on the shadow side carries the team: cyan for the fleet, dark pink for the hive (PER-315)
+const TEAM = { mother: K.cyan0, fighter: K.cyan0, heavy: K.cyan0, elite: K.cyan0, miner: K.cyan0, drone: K.hive2, brute: K.hive2, harvester: K.hive2 };
 const GLOW = new Set(['o', 'y', 'Y', 'C', 'W', 'g', 'E']);
 
 // top rows from the top edge to just above the centre, then the centre row.
@@ -30,21 +32,22 @@ const MAPS = {
       '           12222333333333333332222',
       '        11123333444444444443333332222',
       '      112234444555555555555444444433332',
-      '   oy1223341c1c1c1c1c34455666666555544444432',
-      '  oyY12233411c1c1c1c1c344444444444444444455554432',
-      ' oyYY122333333333333333333333333333333333333555544322',
-      ' oyYW12233322222222222222333333344444444444444444466542',
-      'oyYWW1223321111111111111123333334cCCCCCCCCCc33344444466553',
+      '   dC1223341c1c1c1c1c34455666666555544444432',
+      '  dCW12233411c1c1c1c1c344444444444444444455554432',
+      ' dCWW122333333333333333333333333333333333333555544322',
+      ' dCWW12233322222222222222333333344444444444444444466542',
+      'dCWWW1223321111111111111123333334cCCCCCCCCCc33344444466553',
     ],
-    mid: 'oyYWW1223321111111111111123333334cWWWWWWWWWc333444444666655C',
+    mid: 'dCWWW1223321111111111111123333334cWWWWWWWWWc333444444666655C',
     skipMirror: 4, // the bridge (first 4 rows) is not mirrored to the bottom
   },
-  fighter: { top: [' 45', '2456', 'oy23455'], mid: 'Yo234cW6' },
-  heavy: { top: ['  345', ' 23456', '1223445', 'oy2334455'], mid: 'Yo12334cCW65' },
-  elite: { top: ['   eE', '  2eE5', ' 123456', '11223455e', 'oy122334456'], mid: 'YYo1223cCWW665' },
-  miner: { top: [' ee', '2345', 'o23Y56'], mid: 'Yo23e5566' },
-  drone: { top: ['  b', ' brR', 'abrRp'], mid: 'gbrRPpP' },
-  brute: { top: ['    v', '   vVu', '  avVuU', ' avVVuUU', 'avVVuuUUu', 'gavVVuUUUu'], mid: 'ggavVVuUUUuUu' }, // violet elite drone, bigger
+  // Friend ships: a cyan stripe and cyan engines; one shape per level (PER-315). Facing right, rear on the left.
+  fighter: { top: ['  CW', ' CW345', 'W1234556', 'WW122345566'], mid: 'WWW1223cCW56' },   // Mk I: a small dart
+  heavy: { top: ['dWW5', 'WWC345', 'WWc2345', ' 122344556', ' 11223344cC566', ' W11223344cCW5666'], mid: 'WW1122334cCWW56' }, // Mk II: twin engines
+  elite: { top: ['eE', ' eEe', '  eE33', '   Ee345', '    EE34556', ' W  1e2345566', 'WW11223e3445666', 'WW1122334e45cCW666'], mid: 'WWW1122334e45cCWW56' }, // Mk III: swept wings
+  miner: { top: ['   qQQq', '  1qQQQq2', ' 12333332  Ee', 'W134455553  E', 'WW2344c555'], mid: 'WWW234455c5', skipMirror: 2 }, // squat box, ore pod, two claws
+  drone: { top: ['  r   R', ' brR RpR', 'abrRRRRRRp', 'arRRRRRbggp'], mid: 'rRRrRRRRbggPP' },   // beetle: horns, acid eyes, mandibles
+  brute: { top: ['   v     U', '  vVu   UuU', ' avVuU UUUUu', 'avVVuuUUUUUuU', 'gavVVuUUUUUuUU', 'ggavVVuuUUUUUuUu'], mid: 'gggavVVuuUUUUUuUUUu' }, // violet elite beetle: bigger, horned
   harvester: { top: ['  bbr', ' abrRR', 'abrRRpR', 'abrrgRpp'], mid: 'abrRgRPpb' },
 };
 
@@ -54,19 +57,19 @@ function buildRows(m) {
   return [...top, m.mid, ...bottom];
 }
 
-function rasterRows(rows, { outline = true, tint = null } = {}) {
+function rasterRows(rows, { outline = true, tint = null, team = null } = {}) {
   const w = Math.max(...rows.map(r => r.length)) + 2, h = rows.length + 2;
   const grid = Array.from({ length: h }, () => Array(w).fill(' '));
   rows.forEach((r, y) => [...r].forEach((ch, x) => { if (ch !== ' ' && ch !== '.') grid[y + 1][x + 1] = ch; }));
   if (outline) {
-    const filled = (x, y) => grid[y] && grid[y][x] && grid[y][x] !== ' ' && grid[y][x] !== 'k';
+    const filled = (x, y) => grid[y] && grid[y][x] && grid[y][x] !== ' ' && grid[y][x] !== 'k' && grid[y][x] !== 't';
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++)
-      if (grid[y][x] === ' ' && (filled(x - 1, y) || filled(x + 1, y) || filled(x, y - 1) || filled(x, y + 1))) grid[y][x] = 'k';
+      if (grid[y][x] === ' ' && (filled(x - 1, y) || filled(x + 1, y) || filled(x, y - 1) || filled(x, y + 1))) grid[y][x] = (team && (filled(x - 1, y) || filled(x, y - 1))) ? 't' : 'k';
   }
   const c = canvas(w, h), g = c.getContext('2d');
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const ch = grid[y][x]; if (ch === ' ') continue;
-    g.fillStyle = tint && ch !== 'k' ? tint : PAL[ch]; g.fillRect(x, y, 1, 1);
+    g.fillStyle = ch === 't' ? team : tint && ch !== 'k' ? tint : PAL[ch]; g.fillRect(x, y, 1, 1);
   }
   return c;
 }
@@ -81,11 +84,13 @@ export function sprite(kind, variant = 'base') {
     if (MAPS[kind]) {
       const rows = buildRows(MAPS[kind]);
       if (variant === 'flash') return rasterRows(rows, { tint: K.white });
-      if (variant === 'amber') return rasterRows(rows.map(r => [...r].map(ch => AMBER[ch] || ch).join('')));
+      if (variant === 'amber') return rasterRows(rows.map(r => [...r].map(ch => AMBER[ch] || ch).join('')), { team: TEAM[kind] });
       if (variant === 'glow') return rasterRows(glowRows(rows), { outline: false });
-      return rasterRows(rows);
+      return rasterRows(rows, { team: TEAM[kind] });
     }
     if (kind === 'core') return coreSprite(+variant || 0);
+    if (kind === 'boss') return buildBoss(+variant || 0, false);
+    if (kind === 'boss2') return buildBoss(+variant || 0, true);
     return spineSprite(variant === 'flash');
   }, MAPS[kind] ? 'ships' : 'hive');
 }
@@ -109,14 +114,14 @@ const ramp = (list, t, x, y) => {
 };
 
 // ---------- asteroids ----------
-const ROCK = [K.rock0, K.rock1, K.rock2, K.rock3, K.rock4, K.rock5];
-const ORE = [K.ore0, K.ore1, K.fire2, K.ore3];
+const ROCK = [K.rock0, K.rock1, K.rock2, K.rock3, K.rock4];
+const ORE = [K.ore0, K.ore1, K.ore1, K.fire2];
 export function rockSprite(rock, fill) {
   const bucket = Math.ceil(fill * 4);
   return get('rock:' + rock.id + ':' + bucket, () => rockCanvas(rock, fill), 'rocks');
 }
 function rockCanvas(rock, fill) {
-  const R = Math.ceil(rock.r * 1.25) + 2, size = R * 2 + 1, c = canvas(size, size), g = c.getContext('2d');
+  const R = Math.ceil(rock.r * 1.08) + 2, size = R * 2 + 1, c = canvas(size, size), g = c.getContext('2d');
   const n = hashNoise(rock.look), crystal = rock.kind === 'crystal';
   const lx = -0.6, ly = -0.65, lz = 0.45;
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
@@ -125,12 +130,12 @@ function rockCanvas(rock, fill) {
     if (d > edge) continue;
     const nx = dx / edge, ny = dy / edge, nz = Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny));
     let light = Math.max(0, nx * lx + ny * ly + nz * lz) * 0.9 + 0.08;
-    const crater = n(x * 0.35 + 9, y * 0.35 + 3, 2);
+    const crater = n(x * 0.19 + 9, y * 0.19 + 3, 2);
     if (crater > 0.68) light *= 0.55; else if (crater > 0.62) light *= 1.25;
     if (d > edge - 1.2) light *= 0.7;
     let col = ramp(ROCK, Math.min(1, light), x, y);
-    const vein = n(x * 0.5 + 40, y * 0.5 + 40, 3);
-    if (!crystal && fill > 0 && vein > 0.66 - fill * 0.06 && d < edge - 1) col = ramp(ORE, Math.min(1, (vein - 0.6) * 3 + light * 0.4) * Math.max(0.35, fill), x, y);
+    const vein = n(x * 0.25 + 40, y * 0.25 + 40, 3);
+    if (!crystal && fill > 0 && vein > 0.73 - fill * 0.055 && d < edge - 1) col = ramp(ORE, Math.min(1, (vein - 0.6) * 3 + light * 0.4) * Math.max(0.35, fill), x, y);
     g.fillStyle = col; g.fillRect(x, y, 1, 1);
   }
   if (crystal && fill > 0) { // crystal shards poking out
@@ -148,9 +153,30 @@ function rockCanvas(rock, fill) {
 
 // ---------- hive core and spine (organic) ----------
 const HIVE = [K.hive0, K.hive1, K.hive3, K.hive5, K.hive7, K.hive9];
+// A curved horn or tendril, drawn pixel by pixel from (x0, y0) along heading a0 that turns by `curl` radians over `len`.
+// It tapers to a point; the side facing the top left is lighter. Colours: [shadow, body, light, tip].
+function horn(g, x0, y0, a0, len, w0, curl, col) {
+  let x = x0, y = y0;
+  for (let s = 0; s < len; s += 0.5) {
+    const t = s / len, a = a0 + curl * t, w = Math.max(0.5, w0 * (1 - t) * (1 - t * 0.25));
+    const nx = -Math.sin(a), ny = Math.cos(a), lit = (-nx * 0.7 - ny * 0.7); // lit side normal points to the top left
+    for (let o = -w; o <= w + 0.01; o += 0.5) {
+      const edge = Math.abs(o) / w, side = o * lit > 0 ? 1 : -1; // +1 = the lit edge
+      let c = t > 0.85 ? col[3] : edge > 0.72 ? (side > 0 ? col[2] : col[0]) : edge < 0.15 && t > 0.1 ? col[2] : col[1];
+      g.fillStyle = c; g.fillRect(Math.round(x + nx * o), Math.round(y + ny * o), 1, 1);
+    }
+    x += Math.cos(a) * 0.5; y += Math.sin(a) * 0.5;
+  }
+}
+const FLESH = [K.hive3, K.hive5, K.hive9, K.hive10];
 function coreSprite(frame) {
-  const R = 26, size = R * 2 + 1, c = canvas(size, size), g = c.getContext('2d'), n = hashNoise(77);
-  const pulse = 0.5 + 0.5 * Math.sin(frame / 8 * Math.PI * 2);
+  const R = 33, size = R * 2 + 1, c = canvas(size, size), g = c.getContext('2d'), n = hashNoise(77);
+  const phase = frame / 8 * Math.PI * 2, pulse = 0.5 + 0.5 * Math.sin(phase);
+  // eight tendrils that sway, drawn first so the body covers their roots
+  for (let k = 0; k < 8; k++) {
+    const a = k / 8 * Math.PI * 2 + 0.2, sway = Math.sin(phase + k * 1.3) * 0.12, dir = k % 2 ? 1 : -1;
+    horn(g, R + Math.cos(a) * 15, R + Math.sin(a) * 15, a + sway, 15, 1.5, dir * 0.9, FLESH);
+  }
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
     const dx = x - R, dy = y - R, d = Math.hypot(dx, dy), ang = Math.atan2(dy, dx);
     const spikes = Math.pow(Math.max(0, Math.cos(ang * 7 + 0.4)), 18) * 6;
@@ -161,25 +187,70 @@ function coreSprite(frame) {
     const vein = Math.abs(n(x * 0.22, y * 0.22, 3) - 0.5);
     let col = ramp(HIVE, Math.min(1, light * 0.85), x, y);
     if (vein < 0.035 + pulse * 0.02 && d < 18) col = pulse > 0.5 ? K.hive9 : K.hive7;
-    if (d < 6.5) col = d < 2.5 ? K.acid2 : d < 4.5 ? K.acid1 : K.acid0;
-    else if (d < 8) col = K.hive0;
+    // hooked carapace plates around a contracting slit pupil
+    const rib = Math.cos(ang * 7 + 0.4 + (20 - d) * 0.19);
+    if (d > 10 && rib < -0.72) col = K.hive1;
+    if (d > edge - 1.2 || (d > 11 && rib > 0.95)) col = dy < 0 ? K.hive9 : K.hive7;
+    const lid = Math.abs(dy) + dx * dx / 14;
+    if (lid < 10) col = K.hive7;
+    if (lid < 8) col = K.hive0;
+    if (lid < 6 + pulse) {
+      col = d < 4 ? K.acid2 : d < 6 ? K.acid1 : K.acid0;
+      if (Math.abs(dx) + Math.abs(dy) * 0.28 < 1.3 + pulse) col = K.ink;
+      if (dx === -2 && dy === -2) col = K.white;
+    }
+    g.fillStyle = col; g.fillRect(x, y, 1, 1);
+  }
+  return c;
+}
+// The Brood Heart (act boss): a bigger core in armour. Two pairs of scythe plates, a crest and a tail spike, and an eye in a
+// plated socket. Enraged: veins and plate edges turn alert red and the eye burns white (PER-315).
+function buildBoss(frame, enraged) {
+  const R = 41, size = R * 2 + 1, c = canvas(size, size), g = c.getContext('2d'), n = hashNoise(91);
+  const phase = frame / 8 * Math.PI * 2, pulse = 0.5 + 0.5 * Math.sin(phase * (enraged ? 2 : 1));
+  const PLATE = enraged ? [K.hive3, K.hive6, K.alert, K.hive10] : [K.hive3, K.hive5, K.hive9, K.hive10];
+  const deg = (d) => d * Math.PI / 180;
+  // armour plates: [angle, start radius, length, width, curl]; every plate has a mirror on the other side
+  for (const [d, r0, len, w, curl] of [[-55, 12, 32, 8, 1.3], [-18, 15, 30, 7, 1.1], [22, 15, 26, 6, 0.9], [-90, 14, 24, 5, 0]]) {
+    for (const m of d === -90 ? [1] : [1, -1]) {
+      const a = m === 1 ? deg(d) : Math.PI - deg(d); // right-hand plate, then its mirror on the left
+      horn(g, R + Math.cos(a) * r0, R + Math.sin(a) * r0, a, len, w, -curl * m, PLATE);
+    }
+  }
+  horn(g, R, R + 15, Math.PI / 2, 21, 4, 0, PLATE); // tail spike
+  // the body: a plated disc with an eye
+  const BR = 21;
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const dx = x - R, dy = y - R, d = Math.hypot(dx, dy), ang = Math.atan2(dy, dx);
+    const edge = BR + 1.8 * n(Math.cos(ang) * 2 + 3, Math.sin(ang) * 2 + 3, 3);
+    if (d > edge) continue;
+    const nx = dx / 24, ny = dy / 24, nz = Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny));
+    const light = Math.max(0, -0.55 * nx - 0.6 * ny + 0.5 * nz) + 0.1;
+    let col = ramp(HIVE, Math.min(1, light * 0.9), x, y);
+    // plate seams: concentric rings and radial cuts
+    const seam = (Math.abs(((d + 3) % 7) - 3.5) < 0.5 && d > 9) || Math.abs(Math.sin(ang * 5)) < 0.05 && d > 10;
+    if (seam) col = K.hive1;
+    const vein = Math.abs(n(x * 0.2, y * 0.2, 3) - 0.5);
+    if (vein < 0.03 + pulse * 0.02 && d < 19) col = enraged ? K.alert : (pulse > 0.5 ? K.hive9 : K.hive7);
+    if (d > edge - 1.3) col = dy < 0 ? (enraged ? K.alert : K.hive9) : K.hive7;
+    const lid = Math.abs(dy) * 1.2 + dx * dx / 16;
+    if (lid < 12) col = K.hive7;
+    if (lid < 9.5) col = K.hive0;
+    if (lid < 7 + pulse) {
+      col = enraged ? (d < 5 ? K.white : d < 7 ? K.acid2 : K.acid1) : (d < 4 ? K.acid2 : d < 6.5 ? K.acid1 : K.acid0);
+      if (Math.abs(dx) + Math.abs(dy) * 0.25 < 1.3 + pulse) col = K.ink;
+      if (dx === -2 && dy === -2) col = K.white;
+    }
     g.fillStyle = col; g.fillRect(x, y, 1, 1);
   }
   return c;
 }
 function spineSprite(flash) {
   const rows = [
-    '     P     ',
-    '     p     ',
-    '    rRr    ',
-    '    rRr    ',
-    '   brRpb   ',
-    '  abrRpRb  ',
-    ' abrrgRRrb ',
-    'abrrgggRrba',
-    ' abrrgRrrb ',
-    '  abbrrba  ',
-    '   aabaa   ',
+    '      P', '      p', '     Rp', '     Rpr', ' p  brPRb  p',
+    ' R  rRPpr  R', '  bpRbbbRpb', '  RpbgggbpR',
+    '  brbgPgbRb', '   RrbgbrR', '  pbRrrrRbp', ' R  abRba  R',
+    '     brb', '    r   r',
   ];
   return rasterRows(rows, { tint: flash ? K.white : null });
 }
