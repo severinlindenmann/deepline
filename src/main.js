@@ -1,6 +1,6 @@
 // Game shell: screens, input, HUD, fixed-step loop, and the test hooks (window.__dl).
 import { buildCost, createDuel, step, command, summary, hash, mergeOptions, DT } from './sim/duel.js';
-import { UNITS, OVERDRIVE, CARDS, TRAITS, ACT, SHIP_PARTS, AI_WISHES, MARK, FORMATIONS, FORMATION_KEYS, ELITES, OUTPOST, HEAT, MUTATORS } from './sim/data.js';
+import { UNITS, OVERDRIVE, CARDS, TRAITS, ACT, SHIP_PARTS, AI_WISHES, MARK, FORMATIONS, FORMATION_KEYS, ELITES, OUTPOST, HEAT, MUTATORS, FIELD_UPGRADES } from './sim/data.js';
 import { RANKS, newPilot, migratePilot, rankOf, nextRank, sectorXp, lostXp, addXp, heatAvailable, heatWon, xpFactor } from './sim/pilot.js';
 import { newRun, chooseNode, duelSetup, finishDuel, pickCard, hangarMerge, hangarBuild, hangarMergeOptions, leaveHangar, availableNodes, currentNode, pressure, totalJumps, migrateRun, cleanGhost, ghostFor, hangarUpgrade, partCost, hangarAuto, suggestCard, answerWish, wishCost, wishAffordable, aiLevel, outpostNet, outpostFlow, setOutpost } from './sim/run.js';
 import { makeAudio } from './audio.js';
@@ -14,6 +14,7 @@ import { currentObjective, OBJECTIVES, touchText } from './ui/tutorial.js';
 import { duelApi, makeLockstep } from './ui/versus.js';
 import { planetUrl, drawRoutes, nodeDetail, cardArt, hangarShip, fleetPicture } from './ui/look.js';
 import { toGame, mergeOptions as vsMergeOptions } from './sim/versus.js';
+import { mapHtml, inventoryHtml, versusMapHtml } from './ui/overlays.js';
 
 const Q = new URLSearchParams(location.search);
 const $ = (id) => document.getElementById(id);
@@ -60,6 +61,7 @@ function newGame(seed, withBot, setup) {
 }
 
 function setMode(m) {
+  if (m !== 'play' && m !== 'versus') ovHide();
   mode = m; document.body.dataset.mode = m === 'versus' ? 'play' : m; document.body.classList.toggle('vs', m === 'versus');
   if (m !== 'play' && m !== 'paused') sfx.setMood('calm');
   for (const el of document.querySelectorAll('[data-screen]')) el.hidden = el.dataset.screen !== m;
@@ -353,6 +355,35 @@ function vsCheck() {
   el.className = 'vs-check ' + (st.agree === true ? 'ok' : st.agree === false || (st.desync !== null && st.desync !== undefined) ? 'bad' : '');
 }
 
+// ---------- in-run overlays (PER-333): star map G, inventory I ----------
+// In a single-player duel they pause the game (the loop skips its steps), in a live duel only the map opens and time runs on.
+const ovCan = (which) => (mode === 'play' && !!run) || (mode === 'versus' && which === 'map');
+function ovRender() {
+  if (!ui.ov) return;
+  let html;
+  if (mode === 'versus') html = versusMapHtml(vs.summary(), vs.st, vs.view().units, 0);
+  else if (ui.ov === 'map') { html = mapHtml(run, sim); }
+  else html = inventoryHtml(run, sim, summary(sim));
+  const body = $('ov-body'), keep = $('ov').querySelector('.ov-card').scrollTop;
+  body.innerHTML = html; $('ov').querySelector('.ov-card').scrollTop = keep;
+  $('ov').dataset.kind = ui.ov;
+  $('b-map').classList.toggle('on', ui.ov === 'map'); $('b-inv').classList.toggle('on', ui.ov === 'inv');
+  ui.ovAt = wall;
+}
+function ovHide() { if (typeof ui === 'undefined' || !ui) return; ui.ov = ''; const el = $('ov'); if (el) el.hidden = true; $('b-map').classList.remove('on'); $('b-inv').classList.remove('on'); }
+function ovToggle(which) {
+  if (ui.ov === which) { ovHide(); return true; }
+  if (!ovCan(which)) return false;
+  ui.ov = which; $('ov').hidden = false; ovRender(); sfx.play('card'); return true;
+}
+function ovBuy(id) {
+  if (mode !== 'play' || !act({ type: 'field', id })) { if (mode === 'play') sfx.play('nope'); return false; }
+  sfx.play('upgrade'); toast('Fitted: ' + id); ovRender(); hud(true); return true;
+}
+$('b-map').onclick = () => ovToggle('map'); $('b-inv').onclick = () => ovToggle('inv'); $('ov-x').onclick = ovHide;
+$('ov').addEventListener('pointerdown', (e) => { if (e.target === $('ov')) ovHide(); });
+$('ov-body').addEventListener('click', (e) => { const b = e.target.closest('[data-field]'); if (b && !b.disabled) ovBuy(b.dataset.field); });
+
 // ---------- input ----------
 function act(c) {
   if (mode === 'versus') return vsAct(c);
@@ -384,6 +415,13 @@ addEventListener('keydown', (e) => {
   if (mode === 'lobby' && k === 'escape') { if (vs) lobby(); else setMode('title'); return; }
   if (mode === 'vsend' && k === 'enter') { lobby(); return; }
   if (mode !== 'play' && mode !== 'paused' && mode !== 'versus') return;
+  if (k === 'g') { ovToggle('map'); return; }
+  if (k === 'i') { ovToggle('inv'); return; }
+  if (ui.ov) { // an overlay is open: Escape closes it; in the inventory the number keys buy the upgrades; nothing else reaches the game
+    if (k === 'escape') { ovHide(); return; }
+    if (mode === 'play' && ui.ov === 'inv' && /^[1-9]$/.test(k)) { const u = FIELD_UPGRADES[+k - 1]; if (u) ovBuy(u.id); }
+    if (mode === 'play') return;
+  }
   if (mode === 'versus' && (k === 'escape' || k === 'p')) return; // a live duel cannot pause
   if (k === 'escape' || k === 'p') { setMode(mode === 'paused' ? 'play' : 'paused'); return; }
   if (dev && ['k', 'l', 'o', 'u'].includes(k)) { devDuel({ k: 'win', l: 'lose', o: 'ore', u: 'od' }[k]); return; }
@@ -523,7 +561,7 @@ function frame(now) {
     const view = vs.view();
     for (const e of vs.drain()) { fx.onEvent(e, view); if (mode === 'versus') sfx.onEvent(e); }
     fx.takeStop(); fx.update(dt); t1 = performance.now();
-    if (mode === 'versus') { vsHud(); if ((vs.s.phase !== 'play' || vs.st.gone) && !vsEndAt) vsEndAt = wall; if (vsEndAt && wall > vsEndAt + 2.2) vsEnd(); }
+    if (mode === 'versus') { vsHud(); if (ui.ov && wall - ui.ovAt > 0.25) ovRender(); if ((vs.s.phase !== 'play' || vs.st.gone) && !vsEndAt) vsEndAt = wall; if (vsEndAt && wall > vsEndAt + 2.2) vsEnd(); }
     else vsCheck();
     t2 = performance.now();
     if (wall > toastT) $('toast').className = '';
@@ -532,7 +570,7 @@ function frame(now) {
   }
   if (mode === 'play' || mode === 'title') {
     const held = freeze > 0 && speed <= 2; if (held) freeze -= dt; // hit stop (renderer only: the game steps just wait)
-    if (!held && !(hold && mode === 'play')) acc += dt * speed;
+    if (!held && !(hold && mode === 'play') && !(ui.ov && mode === 'play')) acc += dt * speed;
     while (acc >= DT) {
       acc -= DT;
       if (bot) for (const c of bot(sim)) { const ok = command(sim, c); if (ok && c.type === 'order') ui.orders++; if (ok && c.type === 'overdrive') ui.overdrives++; }
@@ -544,7 +582,7 @@ function frame(now) {
     fx.update(held ? dt * 0.12 : dt); t1 = performance.now();
     if (mode === 'title' && sim.phase !== 'play' && sim.t > sim.tEnd + 4) newGame((Math.random() * 1e6) | 0, 'smart');
     if (sim.phase !== 'play' && !sim.tEnd) sim.tEnd = sim.t;
-    if (mode === 'play') { hud(); if (sim.phase !== 'play' && sim.t > sim.tEnd + 2.2) duelEnd(); }
+    if (mode === 'play') { hud(); if (ui.ov === 'map' && wall - ui.ovAt > 0.5) ovRender(); if (sim.phase !== 'play' && sim.t > sim.tEnd + 2.2) duelEnd(); }
     t2 = performance.now();
   } else { fx.update(dt * 0.3); t1 = t2 = performance.now(); }
   if (wall > toastT) $('toast').className = '';
@@ -574,6 +612,7 @@ async function boot() {
   requestAnimationFrame(frame);
   // ---------- test hooks (used by tools/dl.py and the e2e tests) ----------
   window.__dl = {
+    overlay: () => (ui && ui.ov) || '', setOre: (n) => { sim.player.ore = n; }, log: () => sim.log.map(c => ({ ...c })),
     hangarStep: (n) => hangarStep(n), ready: true, version: 'run-2026-12-30', storage: () => kv.where, dev: (where, fleet) => { dev = true; syncDev(); devStart(where, fleet); }, upgrade: (part) => { const ok = hangarUpgrade(run, part); if (ok) hangarRefresh(); return ok; }, sound: () => ({ on: sfx.on, started: sfx.started, music: sfx.music, mood: sfx.mood, musicStyle: sfx.musicStyle, sfxStyle: sfx.sfxStyle }), run: () => run, save: () => (loadSave()), resume: () => start(true), hangar: (w) => hangarAct(w), pick: (i) => chooseReward(i), leave, node: (id) => { if (chooseNode(run, id)) { save(); enter(); return true; } return false; },
     pilot: () => ({ ...pilot, rank: rankOf(pilot.xp).rank }), setPilot: (xp) => { pilot.xp = xp; savePilot(); pilotHtml(); }, hard: (on) => { heatSel = on ? 1 : 0; pilotHtml(); }, heat: (n, m = '') => { heatSel = n; mutSel = m; pilotHtml(); },
     sendGhostForTest: () => sendGhost(),
