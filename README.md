@@ -34,6 +34,8 @@ uv run --with playwright python tools/dl.py personas --personas all --scenarios 
 uv run --with playwright python tools/dl.py shot out.png --query "play=1&bot=smart" --at 60 --wait 2000
 ```
 
+Balance gate (every change to `src/sim/` ends with it, PER-343): `sh tools/balance.sh smoke` plays about 630 whole runs on all cores in 15 s, checks for bugs and compares with `docs/balance/baseline.json`; `full`, `sens`, `search`, `tune`: `tools/balance/README.md`.
+
 ## Layout
 | Path | What |
 |---|---|
