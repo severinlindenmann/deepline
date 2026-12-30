@@ -1,3 +1,4 @@
+// Sky behind the duel: nebula, planet and stars, drawn once per size and cached (reads only rng and palette).
 import { K } from './palette.js';
 // The space backdrop of a sector, drawn once into a canvas: gradient, dithered nebula, stars, a ringed
 // gas giant behind the player and a red moon on the hive side. Moving layers (twinkle, dust) are drawn live.
