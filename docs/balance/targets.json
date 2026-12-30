@@ -1,37 +1,201 @@
 {
-  "desyncEvery": 10,
-  "thresholds": { "winRatePP": 8, "timePct": 12, "fightRatePP": 12 },
-  "plans": {
-    "smoke": [
-      { "personas": ["smart", "smart-ai", "param-default", "boost", "idle", "passive", "rush"], "scenarios": ["base"], "seeds": "1-40" },
-      { "personas": ["smart", "boost", "idle"], "scenarios": ["hard", "rank3"], "seeds": "1-30" },
-      { "personas": ["smart-noparts", "smart-hullfirst", "smart-nomerge", "smart-firstnode", "smart-badcards", "card-chain", "card-salvage", "card-vein"], "scenarios": ["base"], "seeds": "1-20" }
+ "desyncEvery": 10,
+ "thresholds": {
+  "winRatePP": 8,
+  "timePct": 12,
+  "fightRatePP": 12
+ },
+ "plans": {
+  "smoke": [
+   {
+    "personas": [
+     "smart",
+     "boost",
+     "idle",
+     "passive",
+     "rush",
+     "spam",
+     "allMiner",
+     "phone",
+     "aiChip",
+     "relay",
+     "no-parts",
+     "bad-cards"
     ],
-    "full": [
-      { "personas": "*", "scenarios": ["base", "rank3", "hard"], "seeds": "1-300" }
-    ]
-  },
-  "bands": [
-    { "key": "smart/base", "metric": "winRate", "band": [0.30, 0.40], "text": "smart bot wins 30 to 40 % of runs (docs/balance.md)" },
-    { "key": "idle/base", "metric": "winRate", "band": [0.0, 0.15], "text": "autopilot alone rarely wins" },
-    { "key": "boost/base", "metric": "winRate", "band": [0.15, 0.35], "text": "autopilot plus Overdrive: below the smart bot" },
-    { "key": "passive/base", "metric": "winRate", "band": [0, 0], "text": "doing nothing never wins" },
-    { "key": "rush/base", "metric": "winRate", "band": [0, 0], "text": "rushing without merging never wins" },
-    { "key": "smart/base", "fight": 0, "metric": "meanT", "band": [80, 100], "text": "sector 1 lasts 80 to 100 s" },
-    { "key": "smart/base", "fight": 1, "metric": "meanT", "band": [110, 140], "text": "sector 2 lasts 110 to 140 s" },
-    { "key": "smart/base", "fight": 2, "metric": "meanT", "band": [140, 180], "text": "sector 3 lasts 140 to 180 s" },
-    { "key": "smart/base", "fight": 3, "metric": "meanT", "band": [180, 240], "text": "boss lasts 180 to 240 s" },
-    { "key": "smart/base", "fight": 0, "metric": "rate", "band": [0.85, 0.95], "text": "smart wins sector 1 about 90 %" },
-    { "key": "smart/base", "fight": 3, "metric": "rate", "band": [0.4, 0.6], "text": "boss: about half of those who reach it" }
+    "scenarios": [
+     "standard"
+    ],
+    "seeds": "1-30"
+   },
+   {
+    "personas": [
+     "smart",
+     "boost",
+     "idle"
+    ],
+    "scenarios": [
+     "rich",
+     "veteran",
+     "heat1",
+     "heat3",
+     "scarce",
+     "nestRoad"
+    ],
+    "seeds": "1-15"
+   }
   ],
-  "knobs": {
-    "coreHp": ["CURVE.coreHp.1", "CURVE.coreHp.2", "CURVE.coreHp.3"],
-    "hiveHp": ["CURVE.hiveHp.1", "CURVE.hiveHp.2", "CURVE.hiveHp.3"],
-    "hiveDmg": ["CURVE.hiveDmg.1", "CURVE.hiveDmg.2", "CURVE.hiveDmg.3"],
-    "waveGrow": ["CURVE.waveGrow.0", "CURVE.waveGrow.1", "CURVE.waveGrow.2", "CURVE.waveGrow.3"],
-    "garrison": ["CURVE.garrison.1", "CURVE.garrison.2", "CURVE.garrison.3"],
-    "salvage": ["SALVAGE.base", "SALVAGE.perJump"],
-    "fighterCost": ["UNITS.fighter.cost"],
-    "overdrive": ["OVERDRIVE.perKill", "OVERDRIVE.perSecond"]
+  "full": [
+   {
+    "personas": "*",
+    "scenarios": "*",
+    "seeds": "1-40"
+   }
+  ]
+ },
+ "bands": [
+  {
+   "key": "smart/standard",
+   "metric": "winRate",
+   "band": [
+    0.3,
+    0.4
+   ],
+   "text": "smart bot wins 30 to 40 % of runs (docs/balance.md)"
+  },
+  {
+   "key": "idle/standard",
+   "metric": "winRate",
+   "band": [
+    0.0,
+    0.15
+   ],
+   "text": "autopilot alone rarely wins"
+  },
+  {
+   "key": "boost/standard",
+   "metric": "winRate",
+   "band": [
+    0.15,
+    0.35
+   ],
+   "text": "autopilot plus Overdrive: below the smart bot"
+  },
+  {
+   "key": "passive/standard",
+   "metric": "winRate",
+   "band": [
+    0,
+    0
+   ],
+   "text": "doing nothing never wins"
+  },
+  {
+   "key": "rush/standard",
+   "metric": "winRate",
+   "band": [
+    0,
+    0
+   ],
+   "text": "rushing without merging never wins"
+  },
+  {
+   "key": "smart/standard",
+   "fight": 0,
+   "metric": "meanT",
+   "band": [
+    80,
+    100
+   ],
+   "text": "sector 1 lasts 80 to 100 s"
+  },
+  {
+   "key": "smart/standard",
+   "fight": 1,
+   "metric": "meanT",
+   "band": [
+    110,
+    140
+   ],
+   "text": "sector 2 lasts 110 to 140 s"
+  },
+  {
+   "key": "smart/standard",
+   "fight": 2,
+   "metric": "meanT",
+   "band": [
+    140,
+    180
+   ],
+   "text": "sector 3 lasts 140 to 180 s"
+  },
+  {
+   "key": "smart/standard",
+   "fight": 3,
+   "metric": "meanT",
+   "band": [
+    180,
+    240
+   ],
+   "text": "boss lasts 180 to 240 s"
+  },
+  {
+   "key": "smart/standard",
+   "fight": 0,
+   "metric": "rate",
+   "band": [
+    0.85,
+    0.95
+   ],
+   "text": "smart wins sector 1 about 90 %"
+  },
+  {
+   "key": "smart/standard",
+   "fight": 3,
+   "metric": "rate",
+   "band": [
+    0.4,
+    0.6
+   ],
+   "text": "boss: about half of those who reach it"
   }
+ ],
+ "knobs": {
+  "coreHp": [
+   "CURVE.coreHp.1",
+   "CURVE.coreHp.2",
+   "CURVE.coreHp.3"
+  ],
+  "hiveHp": [
+   "CURVE.hiveHp.1",
+   "CURVE.hiveHp.2",
+   "CURVE.hiveHp.3"
+  ],
+  "hiveDmg": [
+   "CURVE.hiveDmg.1",
+   "CURVE.hiveDmg.2",
+   "CURVE.hiveDmg.3"
+  ],
+  "waveGrow": [
+   "CURVE.waveGrow.0",
+   "CURVE.waveGrow.1",
+   "CURVE.waveGrow.2",
+   "CURVE.waveGrow.3"
+  ],
+  "garrison": [
+   "CURVE.garrison.1",
+   "CURVE.garrison.2",
+   "CURVE.garrison.3"
+  ],
+  "salvage": [
+   "SALVAGE.base",
+   "SALVAGE.perJump"
+  ],
+  "fighterCost": [
+   "UNITS.fighter.cost"
+  ],
+  "overdrive": [
+   "OVERDRIVE.perKill",
+   "OVERDRIVE.perSecond"
+  ]
+ }
 }

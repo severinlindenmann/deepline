@@ -18,11 +18,11 @@ export function aggregate(recs) {
       const f = rs.map(r => r.fights[j]).filter(Boolean), w = f.filter(x => x.won);
       fights.push({ reached: f.length, won: w.length, rate: f.length ? r3(w.length / f.length) : null, meanT: r1(mean(f.map(x => x.t))), meanTWon: r1(mean(w.map(x => x.t))), lost: r1(mean(f.map(x => x.lost))) });
     }
-    const cards = {}; for (const r of rs) for (const c of r.cards || []) cards[c] = (cards[c] || 0) + 1;
+    const cards = {}; for (const r of rs) for (const c of r.cardIds || []) cards[c] = (cards[c] || 0) + 1;
     const parts = {}; for (const part of ['laser', 'hull', 'field', 'ai']) parts[part] = r3(mean(rs.map(r => (r.ship || {})[part] || 0)));
     agg[key] = {
       n, wins: won.length, winRate: r3(won.length / n), ci: wilson(won.length, n).map(r3),
-      meanWinTime: r1(mean(won.map(r => r.time))), meanRunTime: r1(mean(rs.map(r => r.time))), jump: r1(mean(rs.map(r => r.jump))),
+      meanWinTime: r1(mean(won.map(r => r.t))), meanRunTime: r1(mean(rs.map(r => r.t))), jump: r1(mean(rs.map(r => r.jump))),
       fights, cards, parts, merged: r1(mean(rs.map(r => r.merged || 0))), elites: r3(mean(rs.map(r => ((r.fleetEnd || {}).elite || 0)))),
       built: r1(mean(rs.flatMap(r => r.fights.map(f => f.built || 0)))), bugs: rs.reduce((a, r) => a + (r.flags || []).length, 0), ms: r1(mean(rs.map(r => r.ms || 0))),
     };
@@ -61,7 +61,7 @@ export function checkTargets(targets, cur) {
 // cards and parts nobody took, ship kinds never made
 export function unusedContent(recs, key = 'smart') {
   const used = new Set(), parts = {}; let elite = false, merged = false;
-  for (const r of recs) { for (const c of r.cards || []) used.add(c); for (const [p, l] of Object.entries(r.ship || {})) if (l > 0) parts[p] = true; if ((r.fleetEnd || {}).elite > 0) elite = true; if (r.merged > 0) merged = true; }
+  for (const r of recs) { for (const c of r.cardIds || []) used.add(c); for (const [p, l] of Object.entries(r.ship || {})) if (l > 0) parts[p] = true; if ((r.fleetEnd || {}).elite > 0) elite = true; if (r.merged > 0) merged = true; }
   const out = CARDS.filter(c => !used.has(c.id)).map(c => `card ${c.id} never held`);
   for (const p of ['laser', 'hull', 'field', 'ai']) if (!parts[p]) out.push(`ship part ${p} never bought`);
   if (!elite) out.push('no elite ship ever survived a duel'); if (!merged) out.push('no merge ever happened');

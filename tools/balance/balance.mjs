@@ -7,9 +7,8 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { execSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { PERSONAS, SCENARIOS } from './personas.mjs';
+import { PERSONAS, SCENARIOS, groupOf } from './personas.mjs';
 import { runJob, numericLeaves, withOverrides } from './play.mjs';
-import { PARAM_DEFAULT, PARAM_RANGE } from './param_bot.mjs';
 import { aggregate, compare, checkTargets, unusedContent, wilson } from './stats.mjs';
 import { writeReport } from './report.mjs';
 
@@ -58,8 +57,8 @@ function plan(m) {
   const P = TARGETS.plans[m]; if (!P) throw new Error('no plan ' + m);
   const jobs = [];
   for (const entry of P) {
-    const personas = entry.personas === '*' ? Object.keys(PERSONAS) : entry.personas, seeds = seedRange(entry.seeds);
-    for (const persona of personas) for (const scenario of entry.scenarios || ['base']) for (const seed of seeds) jobs.push({ persona, scenario, seed, twice: seed % (TARGETS.desyncEvery || 10) === 0 });
+    const personas = entry.personas === '*' ? Object.keys(PERSONAS) : entry.personas, seeds = seedRange(entry.seeds), scs = entry.scenarios === '*' ? Object.keys(SCENARIOS) : entry.scenarios || ['standard'];
+    for (const persona of personas) for (const scenario of scs) for (const seed of seeds) jobs.push({ persona, scenario, seed, twice: seed % (TARGETS.desyncEvery || 10) === 0 });
   }
   return jobs;
 }
@@ -84,7 +83,7 @@ const pct = (x) => (x === null || x === undefined ? '-' : Math.round(x * 100) + 
 function printSummary(res, cmp, tgt, verdict) {
   const L = [];
   L.push(`DEEPLINE BALANCE ${res.mode.toUpperCase()}  ${res.games} runs in ${res.secs}s on ${res.cores} cores (${res.simHours} h of game time)${res.cached ? '  [cached: same code as before]' : ''}  code ${res.codeHash} git ${res.git}`);
-  const rows = Object.entries(res.agg).filter(([k]) => /\/base$/.test(k) && !k.startsWith('card-') || /^(smart|boost|idle)\//.test(k));
+  const rows = Object.entries(res.agg).filter(([k]) => /\/standard$/.test(k) || /^(smart|boost|idle)\//.test(k));
   L.push('persona/scenario        runs  wins   [95% range]   fights won of reached (S1 S2 S3 Boss)     win time');
   for (const [k, a] of rows) L.push(`${k.padEnd(22)} ${String(a.n).padStart(4)}  ${pct(a.winRate).padStart(4)}   [${pct(a.ci[0])}-${pct(a.ci[1])}]`.padEnd(52) + a.fights.map(f => (f.rate === null ? '-' : pct(f.rate)).padStart(5)).join(' ') + `    ${a.meanWinTime ?? '-'}s`);
   L.push(`BUGS: ${res.bugs.length ? res.bugs.map(b => `${b.code} x${b.count}`).join(', ') : 'none'}`);
@@ -117,7 +116,7 @@ async function gate(m) {
 async function sens() {
   const seeds = seedRange(opt('seeds', '1-100')), persona = opt('persona', 'smart'), pctChange = Number(opt('pct', 10)) / 100, leaves = numericLeaves();
   const only = opt('only', ''), pick = leaves.filter(([p]) => !only || p.includes(only));
-  const mk = (over) => seeds.map(seed => ({ persona, scenario: 'base', seed, over }));
+  const mk = (over) => seeds.map(seed => ({ persona, scenario: 'standard', seed, over }));
   const summarize = (recs) => { const w = recs.filter(r => r.won); return { win: w.length / recs.length, time: w.length ? w.reduce((a, r) => a + r.time, 0) / w.length : 0, jump: recs.reduce((a, r) => a + r.jump, 0) / recs.length }; };
   const base = summarize(await runJobs(mk([])));
   const jobs = []; for (const [p] of pick) for (const sgn of [-1, 1]) jobs.push({ p, sgn, over: [[p, 1 + sgn * pctChange]] });
@@ -131,44 +130,47 @@ async function sens() {
   const dead = out.filter(o => o.impact < 0.01).length; console.log(`${dead} of ${out.length} numbers changed nothing at this size (candidates for "does not matter"). Full table: tmp/balance/sens.json`);
 }
 
-// ---------- search bots: an evolution strategy over a bot's knobs + hangar policy; it tries to break the game ----------
+// ---------- search bots: an evolution strategy over a whole plan (duel knobs, hangar policy, map choice); it tries to break the game ----------
 async function search() {
-  const gens = Number(opt('gens', 8)), lam = Number(opt('pop', 16)), mu = 4, train = seedRange(opt('seeds', '1-30')), hold = seedRange(opt('holdout', '1001-1150')), scenario = opt('scenario', 'base');
+  const gens = Number(opt('gens', 8)), lam = Number(opt('pop', 16)), mu = 4, train = seedRange(opt('seeds', '1-30')), hold = seedRange(opt('holdout', '1001-1150')), scenario = opt('scenario', 'standard');
   let rng = Number(opt('rng', 7)); const rnd = () => ((rng = (rng * 1664525 + 1013904223) >>> 0) / 4294967296), gauss = () => Math.sqrt(-2 * Math.log(rnd() + 1e-12)) * Math.cos(6.283185 * rnd());
-  const PARTS = [['field', 'laser', 'hull'], ['hull', 'laser', 'field'], ['laser', 'hull', 'field'], ['laser'], ['hull'], ['field'], []], CARDS_ = [null, 'chain', 'plate', 'salvage', 'twin', 'charge', 'hull', 'miner', 'cache', 'vein'];
-  const clampP = (k, v) => { const [lo, hi, int] = PARAM_RANGE[k]; v = Math.min(hi, Math.max(lo, v)); return int ? Math.round(v) : +v.toFixed(2); };
-  const hangarOf = (g) => ({ parts: PARTS[g.parts], ...(g.card ? { cards: [g.card, 'chain', 'plate', 'salvage', 'twin', 'charge', 'hull', 'miner', 'cache', 'vein', 'quick', 'glass', 'iron'] } : {}) });
+  const PARTS = [['field', 'laser', 'hull'], ['hull', 'laser', 'field'], ['laser', 'hull', 'field'], ['laser'], ['hull'], ['field'], []], MAPS = [['rich'], ['nest'], ['quiet'], 'first'];
+  const RANGE = { think: [0.2, 4, 0], miners: [2, 16, 1], attackPower: [8, 44, 1], keepAttack: [4, 24, 1] }, FLAGS = ['minersFirst', 'ring', 'forms', 'od', 'recall'];
+  const S = PERSONAS.smart, startG = { d: { think: 0.5, miners: 4, minersFirst: false, attackPower: 16, keepAttack: 8, ring: true, forms: true, od: true, recall: true }, parts: 0, ai: 0, build: true, cards: 'best', wish: 'no', m: 0 };
+  const planOf = (g) => ({ d: { ...S.d, ...g.d, merge: true }, h: { ...S.h, parts: PARTS[g.parts], ai: g.ai, build: g.build, cards: g.cards, wish: g.wish }, m: MAPS[g.m] });
+  const clone = (g) => ({ ...g, d: { ...g.d } });
   const evalMany = async (genomes, seeds, label) => {
-    const jobs = genomes.flatMap(g => seeds.map(seed => ({ persona: 'param-default', scenario, seed, params: g.p, hangar: hangarOf(g) })));
+    const jobs = genomes.flatMap(g => seeds.map(seed => ({ persona: 'smart', scenario, seed, plan: planOf(g) })));
     const rs = await runJobs(jobs, label), n = seeds.length;
-    return genomes.map((g, i) => { const r = rs.slice(i * n, (i + 1) * n), w = r.filter(x => x.won).length; return { g, wins: w, n, rate: w / n, fit: w / n + 0.25 * r.reduce((a, x) => a + x.jump, 0) / (4 * n), ci: wilson(w, n), time: r.filter(x => x.won).reduce((a, x) => a + x.time, 0) / Math.max(1, w), bugs: r.reduce((a, x) => a + x.flags.length, 0) }; });
+    return genomes.map((g, i) => { const r = rs.slice(i * n, (i + 1) * n), w = r.filter(x => x.won).length; return { g, wins: w, n, rate: w / n, fit: w / n + 0.25 * r.reduce((a, x) => a + x.jump, 0) / (4 * n), ci: wilson(w, n), time: r.filter(x => x.won).reduce((a, x) => a + x.t, 0) / Math.max(1, w), bugs: r.reduce((a, x) => a + x.flags.length, 0) }; });
   };
-  const start = { p: { ...PARAM_DEFAULT }, parts: 0, card: null };
-  let pop = await evalMany([start], train, 'start'); const startScore = pop[0]; let sigma = 0.25; const hist = [];
+  let pop = await evalMany([startG], train, 'start'); let sigma = 0.25; const hist = [];
   for (let gen = 1; gen <= gens; gen++) {
     const kids = []; for (let i = 0; i < lam; i++) {
-      const par = pop[Math.floor(rnd() * Math.min(mu, pop.length))].g, g = { p: { ...par.p }, parts: par.parts, card: par.card };
-      for (const k of Object.keys(g.p)) if (rnd() < 0.4) { const [lo, hi] = PARAM_RANGE[k]; g.p[k] = clampP(k, g.p[k] + gauss() * sigma * (hi - lo)); }
-      if (rnd() < 0.15) g.parts = Math.floor(rnd() * PARTS.length); if (rnd() < 0.15) g.card = CARDS_[Math.floor(rnd() * CARDS_.length)];
+      const g = clone(pop[Math.floor(rnd() * Math.min(mu, pop.length))].g);
+      for (const [k, [lo, hi, int]] of Object.entries(RANGE)) if (rnd() < 0.4) { const v = Math.min(hi, Math.max(lo, g.d[k] + gauss() * sigma * (hi - lo))); g.d[k] = int ? Math.round(v) : +v.toFixed(2); }
+      for (const k of FLAGS) if (rnd() < 0.08) g.d[k] = !g.d[k];
+      if (rnd() < 0.15) g.parts = Math.floor(rnd() * PARTS.length); if (rnd() < 0.1) g.ai = Math.floor(rnd() * 3); if (rnd() < 0.1) g.build = !g.build;
+      if (rnd() < 0.1) g.cards = g.cards === 'best' ? 'first' : 'best'; if (rnd() < 0.1) g.wish = g.wish === 'no' ? 'smart' : 'no'; if (rnd() < 0.1) g.m = Math.floor(rnd() * MAPS.length);
       kids.push(g);
     }
     const ev = await evalMany(kids, train, `gen ${gen}/${gens}`); pop = [...pop, ...ev].sort((a, b) => b.fit - a.fit).slice(0, mu); sigma *= 0.85;
     hist.push({ gen, best: +pop[0].rate.toFixed(3), fit: +pop[0].fit.toFixed(3) }); process.stderr.write(`gen ${gen}: best win ${pct(pop[0].rate)} on training seeds\n`);
   }
-  const [bestH, defH] = await evalMany([pop[0].g, start], hold, 'holdout');
-  const diff = Object.entries(bestH.g.p).filter(([k, v]) => v !== PARAM_DEFAULT[k]).map(([k, v]) => `${k} ${PARAM_DEFAULT[k]} -> ${v}`);
-  const out = { scenario, hist, best: bestH.g, bestHangar: hangarOf(bestH.g), holdout: { best: { rate: bestH.rate, ci: bestH.ci, time: bestH.time }, smart: { rate: defH.rate, ci: defH.ci, time: defH.time } }, diff, bugs: bestH.bugs };
+  const [bestH, defH] = await evalMany([pop[0].g, startG], hold, 'holdout');
+  const g = bestH.g, diff = [...Object.entries(g.d).filter(([k, v]) => v !== startG.d[k]).map(([k, v]) => `${k} ${startG.d[k]} -> ${v}`), ...['ai', 'build', 'cards', 'wish'].filter(k => g[k] !== startG[k]).map(k => `${k} ${startG[k]} -> ${g[k]}`), ...(g.parts ? [`parts ${JSON.stringify(PARTS[g.parts])}`] : []), ...(g.m ? [`map ${JSON.stringify(MAPS[g.m])}`] : [])];
+  const out = { scenario, hist, best: planOf(g), holdout: { best: { rate: bestH.rate, ci: bestH.ci, time: bestH.time }, smart: { rate: defH.rate, ci: defH.ci, time: defH.time } }, diff, bugs: bestH.bugs };
   fs.writeFileSync(path.join(OUT, 'search.json'), JSON.stringify(out, null, 1));
   const gain = (bestH.rate - defH.rate) * 100;
-  console.log(`SEARCH (${gens} generations x ${lam}, ${train.length} training seeds, ${hold.length} held-out seeds)\nbest plan wins ${pct(bestH.rate)} [${pct(bestH.ci[0])}-${pct(bestH.ci[1])}] held out, the smart bot ${pct(defH.rate)} [${pct(defH.ci[0])}-${pct(defH.ci[1])}]: ${gain >= 0 ? '+' : ''}${gain.toFixed(0)} pp\nwhat the best plan does differently: ${diff.join(', ') || 'nothing'}; hangar: parts ${JSON.stringify(PARTS[bestH.g.parts])}, first card ${bestH.g.card || 'default'}`);
-  console.log(gain >= 15 ? 'VERDICT: a dominant strategy exists (+15 pp or more over a decent player): look at the knobs above, the cheapest one to remove is the one whose change is largest.' : 'VERDICT: no plan beats a decent player by 15 pp: no dominant strategy found with these knobs.');
+  console.log(`SEARCH on scenario ${scenario} (${gens} generations x ${lam}, ${train.length} training seeds, ${hold.length} held-out seeds)\nbest plan wins ${pct(bestH.rate)} [${pct(bestH.ci[0])}-${pct(bestH.ci[1])}] held out, the smart plan ${pct(defH.rate)} [${pct(defH.ci[0])}-${pct(defH.ci[1])}]: ${gain >= 0 ? '+' : ''}${gain.toFixed(0)} pp\nwhat the best plan does differently: ${diff.join(', ') || 'nothing'}`);
+  console.log(gain >= 15 && bestH.rate > 0.7 ? 'VERDICT: a dominant strategy exists (+15 pp over a decent player and above 70 %): the biggest difference above is the cheapest exploit; fix it, then run search again.' : gain >= 15 ? 'VERDICT: a plan clearly better than the smart one exists (the list above), but it does not break the game (under 70 %).' : 'VERDICT: no plan beats a decent player by 15 pp: no dominant strategy found with these knobs.');
 }
 
 // ---------- tuning: which number, by how much, brings a metric into its band ----------
 async function tune() {
   const persona = opt('persona', 'smart'), seeds = seedRange(opt('seeds', '1-100')), [lo, hi] = String(opt('band', '0.30,0.40')).split(',').map(Number), metric = opt('metric', 'winRate');
   const knobs = opt('knob', '') ? [opt('knob')] : Object.keys(TARGETS.knobs), mid = (lo + hi) / 2;
-  const measure = async (over) => { const rs = await runJobs(seeds.map(seed => ({ persona, scenario: 'base', seed, over })));
+  const measure = async (over) => { const rs = await runJobs(seeds.map(seed => ({ persona, scenario: 'standard', seed, over })));
     const w = rs.filter(r => r.won); return metric === 'winRate' ? w.length / rs.length : metric === 'time' ? w.reduce((a, r) => a + r.time, 0) / Math.max(1, w.length) : rs.reduce((a, r) => a + r.jump, 0) / rs.length; };
   const cur = await measure([]); console.log(`TUNE ${persona} ${metric}: now ${metric === 'winRate' ? pct(cur) : cur.toFixed(2)}, wanted ${lo}..${hi}`);
   if (cur >= lo && cur <= hi) { console.log('already in band, nothing to change'); return; }
@@ -189,7 +191,7 @@ async function tune() {
 }
 
 async function repro() {
-  const [, persona, seed, scenario] = argv; const rec = runJob({ persona, seed: Number(seed), scenario: scenario || 'base', twice: true });
+  const [, persona, seed, scenario] = argv; const rec = runJob({ persona, seed: Number(seed), scenario: scenario || 'standard', twice: true });
   console.log(JSON.stringify(rec, null, 1));
 }
 
