@@ -1,0 +1,39 @@
+# Balance gate (PER-343)
+
+Plays thousands of whole Deepline runs (map, 3 duels, hangars, boss) with bots on all cores, watches for bugs, and compares the numbers with a saved baseline.
+No AI tokens: scripts do the work, you read a 25-line summary. Design and decision: `docs/balance/research.md`.
+
+```
+sh tools/balance.sh smoke              # about 600 runs, 15 s: run it before every release
+sh tools/balance.sh full               # about 20,000 runs, minutes: before a big release (run in the background)
+sh tools/balance.sh smoke --update-baseline   # a change moved numbers on purpose: save them (commit docs/balance/baseline.json)
+sh tools/balance.sh sens [--persona smart --seeds 1-40 --pct 10 --only CURVE]   # which numbers matter (each +-10 %)
+sh tools/balance.sh search [--gens 8 --pop 16]                  # evolution search for a dominant strategy
+sh tools/balance.sh tune --metric winRate --band 0.30,0.40 [--knob coreHp]   # which knob puts it in the band; prints a data.js diff
+sh tools/balance.sh repro smart 17 base                         # one run in detail
+sh tools/balance.sh selftest                                    # do the detectors still fire?
+```
+`sh tools/balance.sh` needs `uv` only; Node comes from the `nodejs-wheel-binaries` package. Options: `--cores N`, `--no-cache`. Results: `tmp/balance/<mode>.json|html`
+(not in git); `.balance-cache/` holds the answer for unchanged code, so a second run of the same code is instant.
+
+## Files
+| File | What |
+|---|---|
+| `balance.mjs` | modes, worker pool, cache, summary |
+| `play.mjs` | plays one run, watches invariants, overrides of data.js numbers |
+| `personas.mjs` | player types (bot + hangar policy) and scenarios: **the one registry**, add new ones here |
+| `invariants.mjs` | rules that must always hold (duel and run): add a line when you add a rule |
+| `param_bot.mjs` | bot with 12 knobs, for `search` |
+| `stats.mjs` | win rate ranges, baseline compare, targets, unused content |
+| `report.mjs` | one-page HTML |
+| `selftest.mjs` | injects faults, checks detectors |
+| `docs/balance/targets.json` | target bands, plans of smoke and full, tuning knobs |
+| `docs/balance/baseline.json` | saved numbers (smoke, full) |
+
+## What the gate says
+- `BUGS` any of: nan, negative, overheal, bounds, runaway, one-mother, dup-id (state broke a rule), run-* (run broke a rule), soft-lock (nothing changes for 90 s),
+  timeout (a fight over 600 s), exception, run-guard, desync (same seed, two different runs). Any new bug fails the gate.
+- `VS BASELINE`: every number that moved. `!!` = over the limit (win rate 8 points and non-overlapping 95 % ranges, a fight win rate 12 points, run time 12 %).
+  The sim is deterministic, so unchanged code gives identical numbers.
+- `TARGETS`: bands from `docs/balance.md` as data. Off-target is a warning (the design work), not a gate failure.
+- `UNUSED`: a card, part or ship nobody ever got.
