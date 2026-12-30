@@ -37,7 +37,7 @@ def test_lost_first_sector_offers_retry_and_a_saved_line(g):
 def test_bar_labels_stay_inside_their_buttons_on_every_size(g):
     """PER-317 polish: no label (Auto OFF/PART/ON, Overdrive, costs) runs out of its button, desktop to small phone."""
     g.open('dev=1&at=s1&fleet=auto&seed=3')
-    js = """() => [...document.querySelectorAll('#actions button')].filter(e => e.offsetWidth > 0 && getComputedStyle(e).display !== 'none')
+    js = """() => [...document.querySelectorAll('#actions button, #ovbtns button')].filter(e => e.offsetWidth > 0 && getComputedStyle(e).display !== 'none')
       .filter(e => e.scrollWidth > e.clientWidth + 1).map(e => (e.id || e.dataset.form || e.dataset.auto) + ' ' + e.scrollWidth + '>' + e.clientWidth)"""
     for w, h in [(1920, 1080), (1280, 720), (1024, 640), (844, 390), (740, 360), (390, 844), (360, 740)]:
         g.page.set_viewport_size({'width': w, 'height': h})
