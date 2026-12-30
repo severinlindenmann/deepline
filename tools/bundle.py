@@ -1,7 +1,7 @@
 """Packs the game into one self-contained HTML file (all modules inline, each in its own scope).
 Needed for orch publish links, which cannot load ES module imports.
 Usage (in deepline/): python3 tools/bundle.py OUT_DIR   ->  OUT_DIR/index.html"""
-import pathlib, re, sys
+import base64, pathlib, re, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC = ROOT / 'src'
@@ -55,6 +55,8 @@ def main():
     html = (ROOT / 'index.html').read_text()
     tag = '<script type="module" src="src/main.js"></script>'
     assert tag in html, 'module script tag not found in index.html'
+    # fonts (PER-331): inline every url(assets/fonts/X.woff2) as a data URI, so the one file needs nothing else
+    html = re.sub(r"url\((assets/fonts/[\w.-]+\.woff2)\)", lambda m: 'url(data:font/woff2;base64,' + base64.b64encode((ROOT / m.group(1)).read_bytes()).decode() + ')', html)
     html = html.replace(tag, '<script>\n' + js.replace('</script', '<\\/script') + '</script>')
     (out / 'index.html').write_text(html)
     print(f'bundled {len(order)} modules into {out / "index.html"} ({len(html) // 1024} KB)')
