@@ -79,6 +79,7 @@ def test_autopilot_picks_ring_at_home_and_wall_on_the_way_out(g):
     for _ in range(90):
         s = g.step(1); seen.add(s['formation'])
     assert 'wall' in seen, 'the autopilot goes out in Wall'
+    assert 'spear' not in seen, 'Spear is the player\'s call (PER-318)'
 
 
 def test_player_formation_stays_until_the_situation_changes(g):

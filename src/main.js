@@ -1,6 +1,6 @@
 // Game shell: screens, input, HUD, fixed-step loop, and the test hooks (window.__dl).
 import { buildCost, createDuel, step, command, summary, hash, mergeOptions, DT } from './sim/duel.js';
-import { UNITS, OVERDRIVE, CARDS, TRAITS, ACT, SHIP_PARTS, AI_WISHES, MARK, FORMATIONS, FORMATION_KEYS, ELITES, OUTPOST, HEAT, MUTATORS, FIELD_UPGRADES } from './sim/data.js';
+import { TELEGRAPH, UNITS, OVERDRIVE, CARDS, TRAITS, ACT, SHIP_PARTS, AI_WISHES, MARK, FORMATIONS, FORMATION_KEYS, ELITES, OUTPOST, HEAT, MUTATORS, FIELD_UPGRADES } from './sim/data.js';
 import { RANKS, newPilot, migratePilot, rankOf, nextRank, sectorXp, lostXp, addXp, heatAvailable, heatWon, xpFactor } from './sim/pilot.js';
 import { newRun, chooseNode, duelSetup, finishDuel, pickCard, hangarMerge, hangarBuild, hangarMergeOptions, leaveHangar, availableNodes, currentNode, pressure, totalJumps, migrateRun, cleanGhost, ghostFor, hangarUpgrade, partCost, hangarAuto, suggestCard, answerWish, wishCost, wishAffordable, aiLevel, outpostNet, outpostFlow, setOutpost } from './sim/run.js';
 import { makeAudio } from './audio.js';
@@ -498,8 +498,8 @@ function hud(force) {
   }
   sfx.setMood(m.boss ? 'boss' : drones > 0 ? 'fight' : 'play');
   if (m.waves > 0 && drones === 0 && !ui.waveClearedAt) ui.waveClearedAt = m.t;
-  put('wave', drones ? `${drones} drones attacking` : `next swarm in ${Math.ceil(m.nextWave)} s`, 'textContent');
-  $('wave').classList.toggle('hot', drones > 0 || m.nextWave < 6);
+  put('wave', drones ? `${drones} drones attacking` : m.nextWave <= TELEGRAPH.lead && !m.enraged ? `swarm of ${m.nextWaveSize} in ${Math.ceil(m.nextWave)} s` : `next swarm in ${Math.ceil(m.nextWave)} s`, 'textContent');
+  $('wave').classList.toggle('hot', drones > 0 || m.nextWave < TELEGRAPH.lead);
   put('recall-what', m.recall ? 'Miners to work' : 'Recall miners', 'textContent'); put('recall-sub', m.recall ? 'miners are home' : 'home, repair field', 'textContent');
   $('b-recall').classList.toggle('active', m.recall);
   for (const b of document.querySelectorAll('[data-auto]')) b.classList.toggle('on', !!m.auto[b.dataset.auto]);
