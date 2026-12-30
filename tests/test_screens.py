@@ -32,3 +32,17 @@ def test_lost_first_sector_offers_retry_and_a_saved_line(g):
     assert g.page.is_visible('#lost-retry')
     g.page.click('#lost-retry')
     assert g.js('window.__dl.mode()') == 'play' and g.js('window.__dl.run().nodeId') == node and g.js('window.__dl.run().phase') == 'duel'
+
+
+def test_bar_labels_stay_inside_their_buttons_on_every_size(g):
+    """PER-317 polish: no label (Auto OFF/PART/ON, Overdrive, costs) runs out of its button, desktop to small phone."""
+    g.open('dev=1&at=s1&fleet=auto&seed=3')
+    js = """() => [...document.querySelectorAll('#actions button')].filter(e => e.offsetWidth > 0 && getComputedStyle(e).display !== 'none')
+      .filter(e => e.scrollWidth > e.clientWidth + 1).map(e => (e.id || e.dataset.form || e.dataset.auto) + ' ' + e.scrollWidth + '>' + e.clientWidth)"""
+    for w, h in [(1920, 1080), (1280, 720), (1024, 640), (844, 390), (740, 360), (390, 844), (360, 740)]:
+        g.page.set_viewport_size({'width': w, 'height': h})
+        for st in [None, "document.querySelector('[data-auto=build]').click()", "document.querySelector('#b-auto').click()"]:
+            if st: g.js(st)
+            g.page.wait_for_timeout(120)
+            bad = g.js(js)
+            assert not bad, f'{w}x{h} {st}: {bad}'
