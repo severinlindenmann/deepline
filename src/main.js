@@ -12,7 +12,8 @@ import { makeFx } from './render/fx.js';
 import { spriteDataUrl } from './render/sprites.js';
 import { currentObjective, OBJECTIVES, touchText } from './ui/tutorial.js';
 import { duelApi, makeLockstep } from './ui/versus.js';
-import { planetUrl, drawRoutes, nodeDetail, cardArt, hangarShip, fleetPicture } from './ui/look.js';
+import { planetUrl, drawRoutes, cardArt, hangarShip, fleetPicture } from './ui/look.js';
+import { nodeCard } from './ui/nodecard.js';
 import { toGame, mergeOptions as vsMergeOptions } from './sim/versus.js';
 import { mapHtml, inventoryHtml, versusMapHtml, helpHtml } from './ui/overlays.js';
 import { is, cap, keyOf, setOverrides, getOverrides, setBinding, KEYS, helpRows } from './ui/keys.js';
@@ -133,6 +134,10 @@ function nodeLabel(n) {
   if (n.type === 'elite') return 'Elite · ' + t.label;
   return NODE_TYPES[n.type].label;
 }
+let touchPointer = false; // set by the last pointer on the screen (PER-349)
+function nodeSheet() { let e = document.getElementById('node-sheet'); if (!e) { e = document.createElement('div'); e.id = 'node-sheet'; e.className = 'ncard'; e.hidden = true; document.body.appendChild(e); } return e; }
+function unpeek() { for (const o of document.querySelectorAll('.node.peek')) o.classList.remove('peek'); const e = document.getElementById('node-sheet'); if (e) e.hidden = true; }
+document.addEventListener('pointerdown', (e) => { touchPointer = e.pointerType === 'touch'; if (!e.target.closest('.node')) unpeek(); }, true);
 function renderMap() {
   const jump = run.jump, avail = availableNodes(run).map(n => n.id), boss = run.map.length - 1;
   const visited = run.history.map(h => h.node);
@@ -143,13 +148,23 @@ function renderMap() {
     const cls = c < jump ? 'taken' : c === jump ? 'now' : '';
     return `<div class="mcol ${cls}"><div class="lbl">${c === boss ? 'Boss' : 'Sector ' + (c + 1)}${c < jump ? (col.some(n => visited.includes(n.id) && (n.type === 'fight' || n.type === 'elite')) ? ' · your outpost' : ' · passed') : ''}</div>` + col.map(n => {
       const t = TRAITS[n.trait] || {}, won = visited.includes(n.id), type = n.boss ? 'boss' : n.type || 'fight', fightish = type === 'fight' || type === 'elite';
-      const d = nodeDetail(t, n.boss, ghostFor(run, n) ? `<br>Ghost fleet of ${run.ghost.name} guards it.` : '', type);
+      const d = nodeCard(n, type, nodeLabel(n), ghostFor(run, n) ? `<br>Ghost fleet of ${run.ghost.name} guards it.` : '');
       const pic = won ? 'won' : n.boss ? 'boss' : fightish && type === 'fight' ? n.trait : type;
-      return `<button class="node ${type} ${fightish ? n.trait || '' : ''} ${won ? 'visited' : ''}" data-node="${n.id}" data-to="${(n.links || []).join(' ')}" ${avail.includes(n.id) ? '' : 'disabled'}><img class="pl" src="${planetUrl(pic, c === jump ? 9 : 7)}" alt=""><b>${n.name}</b><span class="tag">${nodeLabel(n)}</span><small>${d}</small>${avail.includes(n.id) ? `<kbd>${cap('node' + (avail.indexOf(n.id) + 1))}</kbd>` : ''}</button>`;
+      return `<button class="node ${type} ${fightish ? n.trait || '' : ''} ${won ? 'visited' : ''}" data-node="${n.id}" data-to="${(n.links || []).join(' ')}" ${avail.includes(n.id) ? '' : 'disabled'}><img class="pl" src="${planetUrl(pic, c === jump ? 9 : 7)}" alt=""><b>${n.name}</b><span class="tag">${nodeLabel(n)}</span><small class="ncard">${d}</small>${avail.includes(n.id) ? `<kbd>${cap('node' + (avail.indexOf(n.id) + 1))}</kbd>` : ''}</button>`;
     }).join('') + '</div>';
   }).join('');
   requestAnimationFrame(() => { const cur = $('map').querySelector('.mcol.now'); if (cur && $('map').scrollWidth > $('map').clientWidth) $('map').scrollLeft = Math.max(0, cur.offsetLeft - 8); drawRoutes($('map')); });
-  for (const b of document.querySelectorAll('[data-node]')) b.onclick = () => { if (chooseNode(run, b.dataset.node)) { sfx.play('jump'); save(); enter(); } };
+  // PER-349: on touch the first tap on a sector shows its detail card (a sheet at the bottom of the screen), the second tap jumps; mouse and keys jump at once
+  unpeek();
+  for (const b of document.querySelectorAll('[data-node]')) {
+    b.onmouseenter = b.onfocus = () => { if (touchPointer) return; const sh = nodeSheet(), r = b.getBoundingClientRect(); sh.innerHTML = b.querySelector('small.ncard').innerHTML; sh.className = 'ncard float'; sh.hidden = false; const w = sh.offsetWidth, h = sh.offsetHeight; sh.style.left = Math.max(8, r.right + 10 + w > innerWidth ? r.left - w - 10 : r.right + 10) + 'px'; sh.style.top = Math.max(8, Math.min(r.top, innerHeight - h - 8)) + 'px'; };
+    b.onmouseleave = b.onblur = () => { if (!touchPointer) nodeSheet().hidden = true; };
+  }
+  for (const b of document.querySelectorAll('[data-node]')) b.onclick = () => {
+    if (touchPointer && !b.classList.contains('peek')) { unpeek(); b.classList.add('peek'); const sh = nodeSheet(); sh.className = 'ncard'; sh.style.left = sh.style.top = ''; sh.innerHTML = b.querySelector('small.ncard').innerHTML; sh.hidden = false; return; }
+    unpeek(); nodeSheet().hidden = true;
+    if (chooseNode(run, b.dataset.node)) { sfx.play('jump'); save(); enter(); }
+  };
   const net = outpostNet(run);
   $('net-line').textContent = net.length ? `Outpost network: ${net.length} outpost${net.length === 1 ? '' : 's'}, ${Math.max(0, net.length - 1)} link${net.length === 2 ? '' : 's'}, ${outpostFlow(run).toFixed(1)} ore per second in every duel` : 'Take a sector and it becomes an outpost that sends you ore.';
   $('net').innerHTML = net.map((o, i) => `${i ? '<i class="nlink"></i>' : ''}<span class="nd">${o.name}<small>${OUTPOST[o.type].name} · ${o.flow.toFixed(1)}/s</small></span>`).join('');
@@ -741,6 +756,7 @@ async function boot() {
     vs: () => vs && { st: { ...vs.st }, m: vs.summary(), hash: vs.hash(), turns: vs.turns(), log: vs.s.log.length, seed: vs.s.seed }, vsOk: () => vsOk, lobby: () => lobby(), vsOpen: () => vsOpen(), vsJoin: (r) => vsJoin(r), setSpeed: (x) => { speed = x; }, pauseMenu: () => ({ open: pmOpen(), mode }), speed: () => speed, mode: () => mode, level: (id) => sectorLevel(run.map.flat().find(n => n.id === id), run.jump + 1, run.heat || 0), rarity: (id) => CARDS.find(c => c.id === id).rarity, start: (m) => start(false, m), eventPick: (i) => eventPick(i), state: () => summary(sim), hash: () => hash(sim),
     step: (seconds) => { const n = Math.round(seconds / DT); for (let i = 0; i < n && (sim.phase === 'play' || i < 200); i++) { if (bot) for (const c of bot(sim)) command(sim, c); step(sim); } for (const e of sim.events) fx.onEvent(e, sim); sim.events.length = 0; if (mode === 'play') hud(true); return summary(sim); },
     cmd: (c) => act(c), hold: (on = true) => { hold = on; }, setBot: (name) => { bot = name ? BOTS[name]() : null; },
+    redraw: () => { if (mode === 'map') renderMap(); }, // test hook (PER-349): draw the map again after a test changed a node
     finish: () => { if (mode === 'play' && sim.phase !== 'play') duelEnd(); return mode; },
     worldToScreen: (x, y) => R.toScreen(x, y), colourCount: () => R.colourCount(),
     perfLog: (clear) => { const l = perf.log; if (clear) perf.log = []; return l; },
