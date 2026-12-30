@@ -1,0 +1,553 @@
+// Rival duel simulation. Pure: no DOM, no drawing, no Math.random, no Date.
+// The same level, seed and command log always give the same result.
+import { makeRng } from './rng.js';
+import { sin, cos, atan2, hypot } from './dmath.js';
+import { autoThink, AUTO_KEYS } from './auto.js';
+import { aiThink } from './ai.js';
+import { UNITS, MERGES, AUTO, OVERDRIVE, LEVELS, WORLD, CARDS, COMBAT, REPAIR, REPAIR_DRONE, FORMATIONS, FORMATION_KEYS, ELITES, AI } from './data.js';
+
+export const DT = 1 / 60;
+const FIGHTERS = ['fighter', 'heavy', 'elite'];
+const TIER = { fighter: 1, heavy: 3, elite: 8 };
+
+// `level` is a level number or a level object (sectorLevel). `opts` carries a run into the duel:
+// { fleet: {fighter, heavy, elite}, crystal, mods } (see mergeMods in run.js). Without opts it is plain level 1.
+export function createDuel(level = 1, seed, opts = {}) {
+  const L = typeof level === 'object' ? level : LEVELS[level];
+  const mods = opts.mods || {}, fleet = opts.fleet || {};
+  const s = {
+    level: L, seed: seed ?? L.seed, rng: makeRng(seed ?? L.seed), mods,
+    t: 0, tick: 0, phase: 'play', nextId: 1,
+    units: [], rocks: [], shots: [], events: [], log: [], rdrones: [],
+    player: {
+      ore: L.start.ore + (mods.ore || 0), crystal: L.start.crystal + (opts.crystal || 0) + (mods.crystal || 0), queue: [],
+      order: { x: L.mother.x + 70, y: L.mother.y, targetId: 0, mode: 'move' },
+      overdrive: 0, odLeft: 0, odTotal: OVERDRIVE.time * (mods.odTime || 1), recall: false, formation: FORMATIONS[opts.formation] ? opts.formation : 'wall', autoMode: '', auto: { build: false, merge: false, attack: false, recall: false, ...(opts.auto || {}) }, autoNext: 0, manualUntil: 0, autoAttacking: false, // recall: miners stay home in the repair field
+      stats: { built: 0, merged: 0, kills: 0, lost: 0, ore: 0, crystal: 0 },
+    },
+    hive: { ore: L.hive.ore, spawnT: 2, waveT: L.hive.firstWave, waveSize: L.hive.waveStart, waves: 0, enraged: false },
+  };
+  makeField(s);
+  const mo = add(s, 'mother', 0, L.mother.x, L.mother.y);
+  if (mods.motherHp) mo.hp = mo.maxhp = Math.round(mo.maxhp * mods.motherHp);
+  const co = add(s, 'core', 1, L.core.x, L.core.y);
+  if (L.coreHp) co.hp = co.maxhp = L.coreHp;
+  for (const p of L.spines) add(s, 'spine', 1, p.x, p.y);
+  for (let i = 0; i < L.start.miners + (mods.miners || 0); i++) add(s, 'miner', 0, L.mother.x + 18, L.mother.y - 10 + i * 20);
+  const roster = [];
+  for (const k of ['fighter', 'heavy', 'elite']) for (let i = 0; i < (k === 'fighter' ? L.start.fighters : 0) + (fleet[k] || 0); i++) roster.push(k);
+  roster.forEach((k, i) => add(s, k, 0, L.mother.x + 30 + (i % 4) * 9, L.mother.y - 30 + Math.floor(i / 4) * 10 + (i % 4) * 4));
+  // ghost fleet (PER-295): another player's saved fleet guards the hive as a rival
+  const gh = opts.ghost; if (gh) { let gi = 0; for (const k of ['fighter', 'heavy', 'elite']) for (let i = 0; i < Math.min(12, gh[k] || 0); i++, gi++) { const g = add(s, k, 1, L.core.x - 40 - (gi % 3) * 10, L.core.y - 40 + gi * 8); g.ghost = true; } }
+  for (let i = 0; i < L.hive.harvesters; i++) add(s, 'harvester', 1, L.core.x - 24, L.core.y - 30 + i * 30);
+  for (let i = 0; i < (L.hive.garrison || 0); i++) spawnDrone(s, co);
+  return s;
+}
+
+function makeField(s) {
+  const f = s.level.field, r = s.rng;
+  let tries = 0;
+  while (s.rocks.length < f.rocks && tries++ < 2000) {
+    const x = r.range(f.x0, f.x1), y = r.range(f.y0, f.y1), rad = r.range(6, 14);
+    if (s.rocks.some(o => hypot(o.x - x, o.y - y) < o.r + rad + 10)) continue;
+    s.rocks.push({ id: s.nextId++, x, y, r: rad, ore: Math.round(rad * 7), max: Math.round(rad * 7), kind: 'ore', look: r.int(0, 1e6) });
+  }
+  tries = 0; let c = 0;
+  while (c < f.crystals + (s.mods.crystalRocks || 0) && tries++ < 2000) {
+    const x = r.range(290, 350), y = r.range(f.y0 + 20, f.y1 - 20), rad = r.range(7, 9);
+    if (s.rocks.some(o => hypot(o.x - x, o.y - y) < o.r + rad + 12)) continue;
+    s.rocks.push({ id: s.nextId++, x, y, r: rad, ore: 2, max: 2, kind: 'crystal', look: r.int(0, 1e6) }); c++;
+  }
+}
+
+function add(s, kind, side, x, y) {
+  const d = UNITS[kind];
+  const u = { id: s.nextId++, kind, side, x, y, vx: 0, vy: 0, hp: d.hp, maxhp: d.hp, shield: d.shield || 0,
+    cd: s.rng.range(0, 0.4), target: 0, state: 'seek', cargo: 0, cargoKind: 'ore', rockId: 0, mineT: 0,
+    face: side === 0 ? 1 : -1, aimT: 0, lock: 0, elite: 0, fx: 0, fy: 0, flash: 0, wave: false, born: s.t, slot: s.rng.next() * Math.PI * 2 };
+  if (side === 1 && s.level.hiveHp && kind !== 'core') u.hp = u.maxhp = Math.round(u.maxhp * s.level.hiveHp);
+  if (side === 0 && FIGHTERS.includes(kind) && s.mods.fighterHp) u.hp = u.maxhp = Math.round(u.maxhp * s.mods.fighterHp);
+  s.units.push(u);
+  return u;
+}
+
+const byId = (s, id) => s.units.find(u => u.id === id);
+const dist = (a, b) => hypot(a.x - b.x, a.y - b.y);
+const ev = (s, e) => { e.t = s.t; s.events.push(e); };
+export const isFighter = (u) => FIGHTERS.includes(u.kind);
+
+// ---------- commands (the only way the player changes the game) ----------
+export function command(s, cmd) {
+  if (s.phase !== 'play') return false;
+  const ok = applyCmd(s, cmd);
+  if (ok) s.log.push({ tick: s.tick, ...cmd });
+  return ok;
+}
+
+function applyCmd(s, c) {
+  const P = s.player, mother = s.units.find(u => u.kind === 'mother');
+  if (c.type === 'build') {
+    const d = UNITS[c.kind];
+    if (!d || !d.cost || P.ore < d.cost || P.queue.length >= 5) return false;
+    const bt = d.build * (c.kind === 'fighter' && s.mods.fastBuild ? s.mods.fastBuild : 1);
+    P.ore -= d.cost; P.queue.push({ kind: c.kind, left: bt, total: bt });
+    return true;
+  }
+  if (c.type === 'merge') return doMerge(s);
+  if (c.type === 'order') {
+    const hit = s.units.filter(u => u.side === 1 && dist(u, c) < UNITS[u.kind].radius + 10).sort((a, b) => dist(a, c) - dist(b, c))[0];
+    P.order = { x: c.x, y: c.y, targetId: hit ? hit.id : 0, mode: hit ? 'attack' : 'move' };
+    if (!c.auto) P.manualUntil = s.t + AUTO.manualHold;
+    ev(s, { type: 'order', x: c.x, y: c.y, attack: !!hit });
+    return true;
+  }
+  if (c.type === 'retreat') { // R: miners home into the repair field, or back to work. Fighters keep their order.
+    P.recall = !P.recall;
+    ev(s, { type: 'order', x: mother.x, y: mother.y, attack: false, recall: true, on: P.recall });
+    return true;
+  }
+  if (c.type === 'auto') { // switch one autopilot part (c.key) or all (c.key 'all') on or off
+    const keys = c.key === 'all' ? AUTO_KEYS : AUTO_KEYS.filter(k => k === c.key);
+    if (!keys.length) return false;
+    const on = c.on === undefined ? !keys.every(k => P.auto[k]) : !!c.on;
+    for (const k of keys) P.auto[k] = on;
+    return true;
+  }
+  if (c.type === 'formation') { // Wall, Spear or Ring for the whole fleet; free to change at any time
+    if (!FORMATIONS[c.key] || P.formation === c.key) return false;
+    P.formation = c.key;
+    ev(s, { type: 'formation', key: c.key, x: mother.x, y: mother.y });
+    return true;
+  }
+  if (c.type === 'overdrive') {
+    if (P.overdrive < OVERDRIVE.max || P.odLeft > 0) return false;
+    P.overdrive = 0; P.odLeft = P.odTotal; ev(s, { type: 'overdrive' });
+    return true;
+  }
+  return false;
+}
+
+export function mergeOptions(s) {
+  const out = [];
+  for (const m of MERGES) {
+    const n = s.units.filter(u => u.side === 0 && u.kind === m.from).length;
+    if (n >= 2 && s.player.crystal >= m.crystal) out.push(m);
+  }
+  return out;
+}
+
+function doMerge(s) {
+  const opts = mergeOptions(s);
+  if (!opts.length) return false;
+  const m = opts[opts.length - 1]; // the highest merge that is possible
+  const list = s.units.filter(u => u.side === 0 && u.kind === m.from);
+  let best = null, bd = 1e9;
+  for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
+    const d = dist(list[i], list[j]); if (d < bd) { bd = d; best = [list[i], list[j]]; }
+  }
+  const [a, b] = best;
+  s.units = s.units.filter(u => u !== a && u !== b);
+  s.player.crystal -= m.crystal;
+  const n = add(s, m.to, 0, (a.x + b.x) / 2, (a.y + b.y) / 2);
+  n.flash = 0.4; s.player.stats.merged++;
+  ev(s, { type: 'merge', x: n.x, y: n.y, kind: m.to, ax: a.x, ay: a.y, bx: b.x, by: b.y });
+  return true;
+}
+
+const AUTO_API = { apply: (s, c) => applyCmd(s, { ...c, auto: true }), merge: doMerge, options: mergeOptions, isFighter: (u) => FIGHTERS.includes(u.kind), tier: TIER };
+
+// ---------- one fixed step ----------
+export function step(s) {
+  if (s.phase !== 'play') { s.t += DT; return; }
+  s.t += DT; s.tick++;
+  const P = s.player, H = s.hive, L = s.level;
+  const mother = s.units.find(u => u.kind === 'mother');
+  const core = s.units.find(u => u.kind === 'core');
+
+  // build queue
+  if (P.queue.length) {
+    const q = P.queue[0]; q.left -= DT;
+    if (q.left <= 0) {
+      P.queue.shift();
+      const u = add(s, q.kind, 0, mother.x + 22, mother.y + (q.kind === 'miner' ? 9 : -2));
+      u.vx = 60; P.stats.built++;
+      ev(s, { type: 'launch', x: u.x, y: u.y, kind: q.kind });
+    }
+  }
+  // outpost network: ore sent in from taken outposts
+  if (s.mods.outFlow) { P.outAcc = (P.outAcc || 0) + s.mods.outFlow * DT; if (P.outAcc >= 1) { const n = Math.floor(P.outAcc); P.outAcc -= n; P.ore += n; P.stats.ore += n; P.stats.outpost = (P.stats.outpost || 0) + n; } }
+  // overdrive
+  if (P.odLeft > 0) P.odLeft = Math.max(0, P.odLeft - DT);
+  else P.overdrive = Math.min(OVERDRIVE.max, P.overdrive + OVERDRIVE.perSecond * (s.mods.odRate || 1) * DT);
+  const od = P.odLeft > 0;
+
+  // hive brain
+  if (core) {
+    H.spawnT -= DT;
+    const defenders = s.units.filter(u => u.kind === 'drone' && !u.wave).length;
+    if (H.spawnT <= 0) {
+      H.spawnT = (L.hive.spawnEvery || UNITS.core.spawnEvery) * (H.enraged ? 0.6 : 1);
+      if (defenders < (L.hive.defCap || 8)) spawnDrone(s, core);
+    }
+    while (H.ore >= UNITS.drone.cost && defenders < 14) { H.ore -= UNITS.drone.cost; spawnDrone(s, core); break; }
+    if (L.boss && !H.enraged && core.hp < core.maxhp * 0.5) {
+      H.enraged = true; H.waveT = 0; H.waveSize *= 1.5; H.spawnT = 0;
+      ev(s, { type: 'enrage', x: core.x, y: core.y });
+    }
+    H.waveT -= DT;
+    if (H.waveT <= 0) {
+      H.waves++; H.waveT = L.hive.waveEvery;
+      const n = Math.round(H.waveSize); H.waveSize *= L.hive.waveGrow;
+      const idle = s.units.filter(u => u.kind === 'drone' && !u.wave);
+      for (let i = 0; i < n; i++) { const d = idle[i] || spawnDrone(s, core); d.wave = true; }
+      ev(s, { type: 'wave', n, x: core.x, y: core.y });
+    }
+  }
+
+  planFormation(s);
+  autoThink(s, AUTO_API);
+  aiThink(s, AUTO_API);
+  for (const u of s.units) think(s, u, mother, core, od);
+  separate(s);
+  // repair field around the mothership: full rate while the fleet is recalled, a part of it later on (level 2)
+  if (mother) {
+    const f = repairField(s), on = P.recall, rate = f.rate * (on ? 1 : f.idle);
+    if (rate > 0) for (const u of s.units) if (u.side === 0 && u !== mother && u.hp < u.maxhp && dist(u, mother) < f.radius) u.hp = Math.min(u.maxhp, u.hp + rate * DT);
+  }
+  mendDrones(s, mother);
+  for (const u of s.units) {
+    const sp = UNITS[u.kind].speed * (od && u.side === 0 && isFighter(u) ? OVERDRIVE.speed : 1) * (u.side === 0 && u.kind === 'miner' && P.recall ? COMBAT.recallSpeed : 1);
+    const v = hypot(u.vx, u.vy);
+    if (v > sp && v > 0) { u.vx *= sp / v; u.vy *= sp / v; }
+    u.x += u.vx * DT; u.y += u.vy * DT;
+    u.x = Math.max(4, Math.min(WORLD.w - 4, u.x)); u.y = Math.max(4, Math.min(WORLD.h - 4, u.y));
+    if (u.aimT > 0) u.aimT -= DT; // the nose points at what the ship shoots
+    else if (Math.abs(u.vx) > 2) u.face = u.vx > 0 ? 1 : -1;
+    if (u.flash > 0) u.flash -= DT;
+  }
+  moveShots(s);
+  cleanup(s);
+}
+
+// Elite drones: amber and violet, chosen when the drone is made (a number from the seeded generator only when the level has any).
+function rollElite(s) {
+  const e = s.level.hive.elite;
+  if (!e || (!e.amber && !e.violet)) return 0;
+  const r = s.rng.next();
+  return r < e.violet ? 2 : r < e.violet + e.amber ? 1 : 0;
+}
+function spawnDrone(s, core) {
+  const a = s.rng.range(0, Math.PI * 2);
+  const d = add(s, 'drone', 1, core.x + cos(a) * 18, core.y + sin(a) * 18);
+  const tier = rollElite(s);
+  if (tier) { const E = ELITES[tier]; d.elite = tier; d.hp = d.maxhp = Math.round(d.maxhp * E.hp); d.shield = E.shield; }
+  d.vx = cos(a) * 40; d.vy = sin(a) * 40;
+  ev(s, { type: 'spawn', x: d.x, y: d.y });
+  return d;
+}
+
+function nearestEnemy(s, u, maxd, filter) {
+  let best = null, bd = maxd;
+  for (const o of s.units) {
+    if (o.side === u.side || (filter && !filter(o))) continue;
+    const d = dist(u, o); if (d < bd) { bd = d; best = o; }
+  }
+  return best;
+}
+
+// The enemy a fighter should shoot: close ones first, but a drone before a harvester before a spine before the core.
+// `from` is where the distance is measured from (the ship, or the mothership when guarding it).
+function bestTarget(s, u, maxd, from = u) {
+  let best = null, bs = 1e9;
+  for (const o of s.units) {
+    if (o.side === u.side || o.dead) continue;
+    const d = dist(from, o); if (d > maxd) continue;
+    // AI chip 1: the fleet likes to finish wounded enemies (focus fire)
+    const sc = d + (COMBAT.priority[o.kind] || 0) - (u.side === 0 && s.mods.ai >= 1 ? (1 - Math.min(1, o.hp / o.maxhp)) * AI.focus : 0);
+    if (sc < bs) { bs = sc; best = o; }
+  }
+  return best;
+}
+// Close in to weapon range, then hold a spot on a ring around the target (each ship its own slot).
+function fightAt(s, u, t, d) {
+  const dd = dist(u, t), F = FORMATIONS[s.player.formation];
+  if (dd > d.range * F.near) steer(u, t.x, t.y, d.speed);
+  else steer(u, t.x - cos(u.slot) * d.range * F.hold, t.y - sin(u.slot) * d.range * F.hold, d.speed * 0.6, 14);
+}
+
+// Where each fighter stands in the formation: Wall = a line across the way, Spear = an arrow head, Ring = around the mothership.
+// Read by think(); (fx, fy) is along/across the line from the mothership to the goal, or an offset from the mothership for Ring.
+function planFormation(s) {
+  const key = s.player.formation, F = FORMATIONS[key];
+  const fl = s.units.filter(u => u.side === 0 && FIGHTERS.includes(u.kind)), n = fl.length;
+  fl.forEach((u, i) => {
+    if (key === 'ring') { const a = i / n * Math.PI * 2 + s.t * 0.25; u.fx = cos(a) * F.orbit; u.fy = sin(a) * F.orbit; }
+    else if (key === 'wall') { u.fx = 0; u.fy = (i - (n - 1) / 2) * 8; }
+    else { const k = Math.ceil(i / 2); u.fx = 14 - k * 7; u.fy = (i % 2 ? 1 : -1) * k * 6; }
+  });
+}
+
+// Repair drones (field level 3): each flies to the most hurt own ship that nobody else is mending, heals it, then returns.
+function mendDrones(s, mother) {
+  const n = repairField(s).drones || 0, R = REPAIR_DRONE;
+  if (!mother) return;
+  while (s.rdrones.length < n) s.rdrones.push({ x: mother.x, y: mother.y, vx: 0, vy: 0, a: s.rdrones.length * Math.PI, target: 0, healing: false });
+  const claimed = new Set();
+  for (const d of s.rdrones) {
+    let best = null, bf = R.minHurt;
+    for (const u of s.units) {
+      if (u.side !== 0 || claimed.has(u.id) || u.dead) continue;
+      const f = u.hp / u.maxhp;
+      if (f < bf && (u === mother || dist(u, mother) < R.reach)) { bf = f; best = u; }
+    }
+    d.healing = false; d.target = best ? best.id : 0;
+    if (best) {
+      claimed.add(best.id);
+      steer(d, best.x, best.y, R.speed, 6);
+      if (hypot(best.x - d.x, best.y - d.y) < 9) { best.hp = Math.min(best.maxhp, best.hp + (best === mother ? R.motherMend : R.mend) * DT); d.healing = true; }
+    } else steer(d, mother.x + cos(d.a + s.t * 1.4) * 38, mother.y + sin(d.a + s.t * 1.4) * 24, R.speed * 0.7, 6);
+    d.x += d.vx * DT; d.y += d.vy * DT;
+  }
+}
+
+function steer(u, x, y, speed, arrive = 8) {
+  const dx = x - u.x, dy = y - u.y, d = hypot(dx, dy) || 1;
+  const k = d < arrive ? d / arrive : 1;
+  u.vx += ((dx / d) * speed * k - u.vx) * 0.12;
+  u.vy += ((dy / d) * speed * k - u.vy) * 0.12;
+}
+
+export const repairField = (s) => REPAIR[Math.min(REPAIR.length - 1, s.mods.repair || 0)];
+const rangeOf = (s, u) => UNITS[u.kind].range + (u.kind === 'mother' ? (s.mods.motherRange || 0) : 0);
+
+function fire(s, u, target, od) {
+  const d = UNITS[u.kind];
+  u.cd -= DT * (od ? OVERDRIVE.rate : 1);
+  if (u.cd > 0 || !target || dist(u, target) > rangeOf(s, u)) return;
+  u.cd = d.rate;
+  const m = s.mods, mine = u.side === 0 && FIGHTERS.includes(u.kind);
+  if (u.kind !== 'mother' && u.kind !== 'spine') { u.face = target.x >= u.x ? 1 : -1; u.aimT = COMBAT.aimTime; }
+  const F = FORMATIONS[s.player.formation];
+  const dmg = (mine && m.dmg ? d.dmg * m.dmg : d.dmg) * (mine ? F.dmg : 1) * (u.elite ? ELITES[u.elite].dmg : 1) * (u.kind === 'mother' && m.motherDmg ? m.motherDmg : 1) * (u.side === 1 && s.level.hiveDmg ? s.level.hiveDmg : 1);
+  if (u.kind === 'mother') { // hitscan beam
+    hurt(s, target, dmg, u.side);
+    ev(s, { type: 'beam', x: u.x + 10, y: u.y - 6, tx: target.x, ty: target.y, side: 0 });
+    return;
+  }
+  const a = atan2(target.y - u.y, target.x - u.x), sp = 230;
+  s.shots.push({ x: u.x, y: u.y, vx: cos(a) * sp, vy: sin(a) * sp, dmg, side: u.side,
+    life: d.range / sp * 1.4, kind: u.kind, chain: (d.chain || 0) + (mine && m.chain ? m.chain : 0) });
+  ev(s, { type: 'shot', x: u.x, y: u.y, kind: u.kind, side: u.side });
+}
+
+function think(s, u, mother, core, od) {
+  const d = UNITS[u.kind], P = s.player;
+  if (u.kind === 'mother') { const mt = nearestEnemy(s, u, rangeOf(s, u)); u.lock = mt ? mt.id : 0; fire(s, u, mt, false); u.vx = u.vy = 0; return; }
+  if (u.kind === 'core') { u.vx = u.vy = 0; return; }
+  if (u.kind === 'spine') { fire(s, u, nearestEnemy(s, u, d.range), false); u.vx = u.vy = 0; return; }
+
+  if (u.kind === 'miner' || u.kind === 'harvester') {
+    const home = u.side === 0 ? mother : core;
+    if (!home) { u.vx *= 0.9; u.vy *= 0.9; return; }
+    let rock = s.rocks.find(r => r.id === u.rockId);
+    const ai = u.side === 0 ? (s.mods.ai || 0) : 0;
+    // AI chip 1: a miner turns home on its own when a swarm drone comes close
+    const flee = ai >= 1 && s.units.some(o => o.side === 1 && o.kind === 'drone' && o.wave && dist(o, u) < AI.fleeRange);
+    if (u.side === 0 && (P.recall || flee)) { // recalled: fly home, hand in what you carry, wait in the field behind the mothership
+      if (u.cargo && dist(u, home) < UNITS[home.kind].radius + 6) {
+        if (u.cargoKind === 'crystal') { P.crystal += u.cargo; P.stats.crystal += u.cargo; } else { P.ore += u.cargo; P.stats.ore += u.cargo; }
+        ev(s, { type: 'deposit', x: u.x, y: u.y, n: u.cargo, kind: u.cargoKind, side: 0 }); u.cargo = 0;
+      }
+      steer(u, home.x - 6 + cos(u.slot) * 30, home.y + sin(u.slot) * 26, d.speed, 10);
+      u.state = u.cargo ? 'return' : 'seek'; return;
+    }
+    if (u.state === 'seek') {
+      if (!rock || rock.ore <= 0) {
+        const fromHome = (r) => hypot(r.x - home.x, r.y - home.y);
+        const richer = (r) => (ai >= 1 && r.kind === 'ore' ? Math.min(r.ore, 40) * 1.2 : 0); // AI chip 1: prefers rocks with plenty left
+        const want = s.rocks.filter(r => r.ore > 0 && (u.side === 0 || r.kind === 'ore'))
+          .sort((a, b) => (fromHome(a) - richer(a) - (u.side === 0 && a.kind === 'crystal' && P.crystal < 2 ? 120 : 0)) -
+                          (fromHome(b) - richer(b) - (u.side === 0 && b.kind === 'crystal' && P.crystal < 2 ? 120 : 0)));
+        // spread miners over rocks
+        rock = want.find(r => !s.units.some(o => o !== u && o.rockId === r.id && o.state !== 'return')) || want[0];
+        u.rockId = rock ? rock.id : 0;
+      }
+      if (!rock) { steer(u, home.x + 30 * u.face, home.y, d.speed * 0.3); return; }
+      if (hypot(rock.x - u.x, rock.y - u.y) < rock.r + 5) { u.state = 'mine'; u.mineT = d.mineTime * (ai >= 1 ? AI.mineTime * (s.mods.aiMine || 1) * (s.mods.aiSlow || 1) : 1); }
+      else steer(u, rock.x, rock.y, d.speed);
+    } else if (u.state === 'mine') {
+      u.vx *= 0.85; u.vy *= 0.85;
+      if (!rock || rock.ore <= 0) { u.state = 'seek'; return; }
+      u.mineT -= DT;
+      if (u.mineT <= 0) {
+        const take = rock.kind === 'crystal' ? 1 : Math.min(d.cargo, rock.ore);
+        rock.ore -= take; u.cargo = take; u.cargoKind = rock.kind; u.state = 'return';
+        ev(s, { type: 'mined', x: rock.x, y: rock.y, kind: rock.kind, rock: rock.id });
+      }
+    } else if (u.state === 'return') {
+      if (dist(u, home) < UNITS[home.kind].radius + 6) {
+        if (u.side === 0) {
+          if (u.cargoKind === 'crystal') { P.crystal += u.cargo; P.stats.crystal += u.cargo; }
+          else { P.ore += u.cargo; P.stats.ore += u.cargo; }
+        } else s.hive.ore += u.cargo;
+        ev(s, { type: 'deposit', x: u.x, y: u.y, n: u.cargo, kind: u.cargoKind, side: u.side });
+        u.cargo = 0; u.state = 'seek';
+      } else steer(u, home.x, home.y, d.speed);
+    }
+    return;
+  }
+
+  if (u.side === 0) { // player fighters (rules: docs/combat.md)
+    const o = P.order;
+    let tgt = o.targetId ? byId(s, o.targetId) : null;
+    if (o.targetId && !tgt) { o.targetId = 0; o.mode = 'move'; }
+    // Focus: a clicked enemy is attacked first. Move: fight what is close on the way (attack-move), never chase far.
+    const F = FORMATIONS[P.formation];
+    // Ring: the fleet guards the mothership and fights only what comes within its leash; clicks and focus do not pull it away.
+    const focus = !F.leash && tgt && dist(u, tgt) < 200 ? tgt : null;
+    const t = focus || (F.leash && mother ? bestTarget(s, u, F.leash, mother) : bestTarget(s, u, d.range + COMBAT.engage));
+    if (t) { fightAt(s, u, t, d); u.target = t.id; }
+    else if (F.leash && mother) { steer(u, mother.x + u.fx, mother.y + u.fy, d.speed, 10); u.target = 0; }
+    else {
+      const gx = tgt ? tgt.x : o.x, gy = tgt ? tgt.y : o.y;
+      const dx = gx - mother.x, dy = gy - mother.y, dl = hypot(dx, dy) || 1, ux = dx / dl, uy = dy / dl;
+      steer(u, gx + ux * u.fx - uy * u.fy, gy + uy * u.fx + ux * u.fy, d.speed);
+      u.target = 0;
+    }
+    const shot = t && dist(u, t) <= d.range ? t : bestTarget(s, u, d.range);
+    u.lock = shot && dist(u, shot) <= d.range ? shot.id : 0;
+    fire(s, u, shot, od);
+    return;
+  }
+
+  if (u.ghost) { // a rival fleet: guards the core, goes for what comes near, fights like a fighter
+    const t = nearestEnemy(s, u, d.range + COMBAT.engage + 60, o => o.side === 0 && o.kind !== 'miner') || (mother && dist(u, core || u) < 260 ? nearestEnemy(s, u, d.range + 40) : null);
+    if (t) { const dd = dist(u, t); steer(u, t.x, t.y, dd > d.range * 0.8 ? d.speed : 0); fire(s, u, t, false); }
+    else if (core) steer(u, core.x - 40 + cos(u.slot + s.t * 0.5) * 26, core.y + sin(u.slot + s.t * 0.5) * 40, d.speed * 0.5, 14);
+    return;
+  }
+
+  if (u.kind === 'drone') {
+    if (!mother) return;
+    let t;
+    if (u.wave) {
+      t = nearestEnemy(s, u, 70, o => o.kind !== 'mother') || mother;
+      steer(u, t.x, t.y, d.speed);
+    } else {
+      t = core ? nearestEnemy(s, core, 120) : null;
+      if (t && dist(u, core) < 150) steer(u, t.x, t.y, d.speed);
+      else if (core) steer(u, core.x - 34 + cos(u.slot + s.t * 0.7) * 22, core.y + sin(u.slot + s.t * 0.7) * 44, d.speed * 0.5, 14);
+    }
+    fire(s, u, nearestEnemy(s, u, d.range), false);
+  }
+}
+
+function separate(s) {
+  const mob = s.units.filter(u => UNITS[u.kind].speed > 0);
+  for (let i = 0; i < mob.length; i++) for (let j = i + 1; j < mob.length; j++) {
+    const a = mob[i], b = mob[j];
+    const min = UNITS[a.kind].radius + UNITS[b.kind].radius + 2;
+    const dx = b.x - a.x, dy = b.y - a.y, d = hypot(dx, dy);
+    if (d > 0 && d < min) {
+      const push = (min - d) / d * 0.5 * (a.side === b.side ? 1 : 0.3);
+      a.x -= dx * push; a.y -= dy * push; b.x += dx * push; b.y += dy * push;
+    }
+  }
+}
+
+function hurt(s, u, dmg, fromSide) {
+  if (u.kind === 'core' && s.level.coreShield && s.units.some(o => o.kind === 'spine')) dmg *= s.level.coreShield; // spines guard the core
+  if (u.side === 0 && FIGHTERS.includes(u.kind)) dmg *= FORMATIONS[s.player.formation].taken; // formation: Wall and Ring are tougher, Spear is not
+  if (u.shield > 0) { const k = Math.min(u.shield, dmg); u.shield -= k; dmg -= k; }
+  u.hp -= dmg; u.flash = 0.12;
+  if (u.hp <= 0 && !u.dead) {
+    u.dead = true; u.killedBy = fromSide;
+    if (fromSide === 0) {
+      const E = ELITES[u.elite || 0];
+      s.player.stats.kills++; s.player.overdrive = Math.min(OVERDRIVE.max, s.player.overdrive + (s.player.odLeft > 0 ? 0 : OVERDRIVE.perKill * (s.mods.odRate || 1) * (E ? E.od : 1)));
+      if (E) { s.player.ore += E.bounty; s.player.stats.ore += E.bounty; s.player.stats.elites = (s.player.stats.elites || 0) + 1; ev(s, { type: 'bounty', x: u.x, y: u.y, n: E.bounty, tier: u.elite }); }
+    }
+  }
+}
+
+function moveShots(s) {
+  for (const sh of s.shots) {
+    sh.x += sh.vx * DT; sh.y += sh.vy * DT; sh.life -= DT;
+    for (const u of s.units) {
+      if (u.side === sh.side || u.dead) continue;
+      if (hypot(u.x - sh.x, u.y - sh.y) < UNITS[u.kind].radius + 2 + (u.elite ? 1 : 0)) {
+        hurt(s, u, sh.dmg, sh.side); sh.life = -1;
+        ev(s, { type: 'hit', x: sh.x, y: sh.y, side: sh.side, kind: sh.kind });
+        if (sh.chain) {
+          const n = nearestEnemy(s, u, 50, o => o !== u && !o.dead && o.side !== sh.side);
+          if (n) { hurt(s, n, Math.round(sh.dmg * 0.6), sh.side); ev(s, { type: 'chain', x: u.x, y: u.y, tx: n.x, ty: n.y }); }
+        }
+        break;
+      }
+    }
+  }
+  s.shots = s.shots.filter(sh => sh.life > 0);
+}
+
+function cleanup(s) {
+  const dead = s.units.filter(u => u.dead);
+  if (!dead.length) return;
+  for (const u of dead) {
+    ev(s, { type: 'explode', x: u.x, y: u.y, kind: u.kind, side: u.side, size: UNITS[u.kind].radius });
+    if (u.side === 0 && u.kind !== 'mother') s.player.stats.lost++;
+  }
+  s.units = s.units.filter(u => !u.dead);
+  if (s.mods.salvage) for (const u of dead) if (u.kind === 'drone' && u.killedBy === 0 && s.rng.next() < s.mods.salvage) {
+    const n = add(s, 'fighter', 0, u.x, u.y); n.flash = 0.4; ev(s, { type: 'merge', x: n.x, y: n.y, kind: 'fighter', ax: n.x, ay: n.y, bx: n.x, by: n.y });
+  }
+  if (dead.some(u => u.kind === 'core')) {
+    s.phase = 'won';
+    for (const u of s.units) if (u.side === 1) { u.dead = true; ev(s, { type: 'explode', x: u.x, y: u.y, kind: u.kind, side: 1, size: UNITS[u.kind].radius, late: s.rng.range(0.1, 1.2) }); }
+    s.units = s.units.filter(u => !u.dead);
+    ev(s, { type: 'won' });
+  } else if (dead.some(u => u.kind === 'mother')) {
+    s.phase = 'lost'; ev(s, { type: 'lost' });
+  }
+}
+
+// ---------- reading the state ----------
+export function summary(s) {
+  const mine = s.units.filter(u => u.side === 0);
+  const count = (k) => mine.filter(u => u.kind === k).length;
+  const mother = s.units.find(u => u.kind === 'mother'), core = s.units.find(u => u.kind === 'core');
+  return {
+    phase: s.phase, t: +s.t.toFixed(2), tick: s.tick,
+    ore: s.player.ore, outFlow: s.mods.outFlow || 0, outOre: s.player.stats.outpost || 0, crystal: s.player.crystal, queue: s.player.queue.map(q => q.kind),
+    miners: count('miner'), fighters: count('fighter'), heavies: count('heavy'), elites: count('elite'),
+    power: mine.filter(isFighter).reduce((a, u) => a + TIER[u.kind], 0),
+    motherHp: mother ? Math.round(mother.hp) : 0, coreHp: core ? Math.round(core.hp) : 0,
+    spines: s.units.filter(u => u.kind === 'spine').length,
+    harvesters: s.units.filter(u => u.kind === 'harvester').length, enraged: s.hive.enraged, boss: !!s.level.boss,
+    drones: s.units.filter(u => u.kind === 'drone').length,
+    overdrive: Math.round(s.player.overdrive), odLeft: +s.player.odLeft.toFixed(2), odTotal: +s.player.odTotal.toFixed(2), formation: s.player.formation, rdrones: s.rdrones.length, eliteAlive: s.units.filter(u => u.elite).length,
+    auto: { ...s.player.auto }, order: { ...s.player.order }, recall: s.player.recall, waves: s.hive.waves, nextWave: +s.hive.waveT.toFixed(1),
+    stats: { ...s.player.stats }, ai: { level: s.mods.ai || 0, hint: s.player.hint && s.player.hint.until > s.t ? s.player.hint.text : '', acts: s.player.aiActs || 0, defending: !!s.player.aiDefending },
+  };
+}
+
+// Fingerprint of the whole state, for lockstep checks (PER-296): every number of every unit, rock, shot, drone,
+// the generator state and the player, mixed bit by bit (exact doubles, no rounding), so one tiny difference shows.
+const F64 = new Float64Array(1), U32 = new Uint32Array(F64.buffer);
+export function hash(s) {
+  let h = 2166136261;
+  const word = (w) => { h ^= w; h = Math.imul(h, 16777619) >>> 0; h ^= h >>> 15; };
+  const num = (n) => { F64[0] = n; word(U32[0]); word(U32[1]); };
+  const str = (v) => { for (let i = 0; i < v.length; i++) word(v.charCodeAt(i)); word(0x9e37); };
+  const mixAny = (v) => {
+    if (typeof v === 'number') num(v);
+    else if (typeof v === 'string') str(v);
+    else if (typeof v === 'boolean') word(v ? 1 : 2);
+    else if (v && typeof v === 'object') { for (const k of Object.keys(v).sort()) { str(k); mixAny(v[k]); } }
+    else word(3);
+  };
+  mixAny(s.rng.state ? s.rng.state() : 0);
+  num(s.tick); num(s.t); str(s.phase); num(s.nextId);
+  mixAny(s.player); mixAny(s.hive);
+  for (const list of [s.units, s.rocks, s.shots, s.rdrones]) { word(list.length); for (const u of list) mixAny(u); }
+  return (h >>> 0).toString(16).padStart(8, '0');
+}

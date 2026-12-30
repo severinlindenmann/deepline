@@ -1,0 +1,55 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Deepline sim runner</title>
+<body>
+<pre id="out">running</pre>
+<script type="module">
+// Runs the duel simulation headless with bots, no drawing.
+// URL: sim.html?bot=smart&seeds=1-20&level=1&max=600
+import { createDuel, step, command, summary, hash, DT } from '../src/sim/duel.js';
+import { smartBot, passiveBot, rushBot, idleBot, boostBot } from '../src/sim/bot.js';
+import { newRun, duelSetup, finishDuel, runBotChoose } from '../src/sim/run.js';
+const q = new URLSearchParams(location.search);
+const bots = { smart: smartBot, passive: passiveBot, rush: rushBot, idle: idleBot, boost: boostBot };
+const [a, b] = (q.get('seeds') || '1-10').split('-').map(Number);
+const max = Number(q.get('max') || 600), level = Number(q.get('level') || 1);
+const runs = [];
+if (q.get('run') === '1') {
+  // whole runs: map, 3 duels, hangars, boss; the bot picks everything
+  const t0 = performance.now();
+  for (let seed = a; seed <= (b || a); seed++) {
+    const run = newRun(seed), bot = bots[q.get('bot') || 'smart'];
+    let guard = 0; const fl = [];
+    while ((run.phase === 'map' || run.phase === 'hangar' || run.phase === 'duel') && guard++ < 20) {
+      if (run.phase !== 'duel') { runBotChoose(run, { ai: Number(q.get('ai') || 0), relay: q.get('net') === 'relay' }); continue; }
+      const d = duelSetup(run), s = createDuel(d.level, d.seed, d.opts), pl = bot();
+      fl.push(`${run.fleet.fighter}/${run.fleet.heavy}/${run.fleet.elite}+${Math.round(run.ore)}`);
+      while (s.phase === 'play' && s.t < max) { for (const c of pl(s)) command(s, c); step(s); }
+      if (s.phase === 'play') s.phase = 'lost';
+      finishDuel(run, s);
+      if (q.get('net') === 'off') run.outposts = [];
+    }
+    runs.push({ fleets: fl.join(' '), seed, phase: run.phase, jump: run.jump, t: run.stats.time, cards: run.cards.join(','), lost: run.stats.lost, ai: (run.ship.ai || 0) + ' ' + run.ai.granted + 'y/' + run.ai.deals + 'd/' + run.ai.refused + 'n', wishes: run.ai.asked.join(','), history: run.history.map(h => `${h.name}:${h.won ? 'W' : 'L'}${Math.round(h.t)}`).join(' ') });
+  }
+  const won = runs.filter(r => r.phase === 'won');
+  window.__result = { bot: q.get('bot') || 'smart', mode: 'run', runs, won: won.length, of: runs.length, avgWinTime: won.length ? +(won.reduce((x, r) => x + r.t, 0) / won.length).toFixed(1) : null, ms: Math.round(performance.now() - t0) };
+  document.getElementById('out').textContent = JSON.stringify(window.__result, null, 1);
+} else {
+const t0 = performance.now();
+for (let seed = a; seed <= (b || a); seed++) {
+  const s = createDuel(level, seed), bot = bots[q.get('bot') || 'smart']();
+  while (s.phase === 'play' && s.t < max) {
+    for (const c of bot(s)) command(s, c);
+    step(s);
+  }
+  const m = summary(s);
+  runs.push({ seed, phase: s.phase, t: m.t, motherHp: m.motherHp, coreHp: m.coreHp, lost: m.stats.lost,
+    kills: m.stats.kills, merged: m.stats.merged, ore: m.stats.ore, crystal: m.stats.crystal, elites: m.elites, hash: hash(s) });
+}
+const won = runs.filter(r => r.phase === 'won');
+window.__result = { bot: q.get('bot') || 'smart', runs, won: won.length, of: runs.length,
+  avgWinTime: won.length ? +(won.reduce((x, r) => x + r.t, 0) / won.length).toFixed(1) : null,
+  ms: Math.round(performance.now() - t0) };
+document.getElementById('out').textContent = JSON.stringify(window.__result, null, 1);
+}
+</script>

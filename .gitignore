@@ -1,0 +1,13 @@
+dist/
+.orch/
+__pycache__/
+*.pyc
+.DS_Store
+# the released app build and its versions (built by the owner's publish tool, not source)
+publish/deepline/static/
+# owner-only release and workspace scripts
+tools/release.py
+tools/app_check.py
+tools/shots.sh
+tools/to-prototypes.sh
+docs/walkthrough-*/

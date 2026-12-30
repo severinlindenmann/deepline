@@ -1,0 +1,560 @@
+// Game shell: screens, input, HUD, fixed-step loop, and the test hooks (window.__dl).
+import { createDuel, step, command, summary, hash, mergeOptions, DT } from './sim/duel.js';
+import { UNITS, OVERDRIVE, CARDS, TRAITS, ACT, SHIP_PARTS, AI_WISHES, MARK, FORMATIONS, FORMATION_KEYS, ELITES, OUTPOST } from './sim/data.js';
+import { RANKS, newPilot, migratePilot, rankOf, nextRank, sectorXp, lostXp, addXp } from './sim/pilot.js';
+import { newRun, chooseNode, duelSetup, finishDuel, pickCard, hangarMerge, hangarBuild, hangarMergeOptions, leaveHangar, availableNodes, currentNode, pressure, totalJumps, migrateRun, cleanGhost, ghostFor, hangarUpgrade, partCost, hangarAuto, suggestCard, answerWish, wishCost, wishAffordable, aiLevel, outpostNet, outpostFlow, setOutpost } from './sim/run.js';
+import { makeAudio } from './audio.js';
+import { kv, loadKv } from './kv.js';
+import { devPresets, devRun } from './ui/dev.js';
+import { smartBot, passiveBot, rushBot, idleBot, boostBot } from './sim/bot.js';
+import { makeRenderer } from './render/renderer.js';
+import { makeFx } from './render/fx.js';
+import { spriteDataUrl } from './render/sprites.js';
+import { currentObjective, OBJECTIVES, touchText } from './ui/tutorial.js';
+import { duelApi, makeLockstep } from './ui/versus.js';
+import { toGame, mergeOptions as vsMergeOptions } from './sim/versus.js';
+
+const Q = new URLSearchParams(location.search);
+const $ = (id) => document.getElementById(id);
+// Change the page only when the text really changed (rewriting the HUD 12 times a second made it flicker).
+const put = (id, html, prop = 'innerHTML') => { const el = $(id); if (el && el[prop] !== String(html)) el[prop] = html; };
+const BOTS = { smart: smartBot, passive: passiveBot, rush: rushBot, idle: idleBot, boost: boostBot };
+const screen = $('screen'), R = makeRenderer(screen), sfx = makeAudio();
+
+let hold = Q.get('hold') === '1';
+let sim, fx, ui, bot = null, mode = 'title', acc = 0, last = 0, wall = 0, speed = Number(Q.get('speed') || 1);
+const perf = { frames: 0, ms: 0, worst: 0, sim: 0, hud: 0, draw: 0, log: [] }; // log: per frame [gap, work, sim, hud, draw] ms, when window.__dlPerfLog is on
+
+let run = null;
+const SAVE = 'deepline.save';
+// Pilot rank across runs (PER-298): xp is kept in its own key, so it survives a lost or won run.
+const PILOT = 'deepline.pilot';
+let pilot = newPilot(), hardOn = false;
+function loadPilot() { try { pilot = migratePilot(JSON.parse(kv.get(PILOT) || 'null')); } catch (e) { pilot = newPilot(); } }
+function savePilot() { try { kv.set(PILOT, JSON.stringify(pilot)); } catch (e) { /* private mode */ } }
+function pilotHtml() {
+  const r = rankOf(pilot.xp), nx = nextRank(pilot.xp);
+  put('pilot-rank', r.name, 'textContent');
+  put('pilot-xp', nx ? `${pilot.xp} / ${nx.xp} xp` : `${pilot.xp} xp · top rank`, 'textContent');
+  $('pilot-bar').style.width = (nx ? (pilot.xp - r.xp) / (nx.xp - r.xp) * 100 : 100) + '%';
+  put('pilot-next', nx ? `Next: ${nx.name} unlocks ${nx.unlock.charAt(0).toLowerCase() + nx.unlock.slice(1)}` : 'You have unlocked everything. Rank never makes the ship stronger, only gives more ways to play.', 'textContent');
+  const h = $('hard'); h.hidden = r.rank < 4; h.classList.toggle('on', hardOn && r.rank >= 4); h.textContent = `Veteran hive: ${hardOn ? 'on, double xp' : 'off'}`;
+}
+// A dev run (dev mode) is never saved over the real run.
+// Phones have no keys: the tutorial says Tap instead of Press (PER-302).
+const TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+function save() { if (!run || run.dev) return; try { if (run.phase === 'won' || run.phase === 'lost') kv.remove(SAVE); else kv.set(SAVE, JSON.stringify(run)); } catch (e) { /* private mode */ } }
+function loadSave() { try { const r = JSON.parse(kv.get(SAVE) || 'null'); return migrateRun(r); } catch (e) { return null; } }
+
+// A duel from the title screen demo (plain level 1) or from the run (level object, fleet and cards).
+function newGame(seed, withBot, setup) {
+  sim = setup ? createDuel(setup.level, setup.seed, setup.opts) : createDuel(1, seed); fx = makeFx();
+  ui = { done: new Set(), seen: new Set(), orders: 0, overdrives: 0, waveClearedAt: 0, waveSeen: 0, lastHud: 0, shownObjective: '', ended: false };
+  bot = withBot ? (BOTS[withBot] || smartBot)() : null;
+  acc = 0;
+}
+
+function setMode(m) {
+  mode = m; document.body.dataset.mode = m === 'versus' ? 'play' : m; document.body.classList.toggle('vs', m === 'versus');
+  if (m !== 'play' && m !== 'paused') sfx.setMood('calm');
+  for (const el of document.querySelectorAll('[data-screen]')) el.hidden = el.dataset.screen !== m;
+}
+
+// ---------- the run: title -> map -> duel -> hangar -> map ... -> boss ----------
+// Ghost fleets (PER-295): at the end of a run the final fleet goes to the server; a new run asks for another player's fleet.
+const hasApi = () => kv.where === 'server' || !!window.DEEPLINE_VERSION; // the released app has api/ghost; the dev server does not
+function pid() { let p = kv.get('deepline.pid'); if (!p) { p = Array.from({ length: 12 }, () => 'abcdefghjkmnpqrstuvwxyz23456789'[(Math.random() * 31) | 0]).join(''); kv.set('deepline.pid', p); } return p; }
+async function fetchGhost() {
+  if (!hasApi() || Q.get('ghost') === 'off') return null;
+  try { const r = await fetch('api/ghost?pid=' + pid(), { cache: 'no-store' }); const j = await r.json(); return cleanGhost(j.ghost); } catch (e) { return null; }
+}
+function sendGhost() {
+  if (!hasApi() || run.dev || run.ghostSent || Q.get('bot')) return;
+  const f = run.fleet; if (!(f.fighter + f.heavy + f.elite)) return;
+  run.ghostSent = true; save();
+  fetch('api/ghost', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pid: pid(), name: rankOf(pilot.xp).name, rank: rankOf(pilot.xp).rank, jump: run.jump, won: run.phase === 'won', fleet: f }) }).catch(() => {});
+}
+function start(resume) {
+  const seed = Number(Q.get('seed') || ((Math.random() * 1e6) | 0));
+  const rank = rankOf(pilot.xp).rank;
+  run = resume ? loadSave() : newRun(seed, rank, hardOn);
+  if (!run) run = newRun(seed, rank, hardOn);
+  if (!('ghost' in run)) {
+    run.ghost = Q.get('fakeghost') ? cleanGhost({ name: 'Test pilot', rank: 1, fleet: { fighter: 4, heavy: 1, elite: 0 } }) : null;
+    if (!run.ghost && !Q.get('fakeghost')) { const mine = run; fetchGhost().then(g => { if (g && run === mine && !mine.ghost) { mine.ghost = g; save(); } }); }
+  }
+  save(); enter();
+}
+function enter() {
+  if (run.phase === 'map') {
+    if (Q.get('play') === '1' && Q.get('map') !== '1' && run.jump === 0) chooseNode(run, ['quiet', 'rich', 'nest'].map(t => availableNodes(run).find(n => n.trait === t)).find(Boolean).id);
+    else { renderMap(); setMode('map'); return; }
+  }
+  if (run.phase === 'duel') { save(); startDuel(); }
+  else if (run.phase === 'hangar') { renderHangar(); setMode('hangar'); }
+  else if (run.phase === 'won') { runEnd(true); }
+  else if (run.phase === 'lost') { runEnd(false); }
+}
+function startDuel() {
+  newGame(0, Q.get('bot'), duelSetup(run));
+  setMode('play');
+}
+function duelEnd() {
+  if (ui.ended) return; ui.ended = true;
+  const won = sim.phase === 'won', m = summary(sim), st = m.stats;
+  const cpm = Math.round(sim.log.length / Math.max(1, m.t / 60));
+  logRun({ at: new Date().toISOString(), sector: currentNode(run).name, jump: run.jump + 1, seed: sim.seed, won, t: m.t, cpm, stats: st, cmds: countCmds(sim.log) });
+  ui.last = { won, t: m.t, st, cpm, name: currentNode(run).name };
+  const node = currentNode(run), xp = run.dev ? 0 : won ? sectorXp(run, node) : lostXp(run);
+  finishDuel(run, sim);
+  if (xp) {
+    const r = addXp(pilot, xp); run.xpGained = (run.xpGained || 0) + xp; if (r.rankUp) run.rankUp = r.rankUp.rank;
+    if (run.phase === 'won' || run.phase === 'lost') { pilot.runs++; if (run.phase === 'won') pilot.wins++; }
+    savePilot();
+  }
+  save(); enter();
+}
+const chips = (ids) => ids.map(id => { const c = CARDS.find(x => x.id === id); return `<i class="${c.rarity}" title="${c.text}">${c.name}</i>`; }).join('');
+function renderMap() {
+  const jump = run.jump, avail = availableNodes(run).map(n => n.id);
+  const visited = run.history.map(h => h.node);
+  $('map-sub').textContent = `Act 1 · jump ${jump + 1} of ${totalJumps()}`;
+  $('map-title').textContent = jump >= ACT.duels ? 'The hive heart is waiting' : 'Choose the next sector';
+  const pr = pressure(run); $('pressure-bar').style.width = Math.max(4, pr) + '%'; $('pressure-n').textContent = pr + ' %';
+  $('map').innerHTML = run.map.map((col, c) => {
+    const cls = c < jump ? 'eaten' : c === jump ? 'now' : '';
+    return `<div class="mcol ${cls}"><div class="lbl">${c === ACT.duels ? 'Boss' : 'Sector ' + (c + 1)}${c < jump ? ' · lost to the hive' : ''}</div>` + col.map(n => {
+      const t = TRAITS[n.trait];
+      const d = (n.boss ? 'Core, 4 to 5 spines, enrages at half health.' : `${t.text}`) + (ghostFor(run, n) ? ` Ghost fleet of ${run.ghost.name} guards it.` : '');
+      return `<button class="node ${n.trait || ''} ${n.boss ? 'boss' : ''} ${visited.includes(n.id) ? 'visited' : ''}" data-node="${n.id}" ${avail.includes(n.id) ? '' : 'disabled'}><span class="tag">${n.boss ? 'Act boss' : t.label}</span><b>${n.name}</b><small>${d}</small>${avail.includes(n.id) ? `<kbd>${avail.indexOf(n.id) + 1}</kbd>` : ''}</button>`;
+    }).join('') + '</div>';
+  }).join('');
+  for (const b of document.querySelectorAll('[data-node]')) b.onclick = () => { if (chooseNode(run, b.dataset.node)) { sfx.play('jump'); save(); enter(); } };
+  const net = outpostNet(run);
+  $('net-line').textContent = net.length ? `Outpost network: ${net.length} outpost${net.length === 1 ? '' : 's'}, ${Math.max(0, net.length - 1)} link${net.length === 2 ? '' : 's'}, ${outpostFlow(run).toFixed(1)} ore per second in every duel` : 'Take a sector and it becomes an outpost that sends you ore.';
+  $('net').innerHTML = net.map((o, i) => `${i ? '<i class="nlink"></i>' : ''}<span class="nd">${o.name}<small>${OUTPOST[o.type].name} · ${o.flow.toFixed(1)}/s</small></span>`).join('');
+  $('map-cards').innerHTML = (run.cards.length ? '<span class="lbl" style="width:100%;text-align:center">Your cards</span>' : '') + chips(run.cards);
+}
+function hangarStep(n) {
+  n = Math.max(1, Math.min(3, n));
+  document.querySelector('.hangar').dataset.step = n;
+  for (const b of document.querySelectorAll('[data-hgstep]')) { b.classList.toggle('on', +b.dataset.hgstep === n); b.classList.toggle('todo', +b.dataset.hgstep === 3 && !run.offerPicked); }
+  return n;
+}
+function renderHangar() {
+  const l = ui.last || { st: { kills: 0, lost: 0, ore: 0 }, t: 0, name: '' };
+  $('hg-sub').textContent = `${l.name} clear · jump ${run.jump} of ${totalJumps()}`;
+  $('hg-stats').innerHTML = [['Time', fmt(l.t)], ['Hive kills', l.st.kills], ['Ships lost', l.st.lost], ['Salvage', '+' + (run.salvage || 0) + ' ore']].map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
+  hangarRefresh(); hangarStep(1);
+  $('rewards').className = run.offer.length === 4 ? 'four' : '';
+  $('rewards').innerHTML = run.offer.map((id, i) => { const r = CARDS.find(c => c.id === id); return `<button class="card ${r.rarity}" data-r="${i}"><small>${r.rarity}</small><b>${r.name}</b><span>${r.text}</span><kbd>${i + 1}</kbd></button>`; }).join('');
+  for (const b of document.querySelectorAll('[data-r]')) b.onclick = () => chooseReward(+b.dataset.r);
+  syncReward();
+}
+for (const b of document.querySelectorAll('[data-hgstep]')) b.onclick = () => hangarStep(+b.dataset.hgstep);
+$('hg-next').onclick = () => hangarStep(+document.querySelector('.hangar').dataset.step + 1);
+function hangarRefresh() {
+  const f = run.fleet, mo = hangarMergeOptions(run);
+  $('hg-fleet').innerHTML = ['fighter', 'heavy', 'elite'].map(k => `<div class="mk ${k}"><img src="${spriteDataUrl(k, 2)}" alt=""><span>${MARK[k]}</span><b>${f[k]}</b></div>`).join('') +
+    `<div class="mk"><span>Crystal</span><b style="color:var(--gold)">${run.crystal}</b></div><div class="mk"><span>Ore</span><b style="color:var(--ore)">${run.ore}</b></div>`;
+  $('hg-parts').innerHTML = Object.entries(SHIP_PARTS).map(([id, P]) => {
+    const l = run.ship[id] || 0, c = partCost(run, id);
+    const pips = P.mods.map((_, i) => `<i class="${i <= l ? 'on' : ''}"></i>`).join('');
+    return `<button class="part ${c === null ? 'max' : run.ore < c ? 'off' : ''}" data-part="${id}"><small>${P.name}</small><span class="pips">${pips}</span><b>${P.text[l]}</b>` +
+      `<em>${c === null ? 'Top level' : `Next: ${P.text[l + 1]} · ${c} ore`}</em></button>`;
+  }).join('');
+  for (const b of document.querySelectorAll('[data-part]')) b.onclick = () => { if (hangarUpgrade(run, b.dataset.part)) { sfx.play('upgrade'); hangarRefresh(); save(); } else { sfx.play('nope'); nudge(null, b); } };
+  const net = outpostNet(run);
+  $('hg-net-flow').textContent = `${outpostFlow(run).toFixed(1)} ore per second in every duel`;
+  $('hg-net').innerHTML = net.map(o => `<div class="ob"><span>${o.name}<small> ${o.links} link${o.links === 1 ? '' : 's'} · ${o.flow.toFixed(1)}/s</small></span>` + ['drill', 'relay'].map(t => `<button class="${o.type === t ? 'on' : ''}" data-ob="${o.id}:${t}" title="${OUTPOST[t].text}">${OUTPOST[t].name}</button>`).join('') + '</div>').join('');
+  for (const b of document.querySelectorAll('[data-ob]')) b.onclick = () => { const [id, t] = b.dataset.ob.split(':'); if (setOutpost(run, id, t)) { sfx.play('upgrade'); hangarRefresh(); save(); } };
+  $('hg-merge').classList.toggle('off', !mo.length);
+  $('hg-merge-what').textContent = mo.length ? (mo[mo.length - 1].to === 'elite' ? '2 Mk II + 1 crystal → Mk III' : '2 Mk I → Mk II') : 'need 2 of a kind';
+  $('hg-ore').textContent = `${UNITS.fighter.cost} ore · you have ${run.ore}`;
+  $('hg-build').classList.toggle('off', run.ore < UNITS.fighter.cost);
+}
+const costText = (c) => [c.ore && c.ore + ' ore', c.crystal && c.crystal + ' crystal'].filter(Boolean).join(' + ');
+function renderWish() {
+  const w = run.wish && AI_WISHES.find(x => x.id === run.wish), box = $('hg-wish');
+  box.hidden = !w;
+  if (!w) return;
+  $('wish-title').textContent = `Message from your AI chip · ${w.name}`;
+  $('wish-say').textContent = `“${w.say}”`;
+  const y = wishCost(run, w.id), d = wishCost(run, w.id, true);
+  $('wish-yes').innerHTML = `<b>Give ${costText(y)}</b><small>${w.yesText}</small>`; $('wish-yes').classList.toggle('off', !wishAffordable(run));
+  $('wish-deal').innerHTML = `<b>Offer ${costText(d)}</b><small>${w.dealText}</small>`; $('wish-deal').classList.toggle('off', !wishAffordable(run, true));
+}
+function wishAnswer(c) {
+  const text = { yes: 'Your AI is pleased and works for you.', deal: '“Fine.” It takes the smaller deal.', no: 'The AI sulks and works 25 % slower for 2 sectors.' }[c];
+  if (answerWish(run, c)) { sfx.play(c === 'no' ? 'nope' : 'upgrade'); toast(text); hangarRefresh(); renderWish(); syncReward(); save(); } else { sfx.play('nope'); nudge(c === 'yes' ? 'wish-yes' : 'wish-deal'); }
+}
+$('wish-yes').onclick = () => wishAnswer('yes'); $('wish-deal').onclick = () => wishAnswer('deal'); $('wish-no').onclick = () => wishAnswer('no');
+function syncReward() {
+  renderWish();
+  $('hg-go').disabled = !run.offerPicked || !!run.wish;
+  $('hg-pick').textContent = run.offerPicked ? (run.wish ? 'Card chosen. Your AI is waiting for an answer.' : 'Card chosen. Your fleet is ready.') : 'Choose one card for the rest of the run';
+  $('map-cards2').innerHTML = chips(run.cards);
+  $('rewards').closest('.sec').classList.toggle('done', !!run.offerPicked);
+  for (const b of document.querySelectorAll('[data-r]')) { b.disabled = run.offerPicked; b.style.pointerEvents = run.offerPicked ? 'none' : ''; if (run.offerPicked) b.style.opacity = b.classList.contains('picked') ? 1 : 0.35; }
+}
+function chooseReward(i) {
+  if (!pickCard(run, i)) return;
+  sfx.play('card');
+  for (const b of document.querySelectorAll('[data-r]')) b.classList.toggle('picked', +b.dataset.r === i);
+  syncReward(); hangarStep(3); save();
+  try { const a = JSON.parse(kv.get('deepline.runs') || '[]'); if (a.length) { a[a.length - 1].reward = CARDS.find(c => c.id === run.cards[run.cards.length - 1]).name; kv.set('deepline.runs', JSON.stringify(a)); } } catch (e) { /* ignore */ }
+}
+function hangarAct(what) {
+  let ok = what === 'merge' ? hangarMerge(run) : what === 'build' ? hangarBuild(run) : false;
+  if (what === 'auto') { ok = hangarAuto(run); if (ok && !run.offerPicked) chooseReward(suggestCard(run)); if (ok) { renderHangar(); sfx.play('upgrade'); save(); } return; }
+  if (ok) { sfx.play(what === 'merge' ? 'merge' : 'launch'); hangarRefresh(); save(); } else { sfx.play('nope'); nudge(what === 'merge' ? 'hg-merge' : 'hg-build'); }
+}
+function leave() { if (leaveHangar(run)) { save(); enter(); } }
+function runEnd(won) {
+  sendGhost();
+  const s = run.stats, box = won ? $('won-stats') : $('lost-stats');
+  const last = run.history[run.history.length - 1];
+  box.innerHTML = [['Run time', fmt(s.time)], ['Sectors won', s.duels], ['Hive kills', s.kills], ['Ships lost', s.lost], ['Merges', s.merged], ['Cards', run.cards.length]].map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
+  const ru = run.rankUp ? RANKS.find(x => x.rank === run.rankUp) : null;
+  $(won ? 'won-rank' : 'lost-rank').innerHTML = (run.xpGained ? `Pilot xp +${run.xpGained}${run.hard ? ' (veteran hive)' : ''}. ` : '') + (ru ? `<b>New rank: ${ru.name}.</b> ${ru.unlock}` : `Rank ${rankOf(pilot.xp).name}, ${pilot.xp} xp.`);
+  if (!won) $('lost-tip').textContent = s.merged === 0 ? 'Merge early: one heavy fighter beats two small ones.' : s.lost > 8 ? 'Recall the miners (R) when a swarm comes near them. Press R again to send them back.' : 'Kill the hive harvesters first: fewer drones later.';
+  if (won) $('won-cards').innerHTML = chips(run.cards); else $('lost-sub').textContent = `Lost in ${last ? last.name : 'the dark'} · jump ${run.jump + 1} of ${totalJumps()}`;
+  setMode(won ? 'runwon' : 'runlost');
+}
+
+// ---------- dev mode (` or Shift+D, or ?dev=1) ----------
+let dev = Q.get('dev') === '1';
+function devToggle() { dev = !dev; syncDev(); toast(dev ? 'Dev mode on' : 'Dev mode off'); }
+function syncDev() {
+  document.body.classList.toggle('dev', dev);
+  $('dev').hidden = !dev;
+}
+function devStart(where, fleet) {
+  run = devRun(where, fleet, Number(Q.get('seed') || 1)); run.rank = Number(Q.get('rank') || 1); enter();
+}
+function devDuel(what) { // only in dev mode: end the duel or add ore at once
+  if (!dev || mode !== 'play' || sim.phase !== 'play') return;
+  if (what === 'win') { const c = sim.units.find(u => u.kind === 'core'); if (c) { for (const u of sim.units) if (u.kind === 'spine') u.hp = 0; c.hp = 1; c.shield = 0; sim.units = sim.units.filter(u => u.hp > 0); c.hp = -1; c.dead = true; } step(sim); }
+  if (what === 'lose') { const m = sim.units.find(u => u.kind === 'mother'); if (m) { m.dead = true; } step(sim); }
+  if (what === 'ore') sim.player.ore += 200;
+  if (what === 'od') sim.player.overdrive = OVERDRIVE.max;
+}
+
+
+// ---------- live 1v1 duel (PER-309): lobby -> versus -> vsend ----------
+// Only in the released app (it has the relay api/duel/*). The duel itself runs in src/ui/versus.js (lockstep) and src/sim/versus.js.
+let vs = null, vsEndAt = 0, vsListT = 0, vsOk = false;
+const vsName = () => rankOf(pilot.xp).name;
+function lobby() {
+  if (vs) { vs.close(); vs = null; }
+  $('vs-open-box').hidden = false; $('vs-wait-box').hidden = true; $('vs-note').textContent = 'Open a duel and wait, or join a pilot who is waiting. Both motherships start the same; destroy the rival\'s.';
+  setMode('lobby'); vsList();
+}
+async function vsList() {
+  vsListT = wall;
+  const open = await duelApi.list();
+  if (mode !== 'lobby' || vs) return;
+  put('vs-list', open.length ? open.map(r => `<button class="vs-row" data-room="${r.room}"><b>${r.name}</b><small>waiting ${r.age < 60 ? r.age + ' s' : Math.floor(r.age / 60) + ' min'}</small><span>Join</span></button>`).join('') : '<div class="none">Nobody is waiting yet. Open a duel, then a rival can join it.</div>');
+  for (const b of document.querySelectorAll('[data-room]')) b.onclick = () => vsJoin(b.dataset.room);
+}
+async function vsOpen() {
+  const seat = await duelApi.open(vsName());
+  if (seat.error) { toast(seat.error, 'warn'); return; }
+  vs = makeLockstep(seat);
+  $('vs-room').textContent = seat.room; $('vs-open-box').hidden = true; $('vs-wait-box').hidden = false;
+}
+async function vsJoin(room) {
+  const seat = await duelApi.join(room, vsName());
+  if (seat.error) { $('vs-note').textContent = 'That duel is gone or has started. Pick another one, or open your own.'; vsList(); return; }
+  vs = makeLockstep(seat); vsStart();
+}
+function vsStart() {
+  fx = makeFx(); vsEndAt = 0; ui = { ...(ui || {}), ended: false, lastHud: 0, shownObjective: '', vsSeen: {} };
+  setMode('versus'); sfx.play('jump'); toast(`Live duel against ${vs.st.rival || 'your rival'}. Destroy the rival mothership.`);
+}
+function vsAct(c) {
+  if (c.type === 'order') c = { ...c, x: toGame(c.x, vs.me) };
+  const m = vs.summary();
+  const fail = (c.type === 'build' && m.ore < UNITS[c.kind].cost) || (c.type === 'merge' && !vsMergeOptions(vs.s, vs.me).length) || (c.type === 'overdrive' && (m.overdrive < OVERDRIVE.max || m.odLeft > 0));
+  if (fail) { sfx.play('nope'); nudge(c.type === 'build' ? (c.kind === 'miner' ? 'b-miner' : 'b-fighter') : c.type === 'merge' ? 'b-merge' : 'b-od'); return false; }
+  vs.cmd(c);
+  if (c.type === 'auto') toast(Object.values(m.auto).every(Boolean) ? 'Autopilot off' : 'Autopilot on');
+  if (c.type === 'formation') toast(`${FORMATIONS[c.key].name}: ${FORMATIONS[c.key].text}`);
+  return true;
+}
+function vsHud() {
+  if (wall - ui.lastHud < 0.08) return;
+  ui.lastHud = wall;
+  const m = vs.summary(), st = vs.st;
+  put('ore', m.ore, 'textContent'); put('ore-flow', '', 'textContent'); put('crystal', m.crystal, 'textContent');
+  put('fl-n-fighter', m.fighters, 'textContent'); put('fl-n-heavy', m.heavies, 'textContent'); put('fl-n-elite', m.elites, 'textContent'); put('miners', m.miners, 'textContent');
+  $('mother-bar').style.width = m.motherHp / m.motherMax * 100 + '%';
+  $('core-bar').style.width = m.rivalHp / m.rivalMax * 100 + '%';
+  put('core-label', `Rival · ${st.rival || 'pilot'} · fleet power ${m.rivalPower}`, 'textContent');
+  const net = st.gone ? 'rival signal lost' : st.stalled > 0.5 ? 'waiting for the rival signal' : `link ${st.ping} ms`;
+  put('wave', m.sudden ? `Sudden death: both hulls burn · ${net}` : `Sudden death in ${m.suddenIn} s · ${net}`, 'textContent');
+  $('wave').classList.toggle('hot', m.sudden || st.stalled > 0.5);
+  sfx.setMood(m.power + m.rivalPower > 0 ? 'fight' : 'play');
+  put('recall-what', m.recall ? 'Miners to work' : 'Recall miners', 'textContent'); put('recall-sub', m.recall ? 'miners are home' : 'home, repair field', 'textContent');
+  $('b-recall').classList.toggle('active', m.recall);
+  for (const b of document.querySelectorAll('[data-auto]')) b.classList.toggle('on', !!m.auto[b.dataset.auto]);
+  $('b-fighter').classList.toggle('off', m.ore < UNITS.fighter.cost); $('b-miner').classList.toggle('off', m.ore < UNITS.miner.cost);
+  const mo = vsMergeOptions(vs.s, vs.me);
+  $('b-merge').classList.toggle('off', !mo.length);
+  put('merge-what', mo.length ? (mo[mo.length - 1].to === 'elite' ? '2 Mk II + 1 crystal → Mk III' : '2 Mk I → Mk II') : 'need 2 of a kind', 'textContent');
+  const odPct = m.odLeft > 0 ? m.odLeft / m.odTotal * 100 : m.overdrive;
+  $('od-ring').style.setProperty('--p', Math.round(odPct));
+  put('od-sub', m.odLeft > 0 ? `${m.odLeft.toFixed(0)} s left` : m.overdrive >= 100 ? 'ready: 2x fire' : 'charging, or kills', 'textContent');
+  $('b-od').classList.toggle('ready', m.overdrive >= 100 && m.odLeft <= 0); $('b-od').classList.toggle('active', m.odLeft > 0); $('b-od').classList.toggle('off', m.overdrive < 100 && m.odLeft <= 0);
+  for (const b of document.querySelectorAll('[data-form]')) b.classList.toggle('on', b.dataset.form === m.formation);
+  put('fm-text', FORMATIONS[m.formation].text, 'textContent');
+  const box = $('queue'), kinds = m.queue.join(',');
+  if (box.dataset.k !== kinds) { box.dataset.k = kinds; box.innerHTML = m.queue.map(k => `<i class="${k}"></i>`).join(''); }
+  const html = m.power < 4 ? 'Build fighters and merge them. Press <b>A</b> and the autopilot builds, merges and attacks for you.' : 'Click the rival mothership to send the fleet. <b>R</b> pulls your miners home when ships come.';
+  if (html !== ui.shownObjective) { ui.shownObjective = html; $('obj-text').innerHTML = html; }
+  put('obj-list', '');
+  put('clock', fmt(m.t), 'textContent');
+}
+function vsEnd() {
+  const m = vs.summary(), st = vs.st, won = m.winner === vs.me, draw = m.winner === 2;
+  const panel = document.querySelector('[data-screen=vsend]');
+  panel.classList.toggle('won', won);
+  put('vs-end-title', st.gone && m.phase === 'play' ? 'Rival left' : draw ? 'Draw' : won ? 'Victory' : 'Defeat', 'textContent');
+  put('vs-end-sub', `Live duel against ${st.rival || 'a rival'} · ${fmt(m.t)}`, 'textContent');
+  put('vs-end-stats', [['Built', m.stats.built], ['Merges', m.stats.merged], ['Kills', m.stats.kills], ['Ships lost', m.stats.lost], ['Ore mined', m.stats.ore]].map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join(''));
+  vsCheck();
+  if (mode !== 'vsend') { setMode('vsend'); sfx.play(won ? 'won' : 'lost'); }
+}
+function vsCheck() {
+  const st = vs.st, el = $('vs-check');
+  const text = st.agree === true ? `Same result in both browsers · fingerprint ${st.endHash}` : st.agree === false ? 'The two browsers disagree about the result. The duel does not count.' : st.desync !== null && st.desync !== undefined ? 'The two browsers got out of step. The duel does not count.' : st.gone ? 'Your rival left before the result was checked.' : 'Checking the result with your rival';
+  put('vs-check', text, 'textContent');
+  el.className = 'vs-check ' + (st.agree === true ? 'ok' : st.agree === false || (st.desync !== null && st.desync !== undefined) ? 'bad' : '');
+}
+
+// ---------- input ----------
+function act(c) {
+  if (mode === 'versus') return vsAct(c);
+  if (mode !== 'play') return false;
+  const ok = command(sim, c);
+  if (ok && (c.type === 'order' || c.type === 'retreat')) ui.orders++;
+  if (ok && c.type === 'overdrive') ui.overdrives++;
+  if (ok && c.type === 'auto') toast(Object.values(sim.player.auto).every(Boolean) ? 'Autopilot on' : Object.values(sim.player.auto).some(Boolean) ? 'Autopilot on for: ' + Object.keys(sim.player.auto).filter(k => sim.player.auto[k]).join(', ') : 'Autopilot off');
+  if (ok && c.type === 'formation' && !c.auto) toast(`${FORMATIONS[c.key].name}: ${FORMATIONS[c.key].text}`);
+  if (ok && c.type === 'retreat') toast(sim.player.recall ? 'Miners recalled to the repair field' : 'Miners back to work');
+  if (!ok) sfx.play('nope');
+  if (!ok) nudge(c.type === 'build' ? (c.kind === 'miner' ? 'b-miner' : 'b-fighter') : c.type === 'merge' ? 'b-merge' : c.type === 'overdrive' ? 'b-od' : null);
+  return ok;
+}
+function nudge(id, node) { const el = node || (id && $(id)); if (!el) return; el.classList.remove('nope'); void el.offsetWidth; el.classList.add('nope'); }
+
+addEventListener('keydown', (e) => {
+  if (e.repeat) return;
+  const k = e.key.toLowerCase();
+  if (k === 'n') { soundToggle(); return; }
+  if (k === 'j') { musicToggle(); return; }
+  if (k === '`' || (e.shiftKey && k === 'd')) { devToggle(); return; }
+  if (mode === 'title' && (k === 'enter' || k === ' ')) { e.preventDefault(); start(false); return; }
+  if ((mode === 'runwon' || mode === 'runlost') && k === 'enter') { start(false); return; }
+  if (mode === 'hangar') { if (['1', '2', '3', '4'].includes(k)) chooseReward(+k - 1); else if (k === 'm') hangarAct('merge'); else if (k === 'b') hangarAct('build'); else if (k === 'a') hangarAct('auto'); else if (k === 'enter') leave(); return; }
+  if (mode === 'map') { const a = availableNodes(run); if (['1', '2'].includes(k) && a[+k - 1]) { chooseNode(run, a[+k - 1].id); sfx.play('jump'); save(); enter(); } return; }
+  if (mode === 'lobby' && k === 'escape') { if (vs) lobby(); else setMode('title'); return; }
+  if (mode === 'vsend' && k === 'enter') { lobby(); return; }
+  if (mode !== 'play' && mode !== 'paused' && mode !== 'versus') return;
+  if (mode === 'versus' && (k === 'escape' || k === 'p')) return; // a live duel cannot pause
+  if (k === 'escape' || k === 'p') { setMode(mode === 'paused' ? 'play' : 'paused'); return; }
+  if (dev && ['k', 'l', 'o', 'u'].includes(k)) { devDuel({ k: 'win', l: 'lose', o: 'ore', u: 'od' }[k]); return; }
+  if (['1', '2', '3'].includes(k)) act({ type: 'formation', key: FORMATION_KEYS[+k - 1] });
+  else if (k === 'f') act({ type: 'build', kind: 'fighter' });
+  else if (k === 'b') act({ type: 'build', kind: 'miner' });
+  else if (k === 'm') act({ type: 'merge' });
+  else if (k === 'r') act({ type: 'retreat' });
+  else if (k === 'a') act({ type: 'auto', key: 'all' });
+  else if (k === ' ') { e.preventDefault(); act({ type: 'overdrive' }); }
+});
+screen.addEventListener('pointerdown', (e) => {
+  if (mode !== 'play' && mode !== 'versus') return;
+  const r = screen.getBoundingClientRect(), w = R.toWorld(e.clientX - r.left, e.clientY - r.top);
+  if (w.x < 0 || w.y < 0 || w.x > 640 || w.y > 360) return;
+  act({ type: 'order', x: Math.round(w.x), y: Math.round(w.y) });
+});
+screen.addEventListener('contextmenu', (e) => { e.preventDefault(); act({ type: 'retreat' }); });
+$('b-fighter').onclick = () => act({ type: 'build', kind: 'fighter' });
+$('b-miner').onclick = () => act({ type: 'build', kind: 'miner' });
+$('b-merge').onclick = () => act({ type: 'merge' });
+$('b-recall').onclick = () => act({ type: 'retreat' });
+$('b-od').onclick = () => act({ type: 'overdrive' });
+$('b-auto').onclick = () => { if (act({ type: 'auto', key: 'all' })) sfx.play('card'); };
+for (const b of document.querySelectorAll('[data-form]')) b.onclick = () => act({ type: 'formation', key: b.dataset.form });
+$('hard').onclick = () => { hardOn = !hardOn; pilotHtml(); };
+$('hg-auto').onclick = () => hangarAct('auto');
+for (const b of document.querySelectorAll('[data-auto]')) b.onclick = () => { if (act({ type: 'auto', key: b.dataset.auto })) sfx.play('card'); };
+$('start').onclick = () => start(false);
+$('vs-go').onclick = lobby; $('vs-open').onclick = vsOpen; $('vs-back').onclick = () => setMode('title'); $('vs-cancel').onclick = lobby;
+$('vs-again').onclick = lobby; $('vs-title').onclick = () => { if (vs) vs.close(); vs = null; setMode('title'); };
+$('dev-where').innerHTML = devPresets.where.map(w => `<option value="${w.id}">${w.label}</option>`).join('');
+$('dev-fleet').innerHTML = devPresets.fleet.map(w => `<option value="${w.id}">${w.label}</option>`).join('');
+$('dev-go').onclick = () => devStart($('dev-where').value, $('dev-fleet').value);
+$('continue').onclick = () => start(true);
+$('hg-merge').onclick = () => hangarAct('merge'); $('hg-build').onclick = () => hangarAct('build'); $('hg-go').onclick = leave;
+for (const b of document.querySelectorAll('[data-again]')) b.onclick = () => start(false);
+$('resume').onclick = () => setMode('play');
+for (const b of document.querySelectorAll('.b-sound:not(.b-music)')) b.onclick = soundToggle;
+function soundToggle() { sfx.unlock(); const on = sfx.toggle(); syncSound(); toast(on ? 'Sound on' : 'Sound off'); }
+for (const b of document.querySelectorAll('.b-music')) b.onclick = musicToggle;
+function musicToggle() { sfx.unlock(); const on = sfx.toggleMusic(); syncSound(); toast(on ? 'Music on' : 'Music off'); }
+function syncSound() {
+  for (const b of document.querySelectorAll('.b-music')) { b.classList.toggle('muted', !sfx.music); b.title = sfx.music ? 'Music on (J)' : 'Music off (J)'; } for (const b of document.querySelectorAll('.b-sound:not(.b-music)')) { b.classList.toggle('muted', !sfx.on); b.title = sfx.on ? 'Sound on (N)' : 'Sound off (N)'; } }
+
+// ---------- HUD ----------
+function hud(force) {
+  if (!force && wall - ui.lastHud < 0.08) return; // summary() is not free: only build it when the HUD is redrawn (about 12 times a second)
+  const m = summary(sim);
+  ui.lastHud = wall;
+  put('ore', m.ore, 'textContent'); put('ore-flow', m.outFlow ? `+${m.outFlow.toFixed(1)}/s from outposts` : '', 'textContent'); put('crystal', m.crystal, 'textContent');
+  put('fleet', `${m.fighters} · ${m.heavies} · ${m.elites}`, 'textContent');
+  put('fl-n-fighter', m.fighters, 'textContent'); put('fl-n-heavy', m.heavies, 'textContent'); put('fl-n-elite', m.elites, 'textContent');
+  put('miners', m.miners, 'textContent');
+  if (ui.minersPrev > m.miners && mode === 'play') toast('A miner was lost, so less ore. Build another (B)', 'warn');
+  ui.minersPrev = m.miners;
+  const mom = sim.units.find(u => u.kind === 'mother'), core = sim.units.find(u => u.kind === 'core');
+  $('mother-bar').style.width = (mom ? mom.hp / mom.maxhp * 100 : 0) + '%';
+  $('core-bar').style.width = (core ? core.hp / core.maxhp * 100 : 0) + '%';
+  const nm = sim.level.name || 'Hive outpost';
+  put('core-label', (m.boss ? `${nm}${m.enraged ? ' · ENRAGED' : ''}` : nm) + (m.spines ? ` · ${m.spines} spine${m.spines > 1 ? 's' : ''} guard the core` : ' · core open'), 'textContent');
+  const drones = sim.units.filter(u => u.kind === 'drone' && u.wave).length;
+  if (m.waves > ui.waveSeen) {
+    ui.waveSeen = m.waves; const am = sim.units.filter(u => u.elite === 1 && u.wave).length, vi = sim.units.filter(u => u.elite === 2 && u.wave).length;
+    toast(`Swarm of ${Math.round(sim.hive.waveSize / sim.level.hive.waveGrow)} drones incoming` + (am || vi ? ` · ${[am && am + ' amber', vi && vi + ' violet'].filter(Boolean).join(', ')} elite` : ''), 'warn');
+  }
+  sfx.setMood(m.boss ? 'boss' : drones > 0 ? 'fight' : 'play');
+  if (m.waves > 0 && drones === 0 && !ui.waveClearedAt) ui.waveClearedAt = m.t;
+  put('wave', drones ? `${drones} drones attacking` : `next swarm in ${Math.ceil(m.nextWave)} s`, 'textContent');
+  $('wave').classList.toggle('hot', drones > 0 || m.nextWave < 6);
+  put('recall-what', m.recall ? 'Miners to work' : 'Recall miners', 'textContent'); put('recall-sub', m.recall ? 'miners are home' : 'home, repair field', 'textContent');
+  $('b-recall').classList.toggle('active', m.recall);
+  for (const b of document.querySelectorAll('[data-auto]')) b.classList.toggle('on', !!m.auto[b.dataset.auto]);
+  $('b-fighter').classList.toggle('off', m.ore < UNITS.fighter.cost);
+  $('b-miner').classList.toggle('off', m.ore < UNITS.miner.cost);
+  const mo = mergeOptions(sim);
+  $('b-merge').classList.toggle('off', !mo.length);
+  put('merge-what', mo.length ? (mo[mo.length - 1].to === 'elite' ? '2 Mk II + 1 crystal → Mk III' : '2 Mk I → Mk II') : 'need 2 of a kind', 'textContent');
+  const odPct = m.odLeft > 0 ? m.odLeft / m.odTotal * 100 : m.overdrive;
+  $('od-ring').style.setProperty('--p', Math.round(odPct));
+  const odLeftToFull = Math.ceil((OVERDRIVE.max - m.overdrive) / (OVERDRIVE.perSecond * (sim.mods.odRate || 1)));
+  put('od-sub', m.odLeft > 0 ? `${m.odLeft.toFixed(0)} s left` : m.overdrive >= 100 ? 'ready: 2x fire' : `full in ${odLeftToFull} s, or kills`, 'textContent');
+  $('b-od').classList.toggle('run', m.odLeft > 0);
+  for (const b of document.querySelectorAll('[data-form]')) b.classList.toggle('on', b.dataset.form === m.formation);
+  put('fm-text', FORMATIONS[m.formation].text, 'textContent');
+  $('b-od').classList.toggle('ready', m.overdrive >= 100 && m.odLeft <= 0);
+  $('b-od').classList.toggle('active', m.odLeft > 0);
+  $('b-od').classList.toggle('off', m.overdrive < 100 && m.odLeft <= 0);
+  syncQueue();
+  const tut = run && run.jump === 0 && !Q.get('bot');
+  const o = tut || !run ? currentObjective(m, ui) : null;
+  const html = o ? (TOUCH ? touchText(o.text) : o.text) : tut ? 'Outpost clear.' : sectorText(m);
+  if (html !== ui.shownObjective) { ui.shownObjective = html; $('obj-text').innerHTML = html; $('objective').classList.remove('pop'); void $('objective').offsetWidth; $('objective').classList.add('pop'); }
+  put('obj-list', OBJECTIVES.filter(x => ui.seen.has(x.id)).map(x => `<li class="${ui.done.has(x.id) ? 'done' : x === o ? 'now' : ''}"></li>`).join(''));
+  put('clock', fmt(m.t), 'textContent');
+  return m;
+}
+// build queue: keep the same boxes and only move their fill
+function syncQueue() {
+  const box = $('queue'), q = sim.player.queue;
+  const kinds = q.map(x => x.kind).join(',');
+  if (box.dataset.k !== kinds) { box.dataset.k = kinds; box.innerHTML = q.map(x => `<i class="${x.kind}"></i>`).join(''); }
+  const first = box.firstElementChild;
+  if (first && q[0]) first.style.setProperty('--p', Math.round((1 - q[0].left / q[0].total) * 100) + '%');
+}
+function sectorText(m) {
+  const L = sim.level;
+  if (L.boss) return m.enraged ? 'The heart is enraged: bigger swarms, faster spawns. Use <b>Overdrive</b> now and finish it.' : 'The hive heart. Break the <b>spines</b>, then the core. At half health it enrages.';
+  return `${(TRAITS[L.trait] || {}).text || ''} Break the <b>spines</b>, then the core.` + (L.hive.elite && (L.hive.elite.amber || L.hive.elite.violet) ? ' <b>Amber</b> and <b>violet</b> drones are elites: tougher, and they pay ore when they fall.' : '');
+}
+const fmt = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+let toastT = 0;
+function toast(text, kind = '') { const el = $('toast'); el.textContent = text; el.className = 'show ' + kind; toastT = wall + 2.6; }
+
+// run log (telemetry, kept in this browser only): read it with window.__dl.runs()
+function logRun(r) { try { const a = JSON.parse(kv.get('deepline.runs') || '[]'); a.push(r); kv.set('deepline.runs', JSON.stringify(a.slice(-200))); } catch (e) { /* private mode */ } }
+function countCmds(log) { const c = {}; for (const x of log) { const k = x.type + (x.kind ? ':' + x.kind : ''); c[k] = (c[k] || 0) + 1; } return c; }
+// ---------- loop ----------
+function frame(now) {
+  const gap = now - last;
+  const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now; wall += dt;
+  const t0 = performance.now(); let t1 = t0, t2 = t0;
+  if (mode === 'lobby') {
+    if (vs && vs.st.started) vsStart();
+    else if (!vs && wall - vsListT > 2) vsList();
+  }
+  if (mode === 'versus' || mode === 'vsend') {
+    vs.update(dt * speed, dt);
+    const view = vs.view();
+    for (const e of vs.drain()) { fx.onEvent(e, view); if (mode === 'versus') sfx.onEvent(e); }
+    fx.update(dt); t1 = performance.now();
+    if (mode === 'versus') { vsHud(); if ((vs.s.phase !== 'play' || vs.st.gone) && !vsEndAt) vsEndAt = wall; if (vsEndAt && wall > vsEndAt + 2.2) vsEnd(); }
+    else vsCheck();
+    t2 = performance.now();
+    if (wall > toastT) $('toast').className = '';
+    R.draw(view, fx, wall, { dim: mode === 'vsend' ? 0.5 : 0 });
+    requestAnimationFrame(frame); return;
+  }
+  if (mode === 'play' || mode === 'title') {
+    if (!(hold && mode === 'play')) acc += dt * speed;
+    while (acc >= DT) {
+      acc -= DT;
+      if (bot) for (const c of bot(sim)) { const ok = command(sim, c); if (ok && c.type === 'order') ui.orders++; if (ok && c.type === 'overdrive') ui.overdrives++; }
+      step(sim);
+    }
+    for (const e of sim.events) { fx.onEvent(e, sim); if (mode === 'play') { sfx.onEvent(e); if (e.type === 'ai') toast('AI: ' + e.text); } }
+    sim.events.length = 0;
+    fx.update(dt); t1 = performance.now();
+    if (mode === 'title' && sim.phase !== 'play' && sim.t > sim.tEnd + 4) newGame((Math.random() * 1e6) | 0, 'smart');
+    if (sim.phase !== 'play' && !sim.tEnd) sim.tEnd = sim.t;
+    if (mode === 'play') { hud(); if (sim.phase !== 'play' && sim.t > sim.tEnd + 2.2) duelEnd(); }
+    t2 = performance.now();
+  } else { fx.update(dt * 0.3); t1 = t2 = performance.now(); }
+  if (wall > toastT) $('toast').className = '';
+  R.draw(sim, fx, wall, { dim: mode === 'title' ? 0.35 : mode === 'paused' ? 0.5 : 0, hideOrder: mode === 'title' });
+  const t3 = performance.now(), ms = t3 - t0; perf.frames++; perf.ms += ms; perf.worst = Math.max(perf.worst, ms);
+  perf.sim += t1 - t0; perf.hud += t2 - t1; perf.draw += t3 - t2;
+  if (window.__dlPerfLog) perf.log.push([+gap.toFixed(1), +ms.toFixed(2), +(t1 - t0).toFixed(2), +(t2 - t1).toFixed(2), +(t3 - t2).toFixed(2), mode]);
+  requestAnimationFrame(frame);
+}
+
+async function boot() {
+  await loadKv(); sfx.readMuted(); loadPilot(); pilotHtml();
+  for (const [id, k] of [['i-fighter', 'fighter'], ['i-miner', 'miner'], ['i-merge', 'heavy'], ['i-recall', 'miner'], ['i-od', 'elite'], ['i-hg-merge', 'heavy'], ['i-hg-build', 'fighter'], ['i-hg-auto', 'elite'], ['logo-ship', 'mother'], ['fl-fighter', 'fighter'], ['fl-heavy', 'heavy'], ['fl-elite', 'elite']]) {
+    const el = $(id); if (el) el.src = spriteDataUrl(k, id === 'logo-ship' ? 4 : 2);
+  }
+  R.warm(['mother', 'fighter', 'heavy', 'elite', 'drone', 'harvester', 'miner', 'brute', 'spine']);
+  R.resize(); addEventListener('resize', () => R.resize());
+  newGame(Number(Q.get('seed') || 3), 'smart'); // title screen: the AI plays behind the menu
+  setMode('title');
+  const sv = loadSave(); $('continue').hidden = !sv;
+  if (sv) $('continue').textContent = `Continue run · jump ${sv.jump + 1} of ${totalJumps()}`;
+  syncDev(); syncSound();
+  if (hasApi()) duelApi.available().then(ok => { vsOk = ok; $('vs-go').hidden = !ok; }); // the dev server has no relay
+  if (window.DEEPLINE_VERSION) $('ver').innerHTML = `${window.DEEPLINE_VERSION} · <a href="versions" target="_top">all versions</a>`;
+  if (Q.get('dev') && Q.get('at')) devStart(Q.get('at'), Q.get('fleet') || 'auto');
+  else if (Q.get('play') === '1') start(false);
+  requestAnimationFrame(frame);
+  // ---------- test hooks (used by tools/dl.py and the e2e tests) ----------
+  window.__dl = {
+    hangarStep: (n) => hangarStep(n), ready: true, version: 'run-2026-12-30', storage: () => kv.where, dev: (where, fleet) => { dev = true; syncDev(); devStart(where, fleet); }, upgrade: (part) => { const ok = hangarUpgrade(run, part); if (ok) hangarRefresh(); return ok; }, sound: () => ({ on: sfx.on, started: sfx.started, music: sfx.music, mood: sfx.mood }), run: () => run, save: () => (loadSave()), resume: () => start(true), hangar: (w) => hangarAct(w), pick: (i) => chooseReward(i), leave, node: (id) => { if (chooseNode(run, id)) { save(); enter(); return true; } return false; },
+    pilot: () => ({ ...pilot, rank: rankOf(pilot.xp).rank }), setPilot: (xp) => { pilot.xp = xp; savePilot(); pilotHtml(); }, hard: (on) => { hardOn = on; pilotHtml(); },
+    sendGhostForTest: () => sendGhost(),
+    vs: () => vs && { st: { ...vs.st }, m: vs.summary(), hash: vs.hash(), turns: vs.turns(), log: vs.s.log.length, seed: vs.s.seed }, vsOk: () => vsOk, lobby: () => lobby(), vsOpen: () => vsOpen(), vsJoin: (r) => vsJoin(r), setSpeed: (x) => { speed = x; }, mode: () => mode, start: () => start(false), state: () => summary(sim), hash: () => hash(sim),
+    step: (seconds) => { const n = Math.round(seconds / DT); for (let i = 0; i < n && (sim.phase === 'play' || i < 200); i++) { if (bot) for (const c of bot(sim)) command(sim, c); step(sim); } for (const e of sim.events) fx.onEvent(e, sim); sim.events.length = 0; if (mode === 'play') hud(true); return summary(sim); },
+    cmd: (c) => act(c), hold: (on = true) => { hold = on; }, setBot: (name) => { bot = name ? BOTS[name]() : null; },
+    finish: () => { if (mode === 'play' && sim.phase !== 'play') duelEnd(); return mode; },
+    worldToScreen: (x, y) => R.toScreen(x, y), colourCount: () => R.colourCount(),
+    perfLog: (clear) => { const l = perf.log; if (clear) perf.log = []; return l; },
+    perf: () => ({ frames: perf.frames, simMs: +(perf.sim / Math.max(1, perf.frames)).toFixed(2), hudMs: +(perf.hud / Math.max(1, perf.frames)).toFixed(2), drawMs: +(perf.draw / Math.max(1, perf.frames)).toFixed(2), avgMs: +(perf.ms / Math.max(1, perf.frames)).toFixed(2), worstMs: +perf.worst.toFixed(1) }),
+    runs: () => JSON.parse(kv.get('deepline.runs') || '[]'),
+    objective: () => $('obj-text').textContent, damage: (kind, frac) => { for (const u of sim.units) if (u.kind === kind) u.hp = Math.max(1, kind === 'spine' && frac >= 1 ? 0 : u.hp - u.maxhp * frac); sim.units = sim.units.filter(u => u.hp > 0); },
+    units: () => sim.units.map(u => ({ id: u.id, kind: u.kind, side: u.side, x: Math.round(u.x), y: Math.round(u.y), hp: Math.round(u.hp), maxhp: u.maxhp, elite: u.elite, lock: u.lock })),
+    rdrones: () => sim.rdrones.map(d => ({ x: Math.round(d.x), y: Math.round(d.y), target: d.target, healing: d.healing })),
+  };
+}
+boot();

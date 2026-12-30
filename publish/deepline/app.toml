@@ -1,0 +1,11 @@
+name = "deepline"
+about = "Deepline, a sci-fi pixel roguelite: newest build, all versions, saves kept on the server"
+stack = "python"
+store = "json"
+start = "python3 main.py"
+health = "/health"
+test = "python3 -m unittest discover -s tests"
+# reach: public = on the internet, private = only on the private network
+reach = "public"
+# auth: true = needs the app's private link, false = open to everyone who can reach it
+auth = true

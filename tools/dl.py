@@ -1,0 +1,223 @@
+"""Deepline dev tool: balance runs, end-to-end tests and screenshots in headless Brave (Playwright).
+
+Run from the deepline folder:
+  uv run --with playwright python tools/dl.py sim [--bot smart|passive|rush] [--seeds 1-20] [--max 600]
+  uv run --with playwright python tools/dl.py e2e [-k name] [--headed] [--bundle]
+  uv run --with playwright python tools/dl.py shot OUT.png [--w 1280 --h 720] [--query "seed=3&bot=smart"] [--at 45]
+  uv run --with playwright python tools/dl.py serve [--port 8000]
+
+No node is needed: Playwright for Python brings its own driver, the browser is the installed Brave.
+"""
+import argparse, functools, http.server, importlib.util, json, os, pathlib, socketserver, sys, threading, time, traceback
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+BRAVE = os.environ.get('DL_BROWSER', '/Applications/Brave Browser.app/Contents/MacOS/Brave Browser')
+OUT = pathlib.Path(os.environ.get('DL_OUT', '/Volumes/Scratch/Personal/deepline'))
+ARGS = ['--use-mock-keychain', '--password-store=basic', '--disable-gpu-sandbox']
+
+
+class Quiet(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def end_headers(self):
+        self.send_header('Cache-Control', 'no-store')
+        super().end_headers()
+
+
+def serve(port=0):
+    h = functools.partial(Quiet, directory=str(ROOT))
+    socketserver.TCPServer.allow_reuse_address = True
+    socketserver.TCPServer.request_queue_size = 128  # default 5 dropped module loads (ERR_SOCKET_NOT_CONNECTED, 30 Dec)
+    srv = socketserver.ThreadingTCPServer(('127.0.0.1', port), h)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv, f'http://127.0.0.1:{srv.server_address[1]}'
+
+
+def browser(p, headed=False):
+    return p.chromium.launch(executable_path=BRAVE, headless=not headed, args=ARGS)
+
+
+class Game:
+    """What a test gets: a page with the game, and short helpers around window.__dl (see src/main.js)."""
+
+    PAGE = 'index.html'
+
+    def __init__(self, page, base, name):
+        self.page, self.base, self.name, self.errors = page, base, name, []
+        page.on('pageerror', lambda e: self.errors.append(f'pageerror: {e}'))
+        page.on('console', lambda m: m.type == 'error' and self.errors.append(f'console: {m.text}'))
+
+    def open(self, query='', wait_ready=True):
+        # PER-310: tests never run on a random seed (a random one made first-trip timings flaky); ask for another with seed=N
+        if 'seed=' not in query: query = (query + '&' if query else '') + 'seed=3'
+        self.page.goto(f'{self.base}/{Game.PAGE}?{query}')
+        if wait_ready:
+            try:
+                self.page.wait_for_function('window.__dl && window.__dl.ready', timeout=8000)
+            except Exception:
+                # Now and then headless Brave stalls on a module load from the local test server (seen 30 Dec,
+                # the page stays on the plain HTML). One reload fixes it; a real boot error still fails below.
+                print('  note: first load stalled, reloaded once', flush=True)
+                self.page.reload()
+                self.page.wait_for_function('window.__dl && window.__dl.ready', timeout=15000)
+        return self
+
+    def js(self, code, arg=None):
+        return self.page.evaluate(code, arg)
+
+    def state(self):
+        return self.js('window.__dl.state()')
+
+    def step(self, seconds):
+        """Advance the simulation by game seconds right now (no waiting)."""
+        return self.js('s => window.__dl.step(s)', seconds)
+
+    def cmd(self, **c):
+        return self.js('c => window.__dl.cmd(c)', c)
+
+    def key(self, k):
+        self.page.keyboard.press(k)
+
+    def click_world(self, x, y):
+        """Click on a world point (640x360 world pixels)."""
+        p = self.js('([x, y]) => window.__dl.worldToScreen(x, y)', [x, y])
+        self.page.mouse.click(p['x'], p['y'])
+
+    def shot(self, label):
+        OUT.mkdir(parents=True, exist_ok=True)
+        f = OUT / f'{self.name}-{label}.png'
+        self.page.screenshot(path=str(f))
+        return f
+
+    def canvas_colours(self):
+        """How many different colours the game canvas shows (a blank or broken canvas shows very few)."""
+        return self.js('window.__dl.colourCount()')
+
+
+def cmd_sim(a):
+    from playwright.sync_api import sync_playwright
+    srv, base = serve()
+    with sync_playwright() as p:
+        b = browser(p)
+        pg = b.new_page()
+        pg.goto(f'{base}/tests/sim.html?bot={a.bot}&seeds={a.seeds}&max={a.max}&level={a.level}&run={int(a.run)}&ai={a.ai}&net={a.net}')
+        pg.wait_for_function('window.__result', timeout=300000)
+        r = pg.evaluate('window.__result')
+        b.close()
+    srv.shutdown()
+    if a.json:
+        print(json.dumps(r))
+    else:
+        if r.get('mode') == 'run':
+            print(f"run bot {r['bot']}: won {r['won']} of {r['of']}, average run time {r['avgWinTime']} game s, {r['ms']} ms")
+            for x in r['runs']:
+                print(f"  seed {x['seed']:>3} {x['phase']:<5} jump={x['jump']} t={x['t']:>6} lost={x['lost']:>3} cards={x['cards']} ai={x.get('ai','')} wishes={x.get('wishes','')} | {x['history']} | fleet {x.get('fleets','')}")
+            return 0
+        print(f"bot {r['bot']}: won {r['won']} of {r['of']}, average win time {r['avgWinTime']} s, {r['ms']} ms")
+        for x in r['runs']:
+            print(f"  seed {x['seed']:>3} {x['phase']:<5} t={x['t']:>6} mother={x['motherHp']:>4} core={x['coreHp']:>4} "
+                  f"lost={x['lost']:>3} kills={x['kills']:>3} merged={x['merged']:>2} elites={x['elites']} crystal={x['crystal']}")
+    return 0
+
+
+def cmd_e2e(a):
+    from playwright.sync_api import sync_playwright
+    if a.bundle:
+        import subprocess
+        subprocess.run([sys.executable, str(ROOT / 'tools' / 'bundle.py'), str(ROOT / 'dist')], check=True)
+        Game.PAGE = 'dist/index.html'
+    tests = []
+    for f in sorted((ROOT / 'tests').glob('test_*.py')):
+        spec = importlib.util.spec_from_file_location(f.stem, f)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        for n in dir(mod):
+            if n.startswith('test_') and (not a.k or a.k in n):
+                tests.append((f.stem, n, getattr(mod, n)))
+    srv, base = serve()
+    fails = 0
+    t0 = time.time()
+    with sync_playwright() as p:
+        b = browser(p, a.headed)
+        for mod, n, fn in tests:
+            size = getattr(fn, 'viewport', {'width': 1280, 'height': 720})
+            ctx = b.new_context(viewport=size, device_scale_factor=1, **({'has_touch': True, 'is_mobile': True} if getattr(fn, 'touch', False) else {}))
+            g = Game(ctx.new_page(), base, n)
+            t = time.time()
+            try:
+                fn(g)
+                if g.errors:
+                    raise AssertionError('browser errors: ' + ' | '.join(g.errors[:5]))
+                print(f'PASS {mod}.{n} ({time.time() - t:.1f} s)')
+            except Exception as e:
+                fails += 1
+                f = g.shot('FAILED')
+                print(f'FAIL {mod}.{n}: {e}\n     screenshot: {f}')
+                if a.verbose:
+                    traceback.print_exc()
+            ctx.close()
+        b.close()
+    srv.shutdown()
+    print(f'{len(tests) - fails} of {len(tests)} passed in {time.time() - t0:.1f} s')
+    return 1 if fails else 0
+
+
+def cmd_shot(a):
+    from playwright.sync_api import sync_playwright
+    srv, base = serve()
+    with sync_playwright() as p:
+        b = browser(p)
+        ctx = b.new_context(viewport={'width': a.w, 'height': a.h}, device_scale_factor=a.scale)
+        g = Game(ctx.new_page(), base, 'shot')
+        g.open(a.query)
+        if a.at:
+            g.js('t => window.__dl.step(t)', a.at)
+        if a.js:
+            g.js(a.js)
+        g.page.wait_for_timeout(a.wait)
+        g.page.screenshot(path=a.out)
+        print('saved', a.out, '| errors:', g.errors or 'none')
+        b.close()
+    srv.shutdown()
+    return 1 if g.errors else 0
+
+
+def cmd_sheet(a):
+    """Write the whole sprite sheet (all frames, after the boot warm-up) as a PNG, plus a count of frames per group."""
+    import base64
+    from playwright.sync_api import sync_playwright
+    srv, base = serve()
+    with sync_playwright() as p:
+        b = browser(p)
+        g = Game(b.new_context(viewport={'width': 1280, 'height': 720}).new_page(), base, 'sheet')
+        g.open('hold=1')
+        r = g.js("""import('/src/render/sheet.js').then(s => { const st = s.sheetStats(); const c = document.createElement('canvas'); c.width = st.w; c.height = st.used + 2; c.getContext('2d').drawImage(s.sheet.canvas, 0, 0); return { png: c.toDataURL('image/png'), st }; })""")
+        open(a.out, 'wb').write(base64.b64decode(r['png'].split(',')[1]))
+        print('saved', a.out, r['st'], '| errors:', g.errors or 'none')
+        b.close()
+    srv.shutdown()
+    return 1 if g.errors else 0
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    sp = ap.add_subparsers(dest='cmd', required=True)
+    s = sp.add_parser('sim'); s.add_argument('--bot', default='smart'); s.add_argument('--seeds', default='1-20')
+    s.add_argument('--max', type=int, default=600); s.add_argument('--level', type=int, default=1); s.add_argument('--json', action='store_true'); s.add_argument('--ai', type=int, default=0, help='AI chip level the bot buys (whole runs)'); s.add_argument('--net', default='on', help='outposts: on (drill), relay, off'); s.add_argument('--run', action='store_true', help='whole runs (map, 3 duels, boss) instead of one duel')
+    e = sp.add_parser('e2e'); e.add_argument('-k'); e.add_argument('--headed', action='store_true'); e.add_argument('-v', '--verbose', action='store_true'); e.add_argument('--bundle', action='store_true', help='test the one-file build in dist/')
+    h = sp.add_parser('sheet'); h.add_argument('out')
+    h = sp.add_parser('shot'); h.add_argument('out'); h.add_argument('--w', type=int, default=1280); h.add_argument('--h', type=int, default=720)
+    h.add_argument('--scale', type=float, default=1); h.add_argument('--query', default='')
+    h.add_argument('--at', type=float, default=0); h.add_argument('--js'); h.add_argument('--wait', type=int, default=600)
+    v = sp.add_parser('serve'); v.add_argument('--port', type=int, default=8000)
+    a = ap.parse_args()
+    if a.cmd == 'serve':
+        srv, base = serve(a.port)
+        print('serving', base)
+        threading.Event().wait()
+    sys.exit({'sim': cmd_sim, 'e2e': cmd_e2e, 'shot': cmd_shot, 'sheet': cmd_sheet}[a.cmd](a))
+
+
+if __name__ == '__main__':
+    main()

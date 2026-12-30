@@ -1,0 +1,57 @@
+// Dev mode: start a run at any point (a sector, the hangar, the boss) with a ready-made fleet, so nobody has to
+// play from the start to test one thing. Open it with ` (backquote) or Shift+D, or ?dev=1 in the address.
+// Builds a plain run object like run.js does; the duel itself stays the normal, pure simulation.
+import { newRun, pickOffer, availableNodes, chooseNode, grantWishes } from '../sim/run.js';
+import { CARDS } from '../sim/data.js';
+
+export const devPresets = {
+  where: [
+    { id: 's1', label: 'Sector 1', jump: 0, phase: 'duel' },
+    { id: 's2', label: 'Sector 2', jump: 1, phase: 'duel' },
+    { id: 's3', label: 'Sector 3', jump: 2, phase: 'duel' },
+    { id: 'boss', label: 'Boss', jump: 3, phase: 'duel' },
+    { id: 'map2', label: 'Map, jump 2', jump: 1, phase: 'map' },
+    { id: 'hangar', label: 'Hangar after sector 1', jump: 1, phase: 'hangar' },
+    { id: 'hangar3', label: 'Hangar after sector 3', jump: 3, phase: 'hangar' },
+    { id: 'won', label: 'Run won screen', jump: 4, phase: 'won' },
+    { id: 'lost', label: 'Run lost screen', jump: 2, phase: 'lost' },
+  ],
+  fleet: [
+    { id: 'auto', label: 'Usual for that point' },
+    { id: 'none', label: 'No ships' },
+    { id: 'strong', label: 'Strong fleet' },
+  ],
+};
+
+// What a decent player has at the start of each jump (0 = first duel).
+const USUAL = [
+  { fleet: { fighter: 0, heavy: 0, elite: 0 }, crystal: 0, cards: [], ship: { laser: 0, hull: 0, field: 0 } },
+  { fleet: { fighter: 2, heavy: 2, elite: 0 }, crystal: 1, cards: ['plate'], ship: { laser: 0, hull: 0, field: 1 } },
+  { fleet: { fighter: 2, heavy: 2, elite: 1 }, crystal: 1, cards: ['plate', 'chain'], ship: { laser: 1, hull: 0, field: 1 } },
+  { fleet: { fighter: 2, heavy: 3, elite: 2 }, crystal: 2, cards: ['plate', 'chain', 'twin'], ship: { laser: 1, hull: 1, field: 1 } },
+  { fleet: { fighter: 2, heavy: 3, elite: 2 }, crystal: 2, cards: ['plate', 'chain', 'twin'], ship: { laser: 1, hull: 1, field: 1 } },
+];
+
+export function devRun(whereId, fleetId = 'auto', seed = 1) {
+  const w = devPresets.where.find(x => x.id === whereId) || devPresets.where[0];
+  const run = newRun(seed);
+  for (let j = 0; j < w.jump && j < run.map.length; j++) {
+    const n = run.map[j][0];
+    if (!n.boss) run.outposts.push({ id: n.id, name: n.name, trait: n.trait, col: n.col, type: 'drill' });
+    run.history.push({ node: n.id, name: n.name, won: true, t: 90, lost: 1, kills: 30 });
+    run.stats.duels++; run.stats.kills += 30; run.stats.time += 90; run.nodeId = n.id;
+  }
+  run.jump = Math.min(w.jump, run.map.length - 1);
+  const u = USUAL[Math.min(USUAL.length - 1, w.jump)];
+  run.fleet = { ...u.fleet }; run.crystal = u.crystal; run.cards = [...u.cards]; run.ship = { ...u.ship }; run.ore = 120; run.salvage = 60;
+  if (fleetId === 'none') run.fleet = { fighter: 0, heavy: 0, elite: 0 };
+  if (fleetId === 'strong') { run.fleet = { fighter: 4, heavy: 4, elite: 3 }; run.crystal = 3; run.cards = CARDS.filter(c => c.rarity !== 'legendary').slice(0, 4).map(c => c.id); run.ship = { laser: 2, hull: 2, field: 3, ai: 2 }; run.ore = 400; }
+  run.dev = true;
+  if (w.phase === 'hangar') { run.phase = 'hangar'; run.offer = pickOffer(run, 3); run.offerPicked = false; run.wishGiven = false; grantWishes(run); }
+  else if (w.phase === 'won' || w.phase === 'lost') { run.phase = w.phase; run.jump = w.phase === 'won' ? 4 : w.jump; }
+  else {
+    run.phase = 'map';
+    if (w.phase === 'duel') chooseNode(run, availableNodes(run)[0].id);
+  }
+  return run;
+}

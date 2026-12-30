@@ -1,0 +1,64 @@
+# Deepline
+
+A sci-fi pixel roguelite for the browser. You fly a mothership across a galaxy that a hive is eating, win short real-time duels against hive outposts, and merge your fleet into stronger ships between sectors. A sector map, a hangar with parts and cards, a boss, ghost fleets of other players and a live 1v1 duel are in.
+
+![A duel: mothership on the left, hive outpost on the right](docs/media/duel-mid.gif)
+
+| Opening a sector | The Brood Heart boss |
+|---|---|
+| ![First minute of a duel](docs/media/duel1.gif) | ![Boss fight](docs/media/boss.gif) |
+
+Plain JavaScript ES modules and Canvas 2D: **no build step, no engine, no dependencies**. The simulation is pure and deterministic (fixed step, seeded random numbers, own sin/cos), so a seed plus the command log replays a game exactly. That is what makes the ghost fleets and the lockstep live duel possible. Design in `docs/gdd.md`.
+
+Made by [Severin Lindenmann](https://severin.io) together with Claude Code. Licence: [MIT](LICENSE).
+
+## Play it
+Needs Python 3 and [uv](https://docs.astral.sh/uv/) only for the dev tool; any static server works:
+```
+python3 -m http.server -b 127.0.0.1 8000    # then open http://127.0.0.1:8000/?play=1
+```
+ES modules do not load from `file://`. Click to send the fleet, `F` fighter, `B` miner, `M` merge, `R` recall miners, `Space` Overdrive, `1 2 3` formations, `N` sound, `J` music.
+
+## Dev tool
+```
+uv run --with playwright python tools/dl.py serve          # http://127.0.0.1:8000 (ES modules do not load from file://)
+```
+URL switches: `?play=1` skip the title and take the safest first sector, `?map=1` (with play=1) stop at the galaxy map, `?seed=N`, `?bot=smart|passive|rush|idle|boost` let a bot play, `?speed=4`, `?hold=1` freeze real time (tests step by hand), `?dev=1` dev mode (also ` or Shift+D on the title), `?dev=1&at=s1|s2|s3|boss|map2|hangar|hangar3|won|lost&fleet=auto|none|strong` start right there. In a dev duel: K win, L lose, O +200 ore, U full Overdrive. N switches sound, J music.
+
+## Test
+```
+uv run --with playwright python tools/dl.py e2e             # all end-to-end tests in headless Brave
+uv run --with playwright python tools/dl.py sim --bot smart # balance runs of the first duel, no drawing
+uv run --with playwright python tools/dl.py sim --run --bot smart --seeds 1-20 [--ai 0|1|2] # whole runs (--ai: the bot buys the AI chip to this level and answers wishes): map, 3 duels, hangars, boss
+uv run --with playwright python tools/dl.py shot out.png --query "play=1&bot=smart" --at 60 --wait 2000
+```
+
+## Layout
+| Path | What |
+|---|---|
+| `index.html` | Page, HUD panels, screens (title, pause, won, lost), all CSS |
+| `src/sim/` | **Simulation, pure**: `run.js` (the run: map, fleet and cards carried between duels, hangar, save as JSON), `data.js` (every number, cards, traits, `sectorLevel`), `duel.js` (fixed step 1/60 s, commands, events), `rng.js` (seeded), `bot.js` (test players) |
+| `src/render/` | `sprites.js` (pixel maps, palette, rocks, hive, glow, pixel font), `background.js` (nebula, planet, stars), `fx.js` (particles), `renderer.js` (frame, scaling, light) |
+| `src/ui/tutorial.js` | Objectives of the first duel (only in jump 1) |
+| `src/ui/dev.js` | Dev mode: ready-made runs at any point |
+| `src/audio.js` | Sound effects (Web Audio, no files), reads events like fx.js |
+| `src/main.js` | Loop, input, HUD, screens, run log, test hooks `window.__dl` |
+| `tests/` | `test_level1.py` (one duel), `test_run.py` (whole run, map, hangar, save), `test_feedback.py` (HUD, combat, repair, parts, sound, dev mode), `test_darkorbit.py` (formations, lock-on, Overdrive ring, repair drones, elites, pilot rank),  `sim.html` headless balance runner |
+| `tools/dl.py` | Dev tool: serve, e2e, sim, shot |
+| `src/sim/pilot.js` | Pilot rank across runs: ranks, xp, what each rank unlocks |
+| `src/sim/ai.js` | AI chip level 2: defence, Overdrive timing, merge hints; levels, wishes: `AI`, `AI_WISHES` in data.js, `answerWish` in run.js |
+| `src/sim/auto.js` | Autopilot: build, merge, attack, recall, switchable; `docs/idle.md` |
+| `src/sim/dmath.js` | Lockstep: own sin, cos, atan2, hypot with only + - * / and sqrt, so every browser gets the same bits. `hash(s)` in duel.js fingerprints the whole state. Check: `tools/lockstep.py` (Brave + WebKit), e2e `tests/test_lockstep.py` with a pinned hash |
+| `OUTPOST` (data.js) | Outpost network: `outpostNet`, `outpostFlow`, `setOutpost` in run.js; `?net=off|relay` in sim runs |
+| Ghost fleets | the end of a run sends its fleet to `api/ghost` (`publish/deepline`, `GhostStore`, one per browser, newest 200); a new run fetches another browser's fleet (`run.ghost`), which guards the hive in sector 2 (`ghostFor`, `opts.ghost` in duel.js). Only in the released app; `?ghost=off`, `?fakeghost=1` for tests. Check: `tools/ghost_two_browsers.py` |
+| Live 1v1 duel | `src/sim/versus.js` two motherships on a mirrored field, no hive (numbers `VERSUS` in data.js; `viewOf` mirrors the game so each player sees their ship on the left). `src/ui/versus.js` lockstep client: turns of 6 ticks, 3 turns input delay, fingerprint every 10 turns. Relay `publish/deepline/duel.py` (api/duel/open, list, join, sync; rooms in memory). Title button Live duel only in the released app. Checks: `tools/duel_two_browsers.py` (two browsers, real server, `--url` for the live app), `tools/versus_sim.py` (balance + replay), e2e `tests/test_versus.py` |
+| `docs/` | `gdd.md` one-page design, `combat.md` fleet rules, `art.md` art rules, `playtest.md` |
+
+## Rules
+- In `src/sim/` never call `Math.sin/cos/atan2/hypot/pow/exp` (engines may differ in the last digit): use `dmath.js`. A change of rules changes the pinned hash in `tests/test_lockstep.py` on purpose.
+- The simulation never touches the DOM, `Math.random` or the clock. The player changes the game only through `command()`; every command is logged with its tick, so a seed plus the log replays a game (ghosts and lockstep later).
+- Drawing reads the simulation and its events and never changes it.
+- All balance numbers live in `src/sim/data.js`. After a change run `tools/dl.py sim` for smart, passive and rush and write the result on the ticket.
+
+## Record the GIFs
+`uv run --with playwright --with pillow python tools/gifs.py docs/media` (frames from headless Brave, assembled with Pillow).

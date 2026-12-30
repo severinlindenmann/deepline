@@ -1,0 +1,116 @@
+import { K } from './palette.js';
+// Effects: particles, explosions, beams, floating numbers, screen shake. They only read the
+// simulation's events and never change the game. Uses its own random numbers (not the sim's).
+import { glowDot, pixelText } from './sprites.js';
+import { blit } from './sheet.js';
+import { blast, blastClass, BLAST, BLAST_FRAMES, mergeFlash, MERGE_FRAMES, MERGE_SIZE } from './anim.js';
+
+const FIRE = [K.white, K.fire4, K.fire3, K.fire1, K.fire0, K.ash1, K.ash0];
+const PINK = [K.white, K.hive10, K.hive9, K.hive7, K.hive5, K.hive2];
+const CYAN = [K.white, K.cyan3, K.cyan2, K.cyan1, K.cyan0];
+const GOLD = [K.white, K.gold3, K.gold2, K.gold1, K.gold0];
+
+export function makeFx() {
+  let seed = 12345;
+  const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  const parts = [], lines = [], rings = [], texts = [], delayed = [], blasts = [], flashes = [];
+  let shake = 0, flash = 0;
+
+  const burst = (x, y, n, ramp, speed, life, size = 1, glow = 0, drag = 0.94) => {
+    for (let i = 0; i < n; i++) {
+      const a = rnd() * Math.PI * 2, v = speed * (0.3 + rnd() * 0.9);
+      parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: life * (0.6 + rnd() * 0.6), max: 0, ramp, size, glow, drag });
+      parts[parts.length - 1].max = parts[parts.length - 1].life;
+    }
+  };
+
+  function explode(e) {
+    const big = e.size >= 18, mid = e.size >= 6;
+    const ramp = e.side === 1 ? PINK : FIRE, cls = blastClass(e.size);
+    blasts.push({ x: e.x, y: e.y, cls, ramp: e.side === 1 ? 'hive' : 'fire', age: 0, life: BLAST[cls].life });
+    burst(e.x, e.y, big ? 90 : mid ? 26 : 12, FIRE, big ? 90 : mid ? 55 : 40, big ? 1.4 : 0.6, big ? 2 : 1, 1);
+    burst(e.x, e.y, big ? 40 : mid ? 10 : 5, ramp, big ? 140 : 80, big ? 1.0 : 0.45, 1, 0, 0.97);
+    burst(e.x, e.y, big ? 30 : 6, [K.steel3, K.steel2, K.steel1], big ? 40 : 25, big ? 2.2 : 1.0, 2, 0, 0.9); // smoke and debris
+    if (big) rings.push({ x: e.x, y: e.y, r: 1, v: 120, life: 0.7, max: 0.7, c: e.side === 1 ? K.hive9 : K.fire3 });
+    shake = Math.max(shake, big ? 9 : mid ? 2.5 : 0.8);
+    if (big) flash = 0.5;
+  }
+
+  function onEvent(e, sim) {
+    switch (e.type) {
+      case 'explode': if (e.late) delayed.push({ at: e.late, e }); else explode(e); break;
+      case 'hit': burst(e.x, e.y, 4, e.side === 0 ? CYAN : PINK, 40, 0.22, 1, 1); break;
+      case 'shot': if (e.side === 0) burst(e.x, e.y, 2, e.kind === 'elite' ? GOLD : CYAN, 25, 0.1, 1, 1); break; // muzzle flash
+      case 'beam': lines.push({ x: e.x, y: e.y, tx: e.tx, ty: e.ty, life: 0.1, max: 0.1, c: K.cyan2, w: 1 }); burst(e.tx, e.ty, 5, CYAN, 50, 0.25, 1, 1); break;
+      case 'chain': lines.push({ x: e.x, y: e.y, tx: e.tx, ty: e.ty, life: 0.16, max: 0.16, c: K.gold2, w: 1, zig: true }); break;
+      case 'launch': burst(e.x, e.y, 8, CYAN, 30, 0.35, 1, 1); break;
+      case 'spawn': burst(e.x, e.y, 6, PINK, 25, 0.4, 1, 1); break;
+      case 'merge':
+        lines.push({ x: e.ax, y: e.ay, tx: e.x, ty: e.y, life: 0.25, max: 0.25, c: K.cyan3, w: 1 });
+        lines.push({ x: e.bx, y: e.by, tx: e.x, ty: e.y, life: 0.25, max: 0.25, c: K.cyan3, w: 1 });
+        flashes.push({ x: e.x, y: e.y, ramp: e.kind === 'elite' ? 'gold' : 'cyan', age: 0, life: 0.5 });
+        burst(e.x, e.y, 26, e.kind === 'elite' ? GOLD : CYAN, 70, 0.6, 1, 1);
+        texts.push({ x: e.x, y: e.y - 12, s: e.kind === 'elite' ? 'x3' : 'x2', c: e.kind === 'elite' ? K.gold2 : K.cyan2, life: 1.0, max: 1.0 });
+        shake = Math.max(shake, 1.5); break;
+      case 'deposit':
+        if (e.side === 0) texts.push({ x: e.x, y: e.y - 8, s: '+' + e.n, c: e.kind === 'crystal' ? K.gold2 : K.fire3, life: 0.9, max: 0.9 });
+        break;
+      case 'mined': burst(e.x, e.y, 6, e.kind === 'crystal' ? GOLD : FIRE.slice(1), 30, 0.4, 1, 1); break;
+      case 'overdrive': flash = 0.25; rings.push({ x: 70, y: 180, r: 4, v: 400, life: 0.8, max: 0.8, c: K.cyan2 }); break;
+      case 'bounty': texts.push({ x: e.x, y: e.y - 8, s: '+' + e.n, c: e.tier === 2 ? K.violet3 : K.gold2, life: 1.1, max: 1.1 }); burst(e.x, e.y, 10, e.tier === 2 ? [K.white, K.violet3, K.violet2, K.violet1] : GOLD, 45, 0.5, 1, 1); break;
+      case 'formation': rings.push({ x: e.x, y: e.y, r: 20, v: 80, life: 0.35, max: 0.35, c: K.gold2 }); break;
+      case 'wave': rings.push({ x: e.x, y: e.y, r: 4, v: 90, life: 0.8, max: 0.8, c: K.hive7 }); break;
+    }
+  }
+
+  // engine trails, called every frame for moving ships
+  function trail(x, y, side, od) {
+    if (rnd() > 0.55) return;
+    parts.push({ x: x + (rnd() - 0.5), y: y + (rnd() - 0.5), vx: 0, vy: 0, life: od ? 0.5 : 0.28, max: od ? 0.5 : 0.28,
+      ramp: side === 0 ? (od ? CYAN : [K.fire4, K.fire3, K.fire1, K.ember]) : [K.hive10, K.hive7, K.hive3], size: 1, glow: od ? 1 : 0, drag: 1 });
+  }
+
+  function update(dt) {
+    for (const d of delayed) { d.at -= dt; if (d.at <= 0) explode(d.e); }
+    for (let i = delayed.length - 1; i >= 0; i--) if (delayed[i].at <= 0) delayed.splice(i, 1);
+    for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= p.drag; p.vy *= p.drag; p.life -= dt; }
+    for (const l of lines) l.life -= dt;
+    for (const r of rings) { r.r += r.v * dt; r.life -= dt; }
+    for (const t of texts) { t.y -= 14 * dt; t.life -= dt; }
+    for (const b of blasts) b.age += dt; for (const f of flashes) f.age += dt;
+    for (const a of [blasts, flashes]) for (let i = a.length - 1; i >= 0; i--) if (a[i].age >= a[i].life) a.splice(i, 1);
+    [parts, lines, rings, texts].forEach(a => { for (let i = a.length - 1; i >= 0; i--) if (a[i].life <= 0) a.splice(i, 1); });
+    shake *= Math.pow(0.02, dt); flash = Math.max(0, flash - dt);
+  }
+
+  function draw(g, light) {
+    for (const b of blasts) { // explosion frames from the sprite sheet
+      const f = blast(b.cls, b.ramp, Math.min(BLAST_FRAMES - 1, Math.floor(b.age / b.life * BLAST_FRAMES)));
+      blit(g, f, Math.round(b.x - f.w / 2), Math.round(b.y - f.h / 2));
+      if (b.age < b.life * 0.5) light.push([b.x, b.y, b.ramp === 'hive' ? K.hive7 : K.fire3, BLAST[b.cls].r * 1.3]);
+    }
+    for (const m of flashes) {
+      const f = mergeFlash(m.ramp, Math.min(MERGE_FRAMES - 1, Math.floor(m.age / m.life * MERGE_FRAMES)));
+      blit(g, f, Math.round(m.x - MERGE_SIZE / 2 + 0.5), Math.round(m.y - MERGE_SIZE / 2 + 0.5));
+      if (m.age < m.life * 0.5) light.push([m.x, m.y, m.ramp === 'gold' ? K.gold2 : K.cyan2, 10]);
+    }
+    for (const r of rings) {
+      const k = r.life / r.max; g.strokeStyle = r.c; g.globalAlpha = k; g.lineWidth = 1;
+      g.beginPath(); g.arc(Math.round(r.x), Math.round(r.y), r.r, 0, Math.PI * 2); g.stroke(); g.globalAlpha = 1;
+    }
+    for (const p of parts) {
+      const k = 1 - p.life / p.max, col = p.ramp[Math.min(p.ramp.length - 1, Math.floor(k * p.ramp.length))];
+      g.fillStyle = col; const s = p.size; g.fillRect(Math.round(p.x), Math.round(p.y), s, s);
+      if (p.glow && k < 0.5) light.push([p.x, p.y, col, 4]);
+    }
+    for (const l of lines) {
+      g.strokeStyle = l.c; g.globalAlpha = Math.min(1, l.life / l.max * 1.5); g.lineWidth = 1; g.beginPath(); g.moveTo(l.x, l.y);
+      if (l.zig) { const mx = (l.x + l.tx) / 2 + (rnd() - 0.5) * 8, my = (l.y + l.ty) / 2 + (rnd() - 0.5) * 8; g.lineTo(mx, my); }
+      g.lineTo(l.tx, l.ty); g.stroke(); g.globalAlpha = 1;
+      light.push([l.tx, l.ty, l.c, 6]);
+    }
+    for (const t of texts) { g.globalAlpha = Math.min(1, t.life / t.max * 2); pixelText(g, t.s, t.x + 1, t.y + 1, K.ink); pixelText(g, t.s, t.x, t.y, t.c); g.globalAlpha = 1; }
+  }
+
+  return { onEvent, update, draw, trail, get shake() { return shake; }, get flash() { return flash; }, glowDot };
+}

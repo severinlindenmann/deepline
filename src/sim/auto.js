@@ -1,0 +1,48 @@
+// Autopilot (PER-297): the repeating verbs (build, merge, attack, recall miners) done by the game, each switchable.
+// Pure: reads the duel state, changes it only through the same rules the player uses. Slower and plainer than a person on
+// purpose: no Overdrive, a short pause after the player's own order, so clicking stays a boost.
+import { hypot } from './dmath.js';
+import { AUTO, UNITS } from './data.js';
+
+export const AUTO_KEYS = ['build', 'merge', 'attack', 'recall'];
+const dist = (a, b) => hypot(a.x - b.x, a.y - b.y);
+
+// api = { apply(s, cmd) -> bool, merge(s), options(s), isFighter, tier } supplied by duel.js (avoids a circular import)
+export function autoThink(s, api) {
+  const P = s.player, A = P.auto;
+  if (!A || !AUTO_KEYS.some(k => A[k])) return;
+  if (s.t < (P.autoNext || 0)) return;
+  P.autoNext = s.t + AUTO.every;
+  const mine = s.units.filter(u => u.side === 0);
+  const mother = s.units.find(u => u.kind === 'mother');
+  if (!mother) return;
+  const miners = mine.filter(u => u.kind === 'miner').length;
+  const power = mine.filter(api.isFighter).reduce((a, u) => a + api.tier[u.kind], 0);
+
+  if (A.build) {
+    const wanted = AUTO.minersWanted + (s.mods.miners || 0);
+    if (miners + P.queue.filter(q => q.kind === 'miner').length < wanted && P.queue.length === 0) api.apply(s, { type: 'build', kind: 'miner' });
+    else if (P.queue.length < 2) api.apply(s, { type: 'build', kind: 'fighter' });
+  }
+  if (A.merge && api.options(s).length) api.merge(s);
+  if (A.attack && s.t >= (P.manualUntil || 0)) {
+    const o = P.order, near = s.units.filter(u => u.side === 1 && u.kind === 'drone' && dist(u, mother) < 130).length;
+    const home = { x: mother.x + 40, y: mother.y };
+    let to = null;
+    if (near >= AUTO.homeDrones) to = home;
+    else if (power >= AUTO.attackPower || (P.autoAttacking && power >= AUTO.keepAttack)) {
+      const harv = s.units.find(u => u.kind === 'harvester');
+      const spine = s.units.find(u => u.kind === 'spine'), core = s.units.find(u => u.kind === 'core');
+      to = (harv && s.t < 200 ? harv : spine || core) || null;
+    } else to = home;
+    P.autoAttacking = to !== home && !!to;
+    // formation follows the situation, once per change: Ring at home, Wall on the way out (a player's own pick stays until then)
+    const mode = P.autoAttacking ? 'attack' : 'home';
+    if (P.autoMode !== mode) { P.autoMode = mode; api.apply(s, { type: 'formation', key: mode === 'home' ? 'ring' : 'wall' }); }
+    if (to && !(o.x === to.x && o.y === to.y)) api.apply(s, { type: 'order', x: to.x, y: to.y });
+  }
+  if (A.recall) {
+    const danger = s.units.some(d => d.kind === 'drone' && d.wave && s.units.some(m => m.side === 0 && m.kind === 'miner' && dist(m, d) < AUTO.dangerRange));
+    if (danger !== P.recall) api.apply(s, { type: 'retreat' });
+  }
+}

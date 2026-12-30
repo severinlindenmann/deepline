@@ -1,0 +1,250 @@
+import { K } from './palette.js';
+// Draws one frame of a duel into a 640x360 pixel buffer, then scales it up by whole numbers.
+import { WORLD } from '../sim/data.js';
+import { sprite, rockSprite, glowDot } from './sprites.js';
+import { blit, blitPixel } from './sheet.js';
+import { thruster, thrustClass, THRUST_FRAMES, blast, mergeFlash, beamStrip, beamSpark, repairDrone, BLAST_FRAMES, MERGE_FRAMES, BEAM_FRAMES } from './anim.js';
+import { buildBackground, makeLiveSky } from './background.js';
+import { repairField } from '../sim/duel.js';
+
+const PIPS = { fighter: [1, K.cyan3], heavy: [2, K.cyan2], elite: [3, K.gold2] }; // ship level marks: Mk I, II, III
+
+const UNITR = (u) => ({ core: 20, mother: 22, spine: 7, drone: 3, harvester: 5, miner: 4, fighter: 4, heavy: 6, elite: 8 }[u.kind] || 5) + (u.elite || 0);
+
+export function makeRenderer(screen) {
+  const buf = document.createElement('canvas'); buf.width = WORLD.w; buf.height = WORLD.h;
+  const g = buf.getContext('2d', { willReadFrequently: false });
+  const sg = screen.getContext('2d');
+  let bg = null, sky = null, scale = 1, ox = 0, oy = 0, portrait = false, camX = 320;
+  const byId = new Map(), rockById = new Map(), order = []; // per-frame lookups (the lists were searched with find() for every ship)
+
+  // Build the backdrop now (boot) and not inside the first frame; draw every sprite once so none is made mid-fight.
+  function warm(kinds) {
+    if (!bg) { bg = buildBackground(WORLD.w, WORLD.h, 7); sky = makeLiveSky(WORLD.w, WORLD.h); }
+    for (const k of kinds) { sprite(k, 'base'); sprite(k, 'flash'); if (k !== 'core' && k !== 'spine' && k !== 'brute') sprite(k, 'amber'); }
+    for (let i = 0; i < 8; i++) sprite('core', String(i));
+    // animation frames of the sheet
+    for (const cls of ['s', 'm', 'l', 'xl']) for (const r of ['fire', 'cyan', 'hive']) for (let i = 0; i < THRUST_FRAMES; i++) { thruster(cls, r, i, 1); thruster(cls, r, i, 0); }
+    for (const cls of ['s', 'm', 'l']) for (const r of ['fire', 'hive']) for (let i = 0; i < BLAST_FRAMES; i++) blast(cls, r, i);
+    for (const r of ['cyan', 'gold']) for (let i = 0; i < MERGE_FRAMES; i++) mergeFlash(r, i);
+    for (const r of ['fire', 'hive']) for (let i = 0; i < BEAM_FRAMES; i++) { beamStrip(r, i); beamSpark(r, i); }
+    for (let i = 0; i < 2; i++) repairDrone(i);
+    for (const c of [K.gold2, K.fire3, K.acid1, K.cyan2, K.fire1, K.hive7, K.rep2, K.hive9, K.cyan3, K.fire4]) for (const r of [2, 3, 4, 5, 6, 7, 9, 10, 12, 14, 30]) glowDot(c, r);
+  }
+
+  function placeCam() {
+    const half = screen.width / scale / 2;
+    camX = Math.max(half, Math.min(WORLD.w - half, camX));
+    ox = Math.round(screen.width / 2 - camX * scale);
+  }
+  function follow(s) {
+    let sx = 0, n = 0;
+    for (const u of s.units) if (u.side === 0 && u.kind !== 'miner') { sx += u.x; n++; }
+    const want = n ? sx / n : 320;
+    camX += (want - camX) * 0.08; placeCam();
+  }
+
+  function resize() {
+    const W = screen.parentElement.clientWidth, H = screen.parentElement.clientHeight, dpr = window.devicePixelRatio || 1;
+    const fit = Math.min(W * dpr / WORLD.w, H * dpr / WORLD.h);
+    scale = fit >= 1 ? Math.floor(fit) : fit;
+    // Portrait phone (PER-302): show a bigger part of the field (about 65 %) and follow the fleet, instead of a thin strip.
+    portrait = H > W * 1.2 && W < 800;
+    if (portrait) scale = Math.min(fit * 1.5, H * dpr / WORLD.h);
+    screen.width = Math.round(W * dpr); screen.height = Math.round(H * dpr);
+    ox = Math.round((screen.width - WORLD.w * scale) / 2); if (portrait) placeCam(); oy = Math.round((screen.height - WORLD.h * scale) / 2);
+    screen.style.width = W + 'px'; screen.style.height = H + 'px';
+  }
+
+  function draw(s, fx, t, opts = {}) {
+    if (!bg) { bg = buildBackground(WORLD.w, WORLD.h, 7); sky = makeLiveSky(WORLD.w, WORLD.h); }
+    const light = [];
+    byId.clear(); for (const u of s.units) byId.set(u.id, u);
+    rockById.clear(); for (const r of s.rocks) rockById.set(r.id, r);
+    const sh = fx.shake, sx = Math.round((Math.random() - 0.5) * sh), sy = Math.round((Math.random() - 0.5) * sh);
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.drawImage(bg, 0, 0);
+    sky(g, t);
+    g.setTransform(1, 0, 0, 1, sx, sy);
+
+    // rocks
+    for (const r of s.rocks) {
+      const img = rockSprite(r, r.ore / r.max);
+      blit(g, img, Math.round(r.x - img.width / 2), Math.round(r.y - img.height / 2));
+      if (r.kind === 'crystal' && r.ore > 0) light.push([r.x, r.y, K.gold2, 9 + Math.sin(t * 3 + r.id) * 2]);
+    }
+    // mining beams
+    for (const u of s.units) {
+      if (u.state !== 'mine' || (u.kind !== 'miner' && u.kind !== 'harvester')) continue;
+      const r = rockById.get(u.rockId); if (!r) continue;
+      const a = Math.atan2(r.y - u.y, r.x - u.x), ex = r.x - Math.cos(a) * (r.r - 1), ey = r.y - Math.sin(a) * (r.r - 1);
+      const ramp = u.side === 0 ? 'fire' : 'hive', fr = (t * 14 | 0) % BEAM_FRAMES, strip = beamStrip(ramp, fr);
+      const x0 = Math.round(u.x), y0 = Math.round(u.y), x1 = Math.round(ex), y1 = Math.round(ey), n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
+      for (let k = 0; k <= n; k++) blitPixel(g, strip, k % 8, Math.round(x0 + (x1 - x0) * k / (n || 1)), Math.round(y0 + (y1 - y0) * k / (n || 1)));
+      const sp = beamSpark(ramp, (t * 18 | 0) % BEAM_FRAMES); blit(g, sp, x1 - 3, y1 - 3);
+      light.push([ex, ey, u.side === 0 ? K.fire3 : K.acid1, 5]);
+    }
+    // order marker
+    const o = s.player.order;
+    if (s.phase === 'play' && !opts.hideOrder) {
+      const k = (t * 2) % 1, c = o.mode === 'attack' ? K.alert : o.mode === 'retreat' ? K.gold2 : K.cyan2;
+      const tgt = o.targetId ? byId.get(o.targetId) : null;
+      const mx = Math.round(tgt ? tgt.x : o.x), my = Math.round(tgt ? tgt.y : o.y), R = 7 + Math.round(k * 2) + (tgt ? 6 : 0);
+      g.fillStyle = c;
+      for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+        g.fillRect(mx + dx * R - (dx > 0 ? 2 : 0), my + dy * R, 3, 1); g.fillRect(mx + dx * R, my + dy * R - (dy > 0 ? 2 : 0), 1, 3);
+      }
+      g.fillRect(mx, my, 1, 1);
+    }
+
+    // repair field around the mothership: bright while the fleet is recalled, faint when it works on its own (level 2)
+    let mo = null; for (const u of s.units) if (u.kind === 'mother') { mo = u; break; }
+    if (mo && s.phase === 'play') {
+      const f = repairField(s), on = s.player.recall;
+      if (on || f.idle > 0) {
+        const pulse = 0.5 + 0.5 * Math.sin(t * 4), R = Math.round(f.radius + (on ? pulse * 2 : 0));
+        g.fillStyle = on ? K.rep2 : K.rep1; g.globalAlpha = on ? 0.55 + 0.3 * pulse : 0.35;
+        const n = Math.round(R * 0.9), rot = t * 0.4;
+        for (let i = 0; i < n; i++) { if (i % 3 === 2) continue; const a = rot + i / n * Math.PI * 2; g.fillRect(Math.round(mo.x + Math.cos(a) * R), Math.round(mo.y + Math.sin(a) * R), 1, 1); }
+        if (on) { g.globalAlpha = 0.06 + 0.03 * pulse; g.beginPath(); g.arc(Math.round(mo.x), Math.round(mo.y), R, 0, Math.PI * 2); g.fill(); }
+        g.globalAlpha = 1;
+        // a small green cross blinks on every ship that is being repaired
+        for (const u of s.units) if (u.side === 0 && u !== mo && u.hp < u.maxhp && Math.hypot(u.x - mo.x, u.y - mo.y) < f.radius && ((t * 4 + u.id) | 0) % 2) {
+          g.fillStyle = K.rep2; const cx = Math.round(u.x + 5), cy = Math.round(u.y - 7); g.fillRect(cx - 1, cy, 3, 1); g.fillRect(cx, cy - 1, 1, 3);
+          light.push([cx, cy, K.rep2, 3]);
+        }
+      }
+    }
+
+    // lock-on: a thin dotted line from every ship that has a target to it, and a ring on each locked enemy (more lines = more focus)
+    if (s.phase === 'play') {
+      const locks = new Map();
+      for (const u of s.units) {
+        if (u.side !== 0 || !u.lock) continue;
+        const e = byId.get(u.lock); if (!e) continue;
+        locks.set(e.id, (locks.get(e.id) || 0) + 1);
+        g.fillStyle = u.kind === 'mother' ? K.rep2 : K.cyan2; g.globalAlpha = 0.4;
+        const n = Math.max(2, Math.round(Math.hypot(e.x - u.x, e.y - u.y) / 4));
+        for (let i = 1; i < n; i += 2) g.fillRect(Math.round(u.x + (e.x - u.x) * i / n), Math.round(u.y + (e.y - u.y) * i / n), 1, 1);
+        g.globalAlpha = 1;
+      }
+      for (const [id, n] of locks) {
+        const e = byId.get(id); if (!e) continue;
+        const rr = UNITR(e) + 4 + (((t * 3) | 0) % 2), a = Math.min(1, 0.45 + n * 0.1);
+        g.strokeStyle = n >= 3 ? K.gold2 : K.hive9; g.globalAlpha = a; g.beginPath(); g.arc(Math.round(e.x) + 0.5, Math.round(e.y) + 0.5, rr, 0, Math.PI * 2); g.stroke(); g.globalAlpha = 1;
+      }
+    }
+
+    // units, back to front
+    const od = s.player.odLeft > 0;
+    order.length = 0; for (const u of s.units) order.push(u); order.sort((a, b) => a.y - b.y); const list = order;
+    for (const u of list) {
+      let key = u.kind, variant = u.flash > 0 ? 'flash' : 'base';
+      if (u.elite === 2) key = 'brute'; else if (u.elite === 1 && u.flash <= 0) variant = 'amber';
+      if (u.kind === 'core') variant = u.flash > 0 ? String((t * 8 | 0) % 8) : String((t * 8 | 0) % 8);
+      if (u.kind === 'spine') variant = u.flash > 0 ? 'flash' : 'base';
+      const img = sprite(key, variant);
+      const x = Math.round(u.x - img.width / 2), y = Math.round(u.y - img.height / 2);
+      const flip = u.face < 0 && u.kind !== 'core' && u.kind !== 'spine';
+      // thruster flame behind the ship (animated frames from the sheet); idle ships burn low
+      if (u.kind !== 'core' && u.kind !== 'spine') {
+        const moving0 = Math.hypot(u.vx, u.vy) > 8, cls = thrustClass(u.kind), ramp = u.side === 1 ? 'hive' : (od && u.kind !== 'miner' ? 'cyan' : 'fire');
+        const tf = thruster(cls, ramp, ((t * 16 | 0) + u.id) % THRUST_FRAMES, moving0 || u.kind === 'mother' ? 1 : 0);
+        const ty = Math.round(u.y - (tf.h - 1) / 2);
+        blit(g, tf, flip ? x + img.width - 1 : x - tf.w + 1, ty, flip);
+      }
+      blit(g, img, x, y, flip);
+      if (u.kind === 'core' && u.flash > 0) { g.globalAlpha = 0.5; g.globalCompositeOperation = 'lighter'; blit(g, img, x, y); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; }
+      // lights and trails
+      const moving = Math.hypot(u.vx, u.vy) > 8;
+      if (u.kind === 'mother') {
+        light.push([u.x - 29, u.y, K.fire1, 12], [u.x + 4, u.y - 13, K.cyan2, 6], [u.x + 14, u.y + 1, K.cyan2, 10]);
+        if ((t * 3 | 0) % 2) { g.fillStyle = K.alert; g.fillRect(Math.round(u.x + 29), Math.round(u.y - 1), 1, 1); }
+      } else if (u.kind === 'core') light.push([u.x, u.y, K.acid1, 14 + Math.sin(t * 4) * 3], [u.x, u.y, K.hive7, 30]);
+      else if (u.kind === 'spine') light.push([u.x, u.y - 3, K.hive9, 6]);
+      else {
+        const rx = u.x - u.face * img.width / 2, side = u.side;
+        light.push([rx, u.y, side === 0 ? (od && u.kind !== 'miner' ? K.cyan2 : K.fire2) : K.hive7, u.kind === 'elite' ? 7 : 5]);
+        if (moving) fx.trail(rx - u.face, u.y, side, od && u.kind !== 'miner');
+      }
+      if (u.kind === 'elite' && u.shield > 0) {
+        g.strokeStyle = K.cyan2; g.globalAlpha = 0.35 + 0.15 * Math.sin(t * 6); g.beginPath(); g.arc(Math.round(u.x), Math.round(u.y), 10, 0, Math.PI * 2); g.stroke(); g.globalAlpha = 1;
+      }
+      // level marks above own fighters: one, two or three pips (Mk I, II, III)
+      const pip = u.side === 0 && PIPS[u.kind];
+      if (pip) {
+        const [n, c] = pip, w = n * 2 + (n - 1), px = Math.round(u.x - w / 2), py = y - 3;
+        g.fillStyle = K.ink; g.fillRect(px - 1, py - 1, w + 2, 3);
+        g.fillStyle = c; for (let i = 0; i < n; i++) g.fillRect(px + i * 3, py, 2, 1);
+      }
+      // health bar when hurt
+      if (u.hp < u.maxhp && u.kind !== 'core' && u.kind !== 'mother') {
+        const w = Math.max(6, Math.round(img.width * 0.8)), bx = Math.round(u.x - w / 2), by = y + img.height + 1;
+        g.fillStyle = K.ink; g.fillRect(bx - 1, by - 1, w + 2, 3);
+        g.fillStyle = u.side === 0 ? K.cyan2 : K.hive9; g.fillRect(bx, by, Math.max(1, Math.round(w * u.hp / u.maxhp)), 1);
+      }
+    }
+    // repair drones (field level 3): small green drones, a thin green beam to the ship they are mending
+    for (const d of s.rdrones || []) {
+      const dx = Math.round(d.x), dy = Math.round(d.y);
+      if (d.healing) { const tg = byId.get(d.target); if (tg) { g.strokeStyle = K.rep2; g.globalAlpha = 0.7; g.beginPath(); g.moveTo(dx + 0.5, dy + 0.5); g.lineTo(Math.round(tg.x) + 0.5, Math.round(tg.y) + 0.5); g.stroke(); g.globalAlpha = 1; } }
+      blit(g, repairDrone((t * 4 | 0) % 2), dx - 2, dy - 2);
+      light.push([d.x, d.y, K.rep2, 5]);
+    }
+    // Overdrive ring around the mothership: fills while it charges, glows when ready, drains while it runs
+    if (mo && s.phase === 'play') {
+      const P = s.player, run = P.odLeft > 0, frac = run ? P.odLeft / P.odTotal : P.overdrive / 100, ready = !run && P.overdrive >= 100;
+      const RR = 37, n = 48, col = run ? K.white : ready ? K.cyan2 : K.cyan1;
+      for (let i = 0; i < n; i++) {
+        const on = (i + 0.5) / n <= frac, a = -Math.PI / 2 + i / n * Math.PI * 2;
+        g.fillStyle = on ? col : K.rep0; g.globalAlpha = on ? (ready ? 0.7 + 0.3 * Math.sin(t * 8) : 0.85) : 0.5;
+        g.fillRect(Math.round(mo.x + Math.cos(a) * RR), Math.round(mo.y + Math.sin(a) * RR), on ? 2 : 1, on ? 2 : 1);
+      }
+      g.globalAlpha = 1;
+      if (ready) light.push([mo.x, mo.y, K.cyan2, 30]);
+    }
+    // shots
+    for (const b of s.shots) {
+      const v = Math.hypot(b.vx, b.vy) || 1, dx = b.vx / v, dy = b.vy / v;
+      const len = b.kind === 'elite' ? 5 : b.kind === 'heavy' ? 4 : b.kind === 'spine' ? 3 : 2;
+      const c = b.side === 0 ? (b.kind === 'elite' ? K.gold2 : K.cyan3) : (b.kind === 'spine' ? K.hive9 : K.hive10);
+      g.strokeStyle = c; g.lineWidth = 1; g.beginPath();
+      g.moveTo(Math.round(b.x) + 0.5, Math.round(b.y) + 0.5); g.lineTo(Math.round(b.x - dx * len) + 0.5, Math.round(b.y - dy * len) + 0.5); g.stroke();
+      light.push([b.x, b.y, b.side === 0 ? (b.kind === 'elite' ? K.gold2 : K.cyan2) : K.hive7, 4]);
+    }
+    fx.draw(g, light);
+
+    // additive light
+    g.globalCompositeOperation = 'lighter';
+    for (const [x, y, c, r] of light) {
+      const R = Math.max(2, Math.round(r)), img = glowDot(c, R);
+      g.globalAlpha = 0.55; blit(g, img, Math.round(x - R), Math.round(y - R)); g.globalAlpha = 1;
+    }
+    g.globalCompositeOperation = 'source-over';
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    if (od) { g.fillStyle = 'rgba(94,240,240,0.07)'; g.fillRect(0, 0, WORLD.w, WORLD.h); }
+    if (fx.flash > 0) { g.fillStyle = `rgba(255,240,220,${fx.flash * 0.5})`; g.fillRect(0, 0, WORLD.w, WORLD.h); }
+    if (opts.dim) { g.fillStyle = `rgba(4,5,11,${opts.dim})`; g.fillRect(0, 0, WORLD.w, WORLD.h); }
+
+    if (portrait) follow(s);
+    sg.imageSmoothingEnabled = false;
+    sg.fillStyle = K.void; sg.fillRect(0, 0, screen.width, screen.height);
+    sg.drawImage(buf, 0, 0, WORLD.w, WORLD.h, ox, oy, WORLD.w * scale, WORLD.h * scale);
+  }
+
+  // screen (CSS pixel) point to world point and back
+  function toWorld(cx, cy) {
+    const dpr = window.devicePixelRatio || 1;
+    return { x: (cx * dpr - ox) / scale, y: (cy * dpr - oy) / scale };
+  }
+  function toScreen(x, y) {
+    const dpr = window.devicePixelRatio || 1, r = screen.getBoundingClientRect();
+    return { x: r.left + (x * scale + ox) / dpr, y: r.top + (y * scale + oy) / dpr };
+  }
+  function colourCount() {
+    const d = g.getImageData(0, 0, WORLD.w, WORLD.h).data, set = new Set();
+    for (let i = 0; i < d.length; i += 16) set.add((d[i] << 16) | (d[i + 1] << 8) | d[i + 2]);
+    return set.size;
+  }
+  return { warm, resize, draw, toWorld, toScreen, colourCount, get scale() { return scale; }, get rect() { return { ox, oy, scale }; } };
+}
