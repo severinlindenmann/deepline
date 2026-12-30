@@ -33,3 +33,10 @@ Later UI tickets (PER-315, PER-317) build on it.
   routes from your fleet to the sectors you can pick, details on hover.
 - **Never:** emoji, glow on text, upper-case spaced labels, more than one gold button, key letters on top of a label,
   colours outside the palette.
+
+## Key hints (PER-345, 31 Dec 2026)
+- One list of keys: `src/ui/keys.js`. The key handler in `main.js`, the key caps on buttons (`<kbd data-kbd="id">`, filled by `fillCaps()`) and the help overlay (`H` or `?`, built by `helpHtml()`) all read it. Never write a key letter by hand in HTML or a text.
+- A new key: add a line to `KEYS`, use `is(id, k)` in the handler and `data-kbd="id"` (or `cap(id)`) in the button. `tests/test_keys.py` fails when a cap and its binding differ or two keys clash.
+- Caps are one style: a small plate (`kbd`, Chakra Petch 12 px, plum 2 on the button) at the right of the label, never on top of words.
+- Touch devices (`pointer: coarse`, until a real key is pressed) get `body.touch`, which hides all caps and the Keys buttons.
+- Rebinding: `__dl.rebind(id, key)` stores `deepline.keys`; caps and help follow. There is no rebind screen yet.
