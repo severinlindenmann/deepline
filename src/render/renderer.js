@@ -57,9 +57,10 @@ export function makeRenderer(screen) {
     scale = fit >= 1 ? Math.floor(fit) : fit;
     // Portrait phone (PER-302): show a bigger part of the field (about 65 %) and follow the fleet, instead of a thin strip.
     portrait = H > W * 1.2 && W < 800;
-    if (portrait) scale = Math.min(fit * 1.5, H * dpr / WORLD.h);
+    // PER-317: on a phone held upright the field gets a tall stage (about 60 % of the screen height) between the top line and the bar
+    if (portrait) scale = Math.max(fit * 1.5, Math.min(0.6 * H * dpr / WORLD.h, fit * 3));
     screen.width = Math.round(W * dpr); screen.height = Math.round(H * dpr);
-    ox = Math.round((screen.width - WORLD.w * scale) / 2); if (portrait) placeCam(); oy = Math.round((screen.height - WORLD.h * scale) / 2);
+    ox = Math.round((screen.width - WORLD.w * scale) / 2); if (portrait) placeCam(); oy = Math.round((screen.height - WORLD.h * scale) / 2 - (portrait ? 0.03 * screen.height : 0));
     screen.style.width = W + 'px'; screen.style.height = H + 'px';
   }
 
@@ -277,7 +278,25 @@ export function makeRenderer(screen) {
     if (portrait) follow(s);
     sg.imageSmoothingEnabled = false;
     sg.fillStyle = K.void; sg.fillRect(0, 0, screen.width, screen.height);
-    sg.drawImage(buf, 0, 0, WORLD.w, WORLD.h, ox, oy, WORLD.w * scale, WORLD.h * scale);
+    if (portrait && opts.hideOrder) { // PER-317: title, map, hangar and end screens on an upright phone: the sky covers the whole screen
+      const cs = Math.max(screen.width / WORLD.w, screen.height / WORLD.h);
+      sg.drawImage(buf, 0, 0, WORLD.w, WORLD.h, Math.round((screen.width - WORLD.w * cs) / 2), 0, WORLD.w * cs, WORLD.h * cs);
+    } else sg.drawImage(buf, 0, 0, WORLD.w, WORLD.h, ox, oy, WORLD.w * scale, WORLD.h * scale);
+    if (portrait && !opts.hideOrder) hiveArrow(s, t);
+  }
+
+  // PER-317: the hive is off screen on a phone held upright: a small arrow at the edge shows where it is
+  function hiveArrow(s, t) {
+    const core = s.units.find(u => u.kind === 'core'); if (!core || core.hp <= 0) return;
+    const sx = core.x * scale + ox, sy = core.y * scale + oy, dpr = window.devicePixelRatio || 1;
+    if (sx >= 0 && sx <= screen.width) return;
+    const right = sx > screen.width, u = 3 * dpr, x = right ? screen.width - 14 * dpr : 14 * dpr;
+    const y = Math.max(oy + 18 * dpr, Math.min(oy + WORLD.h * scale - 18 * dpr, sy)), d = right ? 1 : -1, pulse = 1 + 0.15 * Math.sin(t * 5);
+    sg.save(); sg.globalAlpha = 0.9; sg.fillStyle = K.hive9 || '#ff5a8a';
+    sg.beginPath(); sg.moveTo(x + d * 4 * u * pulse, y); sg.lineTo(x - d * 3 * u, y - 5 * u); sg.lineTo(x - d * 3 * u, y + 5 * u); sg.closePath(); sg.fill();
+    sg.font = `${Math.round(11 * dpr)}px sans-serif`; sg.textAlign = right ? 'right' : 'left'; sg.fillStyle = '#ffd0de';
+    sg.fillText('hive', x - d * 6 * u, y + 4 * dpr);
+    sg.restore();
   }
 
   // screen (CSS pixel) point to world point and back

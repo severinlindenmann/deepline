@@ -49,6 +49,14 @@ def run(url=None, speed=6, headed=False, timeout=240, shots=None):
             # A plays on autopilot from the start; B starts it later and also sends its fleet by a click on the field
             a.keyboard.press('a')
             c.wait_for_timeout(int(6000 / speed)); c.keyboard.press('f'); c.keyboard.press('f')
+            # PER-333: in a live duel the map opens with G (time runs on, no pause) and the inventory does not open at all
+            t_a = c.evaluate('window.__dl.vs().m.t'); c.keyboard.press('g'); c.wait_for_selector('#ov:not([hidden]) svg.field')
+            assert c.evaluate('window.__dl.overlay()') == 'map'
+            c.keyboard.press('i'); assert c.evaluate('window.__dl.overlay()') == 'map', 'no inventory in a live duel'
+            c.wait_for_timeout(int(3000 / speed)); t_b = c.evaluate('window.__dl.vs().m.t')
+            assert t_b > t_a, ('the live duel must not pause behind the map', t_a, t_b)
+            if shots: c.screenshot(path=f'{shots}/duel-map-open.png')
+            c.keyboard.press('g'); assert c.evaluate('window.__dl.overlay()') == ''
             c.wait_for_timeout(int(6000 / speed)); c.keyboard.press('a')
             c.wait_for_timeout(int(30000 / speed))
             box = c.locator('#screen').bounding_box(); c.mouse.click(box['x'] + box['width'] * 0.8, box['y'] + box['height'] * 0.5)

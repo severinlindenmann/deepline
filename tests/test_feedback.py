@@ -71,7 +71,6 @@ def test_mothership_parts_upgrade_with_ore_and_change_the_duel(g):
     g.open('dev=1&at=hangar&fleet=none&seed=2&hold=1')
     r = g.js('window.__dl.run()')
     ore0, hull0 = r['ore'], r['ship']['hull']
-    g.page.click('[data-hgstep="2"]')  # the parts are step 2 of the hangar
     g.page.click('[data-part=hull]')
     r = g.js('window.__dl.run()')
     assert r['ship']['hull'] == hull0 + 1 and r['ore'] < ore0, r

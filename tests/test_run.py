@@ -124,8 +124,7 @@ def test_hangar_merge_and_build_use_the_carried_fleet(g):
     g.page.click('#hg-build')
     assert g.js('window.__dl.run().fleet.fighter') == 2 and g.js('window.__dl.run().ore') == 5
     assert not g.page.is_enabled('#hg-go'), 'must pick a card before leaving'
-    g.page.click('#hg-next'); g.page.click('#hg-next')  # Fleet, Parts, then the card step
-    assert g.page.is_visible('#hg-go') and not g.page.is_visible('#hg-next')
+    assert g.page.is_visible('#hg-go')  # PER-317: the hangar is one screen
     g.page.click('[data-r="2"]')
     assert g.page.is_enabled('#hg-go')
     g.page.click('#hg-go')

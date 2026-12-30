@@ -4,7 +4,7 @@ import { makeRng } from './rng.js';
 import { sin, cos, atan2, hypot } from './dmath.js';
 import { autoThink, AUTO_KEYS } from './auto.js';
 import { aiThink } from './ai.js';
-import { UNITS, MERGES, AUTO, OVERDRIVE, LEVELS, WORLD, CARDS, COMBAT, REPAIR, REPAIR_DRONE, RALLY, FORMATIONS, FORMATION_KEYS, ELITES, AI, ECON } from './data.js';
+import { UNITS, MERGES, AUTO, OVERDRIVE, LEVELS, WORLD, CARDS, COMBAT, REPAIR, REPAIR_DRONE, RALLY, FORMATIONS, FORMATION_KEYS, ELITES, AI, ECON, FIELD_UPGRADES, FIELD_STEP } from './data.js';
 
 export const DT = 1 / 60;
 const FIGHTERS = ['fighter', 'heavy', 'elite'];
@@ -119,12 +119,44 @@ function applyCmd(s, c) {
     ev(s, { type: 'formation', key: c.key, x: mother.x, y: mother.y });
     return true;
   }
+  if (c.type === 'field') return buyField(s, c.id);
   if (c.type === 'overdrive') {
     if (P.overdrive < OVERDRIVE.max || P.odLeft > 0) return false;
     P.overdrive = 0; P.odLeft = P.odTotal; ev(s, { type: 'overdrive' });
     return true;
   }
   return false;
+}
+
+// Mid-round upgrades (PER-333): what the next one costs, and buying it. Bought ids live in P.field (created on the first buy,
+// so a duel without upgrades has the same fingerprint as before).
+export const fieldBought = (s) => Object.keys(s.player.field || {});
+export function fieldCost(s, id) {
+  const u = FIELD_UPGRADES.find(x => x.id === id);
+  return u ? u.cost + FIELD_STEP * fieldBought(s).length : null;
+}
+export function fieldBlocked(s, id) { // why it cannot be bought now ('' = it can, except for ore)
+  const u = FIELD_UPGRADES.find(x => x.id === id);
+  if (!u) return 'unknown';
+  if ((s.player.field || {})[id]) return 'bought';
+  if (u.repairUp && (s.mods.repair || 0) >= REPAIR.length - 1) return 'top level';
+  return '';
+}
+function buyField(s, id) {
+  const u = FIELD_UPGRADES.find(x => x.id === id), P = s.player;
+  if (!u || fieldBlocked(s, id) || P.ore < fieldCost(s, id)) return false;
+  P.ore -= fieldCost(s, id);
+  P.field = P.field || {}; P.field[id] = s.tick;
+  for (const [k, v] of Object.entries(u.mods || {})) {
+    if (k === 'motherHp') {
+      const m = s.units.find(x => x.kind === 'mother');
+      if (m) { const was = m.maxhp; m.maxhp = Math.round(was * v); m.hp = Math.min(m.maxhp, m.hp + (m.maxhp - was) + (u.heal || 0) * m.maxhp); }
+    } else s.mods[k] = (s.mods[k] || 1) * v;
+  }
+  if (u.repairUp) s.mods.repair = Math.min(REPAIR.length - 1, (s.mods.repair || 0) + u.repairUp);
+  if (u.charge) P.overdrive = Math.min(OVERDRIVE.max, P.overdrive + u.charge);
+  ev(s, { type: 'field', id, x: s.units.find(x => x.kind === 'mother').x, y: s.units.find(x => x.kind === 'mother').y });
+  return true;
 }
 
 // What a new ship costs right now (miners get dearer above ECON.minerFree, PER-332).
@@ -561,7 +593,7 @@ export function summary(s) {
     drones: s.units.filter(u => u.kind === 'drone').length,
     overdrive: Math.round(s.player.overdrive), odLeft: +s.player.odLeft.toFixed(2), odTotal: +s.player.odTotal.toFixed(2), formation: s.player.formation, rdrones: s.rdrones.length, eliteAlive: s.units.filter(u => u.elite).length,
     auto: { ...s.player.auto }, order: { ...s.player.order }, recall: s.player.recall, waves: s.hive.waves, nextWave: +s.hive.waveT.toFixed(1), nextWaveSize: Math.round(s.hive.waveSize),
-    stats: { ...s.player.stats }, ai: { level: s.mods.ai || 0, hint: s.player.hint && s.player.hint.until > s.t ? s.player.hint.text : '', acts: s.player.aiActs || 0, defending: !!s.player.aiDefending },
+    field: Object.keys(s.player.field || {}), stats: { ...s.player.stats }, ai: { level: s.mods.ai || 0, hint: s.player.hint && s.player.hint.until > s.t ? s.player.hint.text : '', acts: s.player.aiActs || 0, defending: !!s.player.aiDefending },
   };
 }
 

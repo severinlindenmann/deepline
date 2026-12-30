@@ -76,5 +76,7 @@ export function hangarShip() {
 // the fleet you finish with, flying in formation beside the mothership
 export function fleetPicture(f) {
   const ships = [...Array(Math.min(f.elite, 3)).fill('elite'), ...Array(Math.min(f.heavy, 4)).fill('heavy'), ...Array(Math.min(f.fighter, 6)).fill('fighter')];
-  return `<img src="${spriteDataUrl('mother', 3)}" alt="">` + ships.map((k, i) => `<img src="${spriteDataUrl(k, 3)}" alt="" style="transform: translateY(${(i % 2 ? 1 : -1) * (8 + (i % 3) * 6)}px)">`).join('');
+  const sc = ships.length > 7 ? 2 : 3;
+  const cap = [['elite', 'Mk III'], ['heavy', 'Mk II'], ['fighter', 'Mk I']].filter(([k]) => f[k] > 0).map(([k, n]) => `${f[k]} ${n}`).join(' · ');
+  return `<div class="ef-row"><img src="${spriteDataUrl('mother', sc)}" alt="">` + ships.map((k, i) => `<img src="${spriteDataUrl(k, sc)}" alt="" style="transform: translateY(${(i % 2 ? 1 : -1) * (6 + (i % 3) * 5)}px)">`).join('') + `</div><div class="fleet-cap">${cap ? 'Your fleet: ' + cap : 'Only the mothership is left'}</div>`;
 }

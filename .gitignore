@@ -11,3 +11,5 @@ tools/app_check.py
 tools/shots.sh
 tools/to-prototypes.sh
 docs/walkthrough-*/
+tmp/
+.balance-cache/

@@ -158,27 +158,43 @@ export const SCENARIOS = {
 // ---------- one whole run ----------
 // Returns one row: result, run time (game seconds of duels), ore spent, clicks, and the fights.
 export function playRun(personaId, scenarioId, seed, opts = {}) {
-  const P = PERSONAS[personaId], S = SCENARIOS[scenarioId];
+  // opts.plan = { d, h, m } replaces the persona's plans (the balance search tries plans); opts.watch(s, run) is called every 30 ticks of a duel
+  // and may return true to end that duel (the balance gate's bug detectors, tools/balance); opts.onRun(run) sees the run after every duel and at its end.
+  const P = opts.plan ? { ...PERSONAS[personaId], ...opts.plan } : PERSONAS[personaId], S = SCENARIOS[scenarioId];
   const run = newRun(seed); S.fix(run);
   if (opts.fix) opts.fix(run);
-  const max = opts.max || 600, row = { persona: personaId, scenario: scenarioId, seed, fights: [], clicks: 0, spent: 0, hangarSpent: 0, fleetPeak: 0 };
+  const max = opts.max || 600, row = { persona: personaId, scenario: scenarioId, seed, fights: [], ticks: 0, clicks: 0, spent: 0, hangarSpent: 0, fleetPeak: 0 };
   let guard = 0;
   while ((run.phase === 'map' || run.phase === 'hangar' || run.phase === 'duel') && guard++ < 30) {
     if (run.phase === 'map') { mapPlan(run, P.m); continue; }
     if (run.phase === 'hangar') { const before = run.ore; hangarPlan(run, P.h); row.hangarSpent += Math.max(0, before - run.ore); continue; }
     const d = duelSetup(run), s = createDuel(d.level, d.seed, d.opts), bot = planBot(P.d);
     row.fleetPeak = Math.max(row.fleetPeak, run.fleet.fighter + run.fleet.heavy + run.fleet.elite);
-    while (s.phase === 'play' && s.t < max) { for (const c of bot(s)) command(s, c); step(s); }
+    let stopped = false;
+    while (s.phase === 'play' && s.t < max) {
+      for (const c of bot(s)) command(s, c); step(s); row.ticks++;
+      if (opts.watch && s.tick % 30 === 0 && opts.watch(s, run)) { stopped = true; break; }
+    }
     if (s.phase === 'play') s.phase = 'lost';
     for (const c of s.log) if (c.type === 'build') row.spent += c.kind === 'miner' ? UNITS.miner.cost : UNITS[c.kind].cost;
     row.clicks += s.log.length;
-    row.fights.push({ name: run.map.flat().find(n => n.id === run.nodeId).name, trait: d.level.trait, won: s.phase === 'won', t: Math.round(s.t), lost: s.player.stats.lost });
+    row.fights.push({ name: run.map.flat().find(n => n.id === run.nodeId).name, trait: d.level.trait, won: s.phase === 'won', t: Math.round(s.t), lost: s.player.stats.lost, kills: s.player.stats.kills, built: s.player.stats.built, merged: s.player.stats.merged, timeout: !stopped && s.t >= max, stopped });
     finishDuel(run, s);
+    if (opts.onRun) opts.onRun(run);
     if (opts.net === false) run.outposts = [];
   }
   row.won = run.phase === 'won'; row.phase = run.phase; row.jump = run.jump; row.t = Math.round(run.stats.time);
-  row.cards = run.cards.length;
+  row.cards = run.cards.length; row.cardIds = run.cards.slice(); row.ship = { ...run.ship }; row.fleetEnd = { ...run.fleet }; row.merged = run.stats.merged;
+  row.outposts = (run.outposts || []).length; row.runHash = runHash(run);
+  if (opts.onRun) opts.onRun(run);
   return row;
+}
+
+// small fingerprint of a finished run (two plays of the same seed must agree)
+function runHash(run) {
+  const j = JSON.stringify([run.phase, run.jump, run.ore, run.crystal, run.fleet, run.cards, run.ship, run.stats, run.history]); let h = 2166136261;
+  for (let i = 0; i < j.length; i++) { h ^= j.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+  return h.toString(16);
 }
 
 // ---------- the matrix and the dominant-strategy report ----------

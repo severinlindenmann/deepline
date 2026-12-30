@@ -46,11 +46,11 @@ def tap_run(g, size):
         check_screen(g, w, h, f'hangar {jump}')
         if jump == 0:
             g.shot('hangar')
-        g.page.tap('#hg-next')                           # Fleet, Parts, Card
-        g.page.wait_for_timeout(600)
-        check_screen(g, w, h, f'hangar parts {jump}')
-        g.page.tap('#hg-next')
-        check_screen(g, w, h, f'hangar cards {jump}')
+        assert not g.page.is_visible('#turn'), 'no turn-sideways banner (PER-317)'
+        if h > w:   # PER-317: upright, the hangar (fleet, parts, cards, Next sector) fits on one screen without scrolling
+            fits = g.js("(() => { const e = document.querySelector('.hangar'); return [e.scrollHeight, e.clientHeight]; })()")
+            assert fits[0] <= fits[1] + 2, f'hangar scrolls on the phone: {fits}'
+        g.page.wait_for_timeout(600)                     # PER-317: fleet, parts and cards are all on this one screen
         g.page.tap('[data-screen=hangar] [data-r] >> nth=0')
         g.page.tap('#hg-go')
         assert g.js('window.__dl.mode()') == 'map'

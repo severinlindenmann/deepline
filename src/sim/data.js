@@ -73,6 +73,16 @@ export const SHIP_PARTS = {
   ai:     { name: 'AI chip',            text: ['No AI chip', 'AI 1: mines and aims by itself', 'AI 2: defends, times Overdrive, hints merges, asks for wishes'], cost: [60, 100], mods: [{}, { ai: 1 }, { ai: 2 }] },
   field:  { name: 'Repair field',        text: ['Small field on recall', 'Bigger, faster field', 'Big field, always a little on', 'Two repair drones mend the worst-hit ship'], cost: [60, 130, 190], mods: [{}, { repair: 1 }, { repair: 2 }, { repair: 3 }] },
 };
+// Mid-round upgrades (PER-333): bought from the inventory during a duel, once each, with ore. Each later buy in the same duel costs `step` more.
+// `mods` use the same keys as cards (read in duel.js); `heal` and `charge` are one-time effects on buying.
+export const FIELD_UPGRADES = [
+  { id: 'plating', name: 'Armour plating', cost: 80,  text: 'Mothership hull +25 % and repaired by a quarter.', mods: { motherHp: 1.25 }, heal: 0.25 },
+  { id: 'guns',    name: 'Focus lenses',   cost: 110, text: 'All your ships hit 15 % harder.',                   mods: { dmg: 1.15 } },
+  { id: 'cells',   name: 'Overdrive cells', cost: 70, text: 'Overdrive charges 40 % faster, and 25 charge now.', mods: { odRate: 1.4 }, charge: 25 },
+  { id: 'yard',    name: 'Fast yard',      cost: 60,  text: 'New fighters build 30 % faster.',                   mods: { fastBuild: 0.7 } },
+  { id: 'drones',  name: 'Repair drones',  cost: 100, text: 'Repair field one level better (to the top level).', repairUp: 1 },
+];
+export const FIELD_STEP = 25;
 // Outpost network (PER-308): every won sector becomes your outpost. It sends ore into every later duel, ore per second.
 // Drill: steady. Relay: weak alone, strong when linked (linked = the outposts of two neighbouring columns). Trait scales it.
 export const OUTPOST = {
