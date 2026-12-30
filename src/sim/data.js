@@ -52,7 +52,7 @@ export const REPAIR_DRONE = { speed: 95, mend: 15, motherMend: 22, reach: 170, m
 export const FORMATIONS = {
   wall:  { name: 'Wall',  text: 'Line abreast. Takes 55 % less from spines. Best against spines.',   dmg: 0.95, taken: 1.0, near: 0.75, hold: 0.6, from: { spine: 0.45 }, best: 'spines' },
   spear: { name: 'Spear', text: 'Arrow head. Hits 15 % harder, 40 % more on the core. Best against the core.',     dmg: 1.15, taken: 1.2, near: 0.55, hold: 0.45, give: { core: 1.4, spine: 1.15 }, best: 'the core' },
-  ring:  { name: 'Ring',  text: 'Circles the mothership. Takes 20 % less, and 30 % less from drones. Best against swarms.', dmg: 1, taken: 0.8, near: 0.75, hold: 0.6, leash: 100, orbit: 48, give: { drone: 1.3 }, from: { drone: 0.7 }, best: 'swarms' },
+  ring:  { name: 'Ring',  text: 'Circles the mothership. Takes 20 % less, and 20 % less from drones. Best against swarms.', dmg: 1, taken: 0.8, near: 0.75, hold: 0.6, leash: 100, orbit: 48, give: { drone: 1.2 }, from: { drone: 0.8 }, best: 'swarms' },
 };
 export const FORMATION_KEYS = ['wall', 'spear', 'ring'];
 
@@ -222,7 +222,7 @@ export function sectorLevel(node, jump, heat = 0) {
 }
 
 // Autopilot (PER-297): the repeating verbs done by the game, slower and plainer than a person.
-export const AUTO = { every: 1.3, manualHold: 6, minersWanted: 4, attackPower: 16, bossPower: 22, keepAttack: 8, homeDrones: 3, dangerRange: 80 };
+export const AUTO = { every: 1.0, manualHold: 6, minersWanted: 4, attackPower: 16, bossPower: 22, fee: 0.07, keepAttack: 8, homeDrones: 3, dangerRange: 80 };
 
 // AI chip (PER-294, scenes 5 and 6 of the concept). Level 1: mining and targeting. Level 2: defence, Overdrive timing, merge hints, wishes.
 export const AI = {

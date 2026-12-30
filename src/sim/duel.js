@@ -173,6 +173,13 @@ export function incomeShare(s) {
   const n = s.units.filter(u => u.side === 0 && FIGHTERS.includes(u.kind)).length;
   return Math.max(ECON.upkeepFloor, 1 - ECON.upkeep * Math.max(0, n - ECON.supplyFree));
 }
+// What a miner's load is worth in ore (PER-318: the autopilot is a helper with a price: while any part of it is on, the miners deliver
+// a few percent less, kept as a running total so small loads do not round the price away).
+function delivered(s, cargo) {
+  const P = s.player; let g = Math.round(cargo * incomeShare(s));
+  if (AUTO.fee && AUTO_KEYS.some(k => P.auto[k])) { P.feeAcc = (P.feeAcc || 0) + g * AUTO.fee; const k = Math.floor(P.feeAcc); P.feeAcc -= k; g -= k; }
+  return g;
+}
 
 export function mergeOptions(s) {
   const out = [];
@@ -420,7 +427,7 @@ function think(s, u, mother, core, od) {
     const flee = ai >= 1 && s.units.some(o => o.side === 1 && o.kind === 'drone' && o.wave && dist(o, u) < AI.fleeRange);
     if (u.side === 0 && (P.recall || flee)) { // recalled: fly home, hand in what you carry, wait in the field behind the mothership
       if (u.cargo && dist(u, home) < UNITS[home.kind].radius + 6) {
-        if (u.cargoKind === 'crystal') { P.crystal += u.cargo; P.stats.crystal += u.cargo; } else { const g = Math.round(u.cargo * incomeShare(s)); P.ore += g; P.stats.ore += g; }
+        if (u.cargoKind === 'crystal') { P.crystal += u.cargo; P.stats.crystal += u.cargo; } else { const g = delivered(s, u.cargo); P.ore += g; P.stats.ore += g; }
         ev(s, { type: 'deposit', x: u.x, y: u.y, n: u.cargo, kind: u.cargoKind, side: 0 }); u.cargo = 0;
       }
       steer(u, home.x - 6 + cos(u.slot) * 30, home.y + sin(u.slot) * 26, d.speed, 10);
@@ -453,7 +460,7 @@ function think(s, u, mother, core, od) {
       if (dist(u, home) < UNITS[home.kind].radius + 6) {
         if (u.side === 0) {
           if (u.cargoKind === 'crystal') { P.crystal += u.cargo; P.stats.crystal += u.cargo; }
-          else { const g = Math.round(u.cargo * incomeShare(s)); P.ore += g; P.stats.ore += g; }
+          else { const g = delivered(s, u.cargo); P.ore += g; P.stats.ore += g; }
         } else s.hive.ore += u.cargo;
         ev(s, { type: 'deposit', x: u.x, y: u.y, n: u.cargo, kind: u.cargoKind, side: u.side });
         u.cargo = 0; u.state = 'seek';
