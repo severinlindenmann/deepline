@@ -13,8 +13,20 @@ const GOLD = [K.white, K.gold3, K.gold2, K.gold1, K.gold0];
 export function makeFx() {
   let seed = 12345;
   const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
-  const parts = [], lines = [], rings = [], texts = [], delayed = [], blasts = [], flashes = [];
-  let shake = 0, flash = 0;
+  const parts = [], lines = [], rings = [], texts = [], delayed = [], blasts = [], flashes = [], shards = [];
+  let shake = 0, flash = 0, kx = 0, ky = 0, stop = 0;
+  const MID = { x: 320, y: 180 };
+  // the picture is pushed away from the hit and springs back (PER-316)
+  const kick = (x, y, mag) => { const dx = MID.x - x, dy = MID.y - y, d = Math.hypot(dx, dy) || 1; kx += dx / d * mag; ky += dy / d * mag * 0.6; };
+  // wreck shards: chunks of hull that tumble away from a dead ship
+  const HULL0 = [K.steel5, K.steel4, K.steel3, K.cyan1, K.steel6], HULL1 = [K.hive7, K.hive5, K.hive9, K.hive3, K.hive10];
+  const wreck = (x, y, side, n, speed) => {
+    const cols = side === 1 ? HULL1 : HULL0;
+    for (let i = 0; i < n; i++) {
+      const a = rnd() * Math.PI * 2, v = speed * (0.35 + rnd() * 0.8), life = 0.7 + rnd() * 0.7;
+      shards.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, a: rnd() * 6.28, va: (rnd() - 0.5) * 16, len: 2 + (rnd() * 3 | 0), c: cols[i % cols.length], life, max: life });
+    }
+  };
 
   const burst = (x, y, n, ramp, speed, life, size = 1, glow = 0, drag = 0.94) => {
     for (let i = 0; i < n; i++) {
@@ -33,8 +45,12 @@ export function makeFx() {
     burst(e.x, e.y, big ? 30 : 6, [K.steel3, K.steel2, K.steel1], big ? 115 : 68, big ? 1.1 : 0.55, 2, 0, 0.94); // smoke and debris
     const duration = big ? 0.32 : mid ? 0.2 : 0.14;
     rings.push({ x: e.x, y: e.y, r: 1, v: big ? 185 : 88, life: duration, max: duration, c: e.side === 1 ? K.hive9 : K.fire3 });
-    shake = Math.max(shake, big ? 5 : mid ? 1.4 : 0);
+    wreck(e.x, e.y, e.side, big ? 22 : mid ? 7 : 3, big ? 120 : mid ? 80 : 55);
+    shake = Math.max(shake, big ? 2.5 : mid ? 0.6 : 0);
+    kick(e.x, e.y, big ? 4 : mid ? 1 : 0);
     if (big) flash = 0.5;
+    // hit stop: the game holds its breath for a moment on big kills (not on the late ones of a won duel)
+    if (!e.late) stop = Math.max(stop, big ? 0.09 : e.size >= 8 ? 0.035 : 0);
   }
 
   function onEvent(e, sim) {
@@ -64,7 +80,7 @@ export function makeFx() {
         flashes.push({ x: e.x, y: e.y, ramp: e.kind === 'elite' ? 'gold' : 'cyan', age: 0, life: 0.5 });
         burst(e.x, e.y, 26, e.kind === 'elite' ? GOLD : CYAN, 70, 0.6, 1, 1);
         texts.push({ x: e.x, y: e.y - 12, s: e.kind === 'elite' ? 'x3' : 'x2', c: e.kind === 'elite' ? K.gold2 : K.cyan2, life: 1.0, max: 1.0 });
-        shake = Math.max(shake, 1.5); break;
+        kick(e.x, e.y, 1.6); flash = Math.max(flash, 0.22); stop = Math.max(stop, 0.03); break;
       case 'deposit':
         if (e.side === 0) texts.push({ x: e.x, y: e.y - 8, s: '+' + e.n, c: e.kind === 'crystal' ? K.gold2 : K.fire3, life: 0.9, max: 0.9 });
         break;
@@ -88,12 +104,13 @@ export function makeFx() {
     for (let i = delayed.length - 1; i >= 0; i--) if (delayed[i].at <= 0) delayed.splice(i, 1);
     for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= p.drag; p.vy *= p.drag; p.life -= dt; }
     for (const l of lines) l.life -= dt;
+    for (const w of shards) { w.x += w.vx * dt; w.y += w.vy * dt; w.vx *= 0.985; w.vy *= 0.985; w.a += w.va * dt; w.life -= dt; }
     for (const r of rings) { r.r += r.v * dt; r.life -= dt; }
     for (const t of texts) { t.y -= 14 * dt; t.life -= dt; }
     for (const b of blasts) b.age += dt; for (const f of flashes) f.age += dt;
     for (const a of [blasts, flashes]) for (let i = a.length - 1; i >= 0; i--) if (a[i].age >= a[i].life) a.splice(i, 1);
-    [parts, lines, rings, texts].forEach(a => { for (let i = a.length - 1; i >= 0; i--) if (a[i].life <= 0) a.splice(i, 1); });
-    shake *= Math.pow(0.02, dt); flash = Math.max(0, flash - dt);
+    [parts, lines, rings, texts, shards].forEach(a => { for (let i = a.length - 1; i >= 0; i--) if (a[i].life <= 0) a.splice(i, 1); });
+    shake *= Math.pow(0.02, dt); kx *= Math.pow(0.0004, dt); ky *= Math.pow(0.0004, dt); flash = Math.max(0, flash - dt);
   }
 
   function draw(g, light) {
@@ -106,6 +123,11 @@ export function makeFx() {
       const f = mergeFlash(m.ramp, Math.min(MERGE_FRAMES - 1, Math.floor(m.age / m.life * MERGE_FRAMES)));
       blit(g, f, Math.round(m.x - MERGE_SIZE / 2 + 0.5), Math.round(m.y - MERGE_SIZE / 2 + 0.5));
       if (m.age < m.life * 0.5) light.push([m.x, m.y, m.ramp === 'gold' ? K.gold2 : K.cyan2, 10]);
+    }
+    for (const w of shards) { // spinning pixel lines, blinking out at the end
+      if (w.life < w.max * 0.3 && ((w.life * 30) | 0) % 2) continue;
+      g.fillStyle = w.c; const cx = Math.cos(w.a), cy = Math.sin(w.a);
+      for (let i = 0; i < w.len; i++) g.fillRect(Math.round(w.x + cx * i), Math.round(w.y + cy * i), 1, 1);
     }
     for (const r of rings) {
       const k = r.life / r.max; g.strokeStyle = r.c; g.globalAlpha = k; g.lineWidth = 1;
@@ -133,5 +155,5 @@ export function makeFx() {
     for (const t of texts) { g.globalAlpha = Math.min(1, t.life / t.max * 2); pixelText(g, t.s, t.x + 1, t.y + 1, K.ink); pixelText(g, t.s, t.x, t.y, t.c); g.globalAlpha = 1; }
   }
 
-  return { onEvent, update, draw, trail, get shake() { return shake; }, get flash() { return flash; }, glowDot };
+  return { onEvent, update, draw, trail, get shake() { return shake; }, get flash() { return flash; }, get kickX() { return kx; }, get kickY() { return ky; }, takeStop() { const v = stop; stop = 0; return v; }, glowDot };
 }

@@ -23,7 +23,7 @@ const BOTS = { smart: smartBot, passive: passiveBot, rush: rushBot, idle: idleBo
 const screen = $('screen'), R = makeRenderer(screen), sfx = makeAudio();
 
 let hold = Q.get('hold') === '1';
-let sim, fx, ui, bot = null, mode = 'title', acc = 0, last = 0, wall = 0, speed = Number(Q.get('speed') || 1);
+let sim, fx, ui, bot = null, mode = 'title', acc = 0, freeze = 0, last = 0, wall = 0, speed = Number(Q.get('speed') || 1);
 const perf = { frames: 0, ms: 0, worst: 0, sim: 0, hud: 0, draw: 0, log: [] }; // log: per frame [gap, work, sim, hud, draw] ms, when window.__dlPerfLog is on
 
 let run = null;
@@ -517,7 +517,7 @@ function frame(now) {
     vs.update(dt * speed, dt);
     const view = vs.view();
     for (const e of vs.drain()) { fx.onEvent(e, view); if (mode === 'versus') sfx.onEvent(e); }
-    fx.update(dt); t1 = performance.now();
+    fx.takeStop(); fx.update(dt); t1 = performance.now();
     if (mode === 'versus') { vsHud(); if ((vs.s.phase !== 'play' || vs.st.gone) && !vsEndAt) vsEndAt = wall; if (vsEndAt && wall > vsEndAt + 2.2) vsEnd(); }
     else vsCheck();
     t2 = performance.now();
@@ -526,7 +526,8 @@ function frame(now) {
     requestAnimationFrame(frame); return;
   }
   if (mode === 'play' || mode === 'title') {
-    if (!(hold && mode === 'play')) acc += dt * speed;
+    const held = freeze > 0 && speed <= 2; if (held) freeze -= dt; // hit stop (renderer only: the game steps just wait)
+    if (!held && !(hold && mode === 'play')) acc += dt * speed;
     while (acc >= DT) {
       acc -= DT;
       if (bot) for (const c of bot(sim)) { const ok = command(sim, c); if (ok && c.type === 'order') ui.orders++; if (ok && c.type === 'overdrive') ui.overdrives++; }
@@ -534,7 +535,8 @@ function frame(now) {
     }
     for (const e of sim.events) { fx.onEvent(e, sim); if (mode === 'play') { sfx.onEvent(e); if (e.type === 'ai') toast('AI: ' + e.text); if (e.type === 'rescue') toast('No miners left: the hangar builds one for free'); } }
     sim.events.length = 0;
-    fx.update(dt); t1 = performance.now();
+    { const st = fx.takeStop(); if (st && mode === 'play') freeze = Math.max(freeze, st); }
+    fx.update(held ? dt * 0.12 : dt); t1 = performance.now();
     if (mode === 'title' && sim.phase !== 'play' && sim.t > sim.tEnd + 4) newGame((Math.random() * 1e6) | 0, 'smart');
     if (sim.phase !== 'play' && !sim.tEnd) sim.tEnd = sim.t;
     if (mode === 'play') { hud(); if (sim.phase !== 'play' && sim.t > sim.tEnd + 2.2) duelEnd(); }
