@@ -29,6 +29,8 @@ export const KEYS = [
   { id: 'next', key: 'enter', scope: 'hangar', group: 'Hangar', text: 'Next sector' },
   { id: 'node1', key: '1', scope: 'map', group: 'Map', text: 'First sector on the map' },
   { id: 'node2', key: '2', scope: 'map', group: 'Map', text: 'Second sector on the map' },
+  { id: 'node3', key: '3', scope: 'map', group: 'Map', text: 'Third stop on the map' },
+  { id: 'node4', key: '4', scope: 'map', group: 'Map', text: 'Fourth stop on the map' },
   { id: 'launch', key: 'enter', scope: 'title', group: 'Menu', text: 'Launch', alt: [' '] },
   { id: 'again', key: 'enter', scope: 'end', group: 'Menu', text: 'New run' },
   { id: 'sound', key: 'n', scope: 'all', group: 'Sound', text: 'Sound on or off' },

@@ -64,7 +64,7 @@ def test_old_v5_save_gets_a_heat(g):
     q = '''const r = await import('/src/sim/run.js'); const a = r.newRun(2); a.v = 5; delete a.heat; delete a.mutator; a.hard = true;
     const b = r.newRun(2); b.v = 5; delete b.heat; delete b.mutator; b.hard = false;
     const x = r.migrateRun(a), y = r.migrateRun(b); return { x: [x.v, x.heat, x.mutator], y: [y.v, y.heat] };'''
-    assert run_js(g, q) == {'x': [6, 1, ''], 'y': [6, 0]}
+    assert run_js(g, q) == {'x': [7, 1, ''], 'y': [7, 0]}
 
 
 def test_won_screen_offers_again_harder(g):

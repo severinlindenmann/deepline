@@ -22,7 +22,9 @@ export const xpFactor = (run) => (1 + (run.heat || (run.hard ? 1 : 0))) * (run.m
 
 // xp for a finished sector (call once per won duel); the boss and the run win pay more. Veteran hive doubles it.
 export function sectorXp(run, node) {
-  const base = (node.boss ? XP.boss : XP.sector) + (node.boss ? XP.win : 0);
+  // a full run has twice the fights of the old act: a sector pays half (an elite one and a half times that), so a won run pays about the same
+  const scale = node.boss ? 1 : run.mode === 'full' ? (node.type === 'elite' ? 0.75 : 0.5) : 1;
+  const base = (node.boss ? XP.boss : XP.sector * scale) + (node.boss ? XP.win : 0);
   return Math.round(base * xpFactor(run));
 }
 export const lostXp = (run) => Math.round(XP.lost * xpFactor(run));

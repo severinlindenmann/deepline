@@ -18,6 +18,7 @@ ok('hp above max found', () => { const s = fresh(); s.units[0].hp = s.units[0].m
 ok('unit outside the world found', () => { const s = fresh(); s.units[3].x = 9999; assert.ok(hit('bounds', s)); });
 ok('second mothership found', () => { const s = fresh(); s.units.push({ ...s.units.find(u => u.kind === 'mother'), id: 9999 }); assert.ok(hit('one-mother', s)); });
 ok('duplicate id found', () => { const s = fresh(); s.units[1].id = s.units[0].id; assert.ok(hit('dup-id', s)); });
+ok('a map node nobody leads to is found', () => { const r = newRun(1); r.map[2][0].links = []; r.map[1].forEach(n => { n.links = n.links.filter(l => l !== r.map[2][1].id); }); assert.ok(RUN_INVARIANTS.find(i => i.id === 'run-map').check(r)); });
 ok('negative fleet in a run found', () => { const r = newRun(1); r.fleet.heavy = -1; assert.ok(RUN_INVARIANTS.find(i => i.id === 'run-nan').check(r)); });
 ok('same seed gives the same run (no desync)', () => { const a = runJob({ persona: 'smart', seed: 3, twice: true }); assert.ok(!a.flags.some(f => f.code === 'desync'), JSON.stringify(a.flags)); });
 ok('an unwinnable game is reported as stall or timeout', () => { const r = runJob({ persona: 'smart', seed: 3, over: [['CURVE.coreHp.0', 1e6], ['UNITS.mother.dmg', 1e-6], ['UNITS.fighter.dmg', 1e-6], ['UNITS.drone.dmg', 1e-6], ['UNITS.spine.dmg', 1e-6]], max: 400 }); assert.ok(r.flags.some(f => f.code === 'soft-lock' || f.code === 'timeout'), JSON.stringify(r.flags)); });

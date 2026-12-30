@@ -134,7 +134,9 @@ export const CARDS = [
   { id: 'vein',    rarity: 'legendary', name: 'Crystal vein',     text: 'Start with 2 crystal, 2 more crystal rocks.', mods: { crystal: 2, crystalRocks: 2 } },
 ];
 
-export const SECTOR_NAMES = ['Kessler Belt', 'Ash Reach', 'Lumen Drift', 'Cinder Gate', 'Veil Fields', 'Orrery', 'Hollow Run', 'Tide Nine'];
+export const SECTOR_NAMES = ['Kessler Belt', 'Ash Reach', 'Lumen Drift', 'Cinder Gate', 'Veil Fields', 'Orrery', 'Hollow Run', 'Tide Nine',
+  'Brass Halo', 'Mire Cross', 'Sable Rim', 'Quill Deep', 'Ember Stair', 'Pale Anchor', 'Rook Verge', 'Tallow Reef', 'Glass Meridian', 'Nine Lanterns',
+  'Fenwick Gap', 'Ossa Drift', 'Vesper Yard', 'Crown of Salt', 'Low Aphelion', 'Dust Choir', 'Harrow Light', 'Pitch Arc', 'Neon Grave', 'Saint Orbit'];
 export const BOSS_NAME = 'Brood Heart';
 
 // Sector traits: what a node on the map offers and what it costs.
@@ -147,24 +149,26 @@ export const TRAITS = {
 // One act: 3 duel columns of 2 sectors each, then the boss. Hive pressure rises one step per jump.
 // Difficulty curve (PER-301, docs/balance.md): by jump (0 = first duel ... 3 = boss), the hive's core health, health of its other ships and damage.
 export const CURVE = {
-  coreHp:  [950, 7000, 14000, 38000],
-  hiveHp:  [1, 2.0, 3.4, 4.0],
-  hiveDmg: [1, 1.05, 1.15, 1.2],
-  waveStart: [3, 3, 4, 4],        // size of the first swarm
-  waveGrow:  [1.3, 1.25, 1.25, 1.25], // each swarm is this much bigger than the last
-  waveEvery: [24, 28, 28, 26],    // seconds between swarms
-  firstWave: [40, 44, 44, 40],    // seconds to the first swarm
-  spawnEvery: [5.5, 5.1, 4.7, 4.3], // seconds between guard drones
-  garrison: [0, 2, 5, 6],   // drones already at the core when the duel starts
-  defCap:   [8, 9, 10, 12],  // most drones that guard the core at once
+  coreHp:  [950, 7000, 14000, 38000, 60000],
+  hiveHp:  [1, 2.0, 3.4, 4.0, 5.2],
+  hiveDmg: [1, 1.05, 1.15, 1.2, 1.35],
+  waveStart: [3, 3, 4, 4, 5],        // size of the first swarm
+  waveGrow:  [1.3, 1.25, 1.25, 1.25, 1.28], // each swarm is this much bigger than the last
+  waveEvery: [24, 28, 28, 26, 24],    // seconds between swarms
+  firstWave: [40, 44, 44, 40, 36],    // seconds to the first swarm
+  spawnEvery: [5.5, 5.1, 4.7, 4.3, 3.9], // seconds between guard drones
+  garrison: [0, 2, 5, 6, 8],   // drones already at the core when the duel starts
+  defCap:   [8, 9, 10, 12, 14],  // most drones that guard the core at once
 };
+// No swarm is bigger than this many drones (PER-320: fights on the full map last longer; a stalemate must not grow the hive without end).
+export const WAVE_MAX = 70;
 // Economy and counter-play (PER-332). Every knob is OFF at 0 or 99, so the old game stays the old game until a number is set.
 //  minerStep: each miner above `minerFree` (owned + in the queue) costs this much more ore (scarcity: the economy is an investment).
 //  upkeep: every ship above `supplyFree` cuts what the miners hand in by this share (floor `upkeepFloor`); a merge needs one ship less.
 //  armor: by jump, flat damage taken off every hit on a hive drone (a hit does at least 1): small guns lose to armour, big guns pierce.
 //  adaptShare/adaptMin/adaptViolet: when one ship type is at least adaptShare of the fleet (and the fleet at least adaptMin ships), each drone of
 //  the next swarm turns violet (shielded, tough) with this chance: the hive counters a spammed type. adaptViolet is 0 (off) in the normal game; the Heat ladder turns it on.
-export const ECON = { minerStep: 5, minerFree: 4, supplyFree: 99, upkeep: 0, upkeepFloor: 0.4, armor: [0, 0, 0, 0], adaptShare: 0.5, adaptMin: 8, adaptViolet: 0 };
+export const ECON = { minerStep: 5, minerFree: 4, supplyFree: 99, upkeep: 0, upkeepFloor: 0.4, armor: [0, 0, 0, 0, 0], adaptShare: 0.5, adaptMin: 8, adaptViolet: 0 };
 // Heat (PER-332): the "play again, harder" ladder. Rules add up: Heat 3 has the rules of Heat 1 and 2 as well.
 // A win at the highest heat you have opens the next one (pilot.heatMax). Heat never changes your ship, only the hive.
 //  hiveHp/hiveDmg: x for hive ships; waveStart/waveGrow: bigger swarms; adapt: chance a drone of a swarm turns violet when you spam one type;
@@ -184,38 +188,98 @@ export const MUTATORS = {
   slow:  { name: 'Slow forge',  text: 'Fighters build 30 % slower.',          mods: { fastBuild: 1.3 } },
   lean:  { name: 'Lean salvage', text: 'No salvage ore after a sector.',      mods: {}, noSalvage: true },
 };
+// Maps (PER-320). The old act (classic: 3 columns of 2 sectors) stays for tests. A full run is 6 fight columns of 3 to 4 nodes
+// with crossing routes and then the boss (15 to 20 minutes); a quick run is 2 columns and the boss (3 sectors, about 6 minutes).
+//  coreMul: the hive core has this many times the health of the CURVE row (1 at the first sector, full from the second on): longer fights.
+//  kMax: difficulty tier (CURVE index, 0 = first sector, 2 = third sector of the old act, 3 = boss) of the last fight column; the columns before it step up evenly.
+export const MAPS = {
+  classic: { fightCols: 3, size: [2, 2], kMax: 2, bossK: 3 },
+  full:    { fightCols: 6, size: [3, 4], kMax: 3.0, bossK: 4, coreMul: 2.4 },
+  quick:   { fightCols: 2, size: [3, 3], kMax: 0.7, bossK: 1.4, coreMul: 1.3 },
+};
+// Node types on the map. 'unknown' turns into one of UNKNOWN_ODDS when you pick it.
+export const NODE_TYPES = {
+  fight:   { label: 'Sector',      text: 'A hive sector. Win it, take a card and an outpost.' },
+  elite:   { label: 'Elite',       text: 'A harder sector with an elite guard. Win it for a rare card and more salvage.' },
+  shop:    { label: 'Trade post',  text: 'No fight. Buy cards for ore; mothership parts are cheaper here.' },
+  dock:    { label: 'Repair dock', text: 'No fight. The crew rebuilds fighters for free and adds a crystal.' },
+  event:   { label: 'Event',       text: 'A short story with a choice and a price.' },
+  unknown: { label: 'Unknown',     text: 'Something is out there. You only learn what when you jump.' },
+  boss:    { label: 'Act boss',    text: 'The hive heart.' },
+};
+export const UNKNOWN_ODDS = { fight: 4, event: 3.5, elite: 1, shop: 1, dock: 1 };
+// Weights of node types in the middle columns (shop, dock and elite only from the third column; each at most once per column).
+export const NODE_WEIGHTS = { fight: 5, unknown: 2.2, event: 1.6, shop: 1.1, dock: 1.1, elite: 1.4 };
+export const ELITE = { k: 0.8, hiveHp: 1.15, salvage: 1.5, spines: 1 };
+export const SHOP = { price: { common: 70, rare: 120, legendary: 200 }, partDiscount: 0.75, crystal: 60, crystalMax: 2, cards: 3 };
+export const DOCK = { fighters: 4, crystal: 1 };
+// Events: choices with a price. fx keys: ore, crystal, fighter, heavy (added, negative = paid), card ('common'|'rare'|'any' = a free card),
+// next (the hive of the next fight: { hiveHp: +share }).
+export const EVENTS = [
+  { id: 'distress', name: 'Distress signal', text: 'A wrecked hauler calls for help. Its crew is alive, its cargo is not locked.', choices: [
+    { label: 'Send a rescue team', text: 'Pay 40 ore. The crew joins you as 3 fighters.', fx: { ore: -40, fighter: 3 } },
+    { label: 'Take the cargo', text: '+80 ore, but the hive hears the call: next sector 15 % tougher.', fx: { ore: 80, next: { hiveHp: 0.15 } } },
+    { label: 'Fly on', text: 'Nothing happens.', fx: {} } ] },
+  { id: 'derelict', name: 'Derelict carrier', text: 'A dead carrier drifts here. Its hangar doors are open and the lights are on.', choices: [
+    { label: 'Board it', text: '+1 Mk II ship and +1 crystal, but next sector 20 % tougher.', fx: { heavy: 1, crystal: 1, next: { hiveHp: 0.2 } } },
+    { label: 'Strip the hull', text: '+90 ore, safe.', fx: { ore: 90 } },
+    { label: 'Leave it', text: 'Nothing happens.', fx: {} } ] },
+  { id: 'defector', name: 'Hive defector', text: 'A drone breaks from the swarm and begs you to take it in.', choices: [
+    { label: 'Take it in', text: 'A rare card, but the hive hunts you: next sector 25 % tougher.', fx: { card: 'rare', next: { hiveHp: 0.25 } } },
+    { label: 'Trade it', text: '+50 ore.', fx: { ore: 50 } },
+    { label: 'Shoot it', text: 'Nothing happens.', fx: {} } ] },
+  { id: 'toll', name: 'Pirate toll', text: 'A pirate wing blocks the lane and wants a toll.', choices: [
+    { label: 'Pay the toll', text: 'Pay 60 ore. They let you through.', fx: { ore: -60 } },
+    { label: 'Fight them off', text: 'Lose 2 fighters, take their loot: +1 crystal and +40 ore.', fx: { fighter: -2, crystal: 1, ore: 40 } },
+    { label: 'Turn around', text: 'The next sector is 10 % tougher: they tell the hive.', fx: { next: { hiveHp: 0.1 } } } ] },
+  { id: 'storm', name: 'Crystal storm', text: 'A storm of loose crystal rolls through the lane. Beautiful, and sharp.', choices: [
+    { label: 'Harvest it', text: '+2 crystal, but the storm tears at you: next sector 10 % tougher.', fx: { crystal: 2, next: { hiveHp: 0.1 } } },
+    { label: 'Skim the edge', text: '+1 crystal, safe.', fx: { crystal: 1 } } ] },
+  { id: 'forge', name: 'Old forge', text: 'An automated forge still runs. It will melt two ships into one better one.', choices: [
+    { label: 'Merge two fighters', text: 'Pay 20 ore: 2 Mk I become 1 Mk II.', fx: { ore: -20, fighter: -2, heavy: 1 } },
+    { label: 'Sell scrap', text: '+60 ore.', fx: { ore: 60 } },
+    { label: 'Fly on', text: 'Nothing happens.', fx: {} } ] },
+  { id: 'smuggler', name: 'Smuggler', text: 'A smuggler offers you a crate from a place nobody asks about.', choices: [
+    { label: 'Buy the crate', text: 'Pay 70 ore for a card.', fx: { ore: -70, card: 'any' } },
+    { label: 'Haggle', text: 'Pay 30 ore for a common card.', fx: { ore: -30, card: 'common' } },
+    { label: 'Decline', text: 'Nothing happens.', fx: {} } ] },
+];
 export const ACT = { duels: 3, perColumn: 2, pressureStep: { waveStart: 1, waveGrow: 0.04, spawnEvery: -0.4, harvesters: 0 } };
 
-// Build the level of one sector. `jump` is 1-based (1 = first duel, duels+1 = boss).
+// A CURVE row at a difficulty tier k (0 to 3, fractions between two entries are mixed): the first sector is 0, the boss is 3.
+export function curveAt(arr, k) {
+  const i = Math.max(0, Math.min(arr.length - 2, Math.floor(k))), f = Math.max(0, Math.min(1, k - i));
+  return f === 0 ? arr[i] : f === 1 ? arr[i + 1] : arr[i] + (arr[i + 1] - arr[i]) * f;
+}
+// Build the level of one sector. `jump` is 1-based (1 = first duel, duels+1 = boss). A node on a bigger map carries its own tier node.k.
 export function sectorLevel(node, jump, heat = 0) {
   heat = heat === true ? 1 : heat | 0;
   const hard = heat > 0, H = (key, fn, base) => HEAT.slice(1, heat + 1).reduce((a, h) => (h[key] ? fn(a, h[key]) : a), base);
   const base = LEVELS[1], t = TRAITS[node.trait] || { field: {}, hive: {} };
-  const k = jump - 1, st = ACT.pressureStep;
+  const isElite = node.type === 'elite', k = (node.k ?? jump - 1) + (isElite ? ELITE.k : 0), st = ACT.pressureStep, C = (key) => curveAt(CURVE[key], k);
   const hive = { ...base.hive };
-  const kk = Math.min(k, 3);
-  hive.waveStart = Math.max(2, CURVE.waveStart[kk] + (t.hive.waveStart || 0) + H('waveStart', (a, v) => a + v, 0));
-  hive.waveGrow = +(CURVE.waveGrow[kk] + (t.hive.waveGrow || 0) + H('waveGrow', (a, v) => a + v, 0)).toFixed(3);
-  hive.waveEvery = Math.max(14, CURVE.waveEvery[kk] + (t.hive.waveEvery || 0));
-  hive.firstWave = Math.max(22, CURVE.firstWave[kk] + (t.hive.firstWave || 0));
-  hive.spawnEvery = CURVE.spawnEvery[kk];
+    hive.waveStart = Math.max(2, Math.round(C('waveStart')) + (t.hive.waveStart || 0) + H('waveStart', (a, v) => a + v, 0));
+  hive.waveGrow = +(C('waveGrow') + (t.hive.waveGrow || 0) + H('waveGrow', (a, v) => a + v, 0)).toFixed(3);
+  hive.waveEvery = Math.max(14, Math.round(C('waveEvery')) + (t.hive.waveEvery || 0));
+  hive.firstWave = Math.max(22, Math.round(C('firstWave')) + (t.hive.firstWave || 0));
+  hive.spawnEvery = +C('spawnEvery').toFixed(2);
   hive.harvesters = Math.min(4, base.hive.harvesters + (k >= 2 ? 1 : 0));
   // elite drones by colour: amber from jump 2, violet from jump 3, the boss brings plenty
   const elite = { amber: k >= 1 ? 0.08 + 0.06 * (k - 1) : 0, violet: k >= 2 ? 0.04 + 0.04 * (k - 2) : 0 };
   const eliteX = H('elite', (a, v) => a * v, 1); elite.amber *= eliteX; elite.violet *= eliteX;
   if (node.boss) { elite.amber = 0.16; elite.violet = 0.08; }
   hive.elite = elite;
-  hive.garrison = CURVE.garrison[Math.min(k, 3)]; hive.defCap = CURVE.defCap[Math.min(k, 3)];
+  hive.garrison = Math.round(C('garrison')); hive.defCap = Math.round(C('defCap'));
   const spines = [...base.spines];
   const extra = [{ x: 556, y: 180 }, { x: 520, y: 96 }, { x: 520, y: 264 }, { x: 500, y: 180 }];
-  const nExtra = (t.spines || 0) + (k >= 1 ? 1 : 0) + (k >= 2 ? 1 : 0) + (node.boss ? 1 : 0);
+  const nExtra = (t.spines || 0) + (k >= 1 ? 1 : 0) + (k >= 2 ? 1 : 0) + (node.boss ? 1 : 0) + (isElite ? ELITE.spines : 0) + (!node.boss && k >= 3 ? 1 : 0);
   for (let i = 0; i < nExtra && i < extra.length; i++) spines.push(extra[i]);
   return {
-    ...base, id: node.id, name: node.name, subtitle: node.boss ? 'Act boss · the hive heart' : `Sector ${jump} · ${(TRAITS[node.trait] || {}).label || ''}`,
+    ...base, id: node.id, name: node.name, subtitle: node.boss ? 'Act boss · the hive heart' : `${isElite ? 'Elite sector' : 'Sector'} ${jump} · ${(TRAITS[node.trait] || {}).label || ''}`,
     seed: node.seed, hive, spines, boss: !!node.boss,
-    coreHp: CURVE.coreHp[Math.min(k, 3)],
-    coreShield: k >= 1 ? 0.5 : 1, armor: (ECON.armor[kk] || 0) + H('armor', (a, v) => a + v, 0),
-    hiveHp: +(CURVE.hiveHp[Math.min(k, 3)] * H('hiveHp', (a, v) => a * v, 1)).toFixed(2), hiveDmg: +(CURVE.hiveDmg[Math.min(k, 3)] * H('hiveDmg', (a, v) => a * v, 1)).toFixed(2), hard, heat,
+    coreHp: Math.round(C('coreHp') * (node.coreMul ? 1 + (node.coreMul - 1) * Math.min(1, k) : 1)),
+    coreShield: k >= 1 ? 0.5 : 1, armor: Math.round(curveAt(ECON.armor, k)) + H('armor', (a, v) => a + v, 0),
+    hiveHp: +(C('hiveHp') * (isElite ? ELITE.hiveHp : 1) * H('hiveHp', (a, v) => a * v, 1)).toFixed(2), hiveDmg: +(C('hiveDmg') * H('hiveDmg', (a, v) => a * v, 1)).toFixed(2), hard, heat,
     adaptViolet: ECON.adaptViolet + H('adapt', (a, v) => a + v, 0), startOre: H('ore', (a, v) => a + v, 0),
     field: { ...base.field, ...t.field }, trait: node.trait,
   };

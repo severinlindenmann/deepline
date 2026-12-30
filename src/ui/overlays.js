@@ -1,7 +1,7 @@
 // In-run overlays (PER-333): the star map (G) and the inventory (I), opened during a duel.
 // Drawing only: reads the run, the duel and the data; the one thing the player changes (a mid-round upgrade) goes
 // through command(sim, {type:'field', id}) in main.js. No emoji: little pixel icons and plain words.
-import { TRAITS, ACT, SHIP_PARTS, CARDS, AI_WISHES, FIELD_UPGRADES, MARK, OUTPOST, ELITES, MUTATORS, HEAT, FIELD_STEP, sectorLevel } from '../sim/data.js';
+import { TRAITS, ACT, NODE_TYPES, SHIP_PARTS, CARDS, AI_WISHES, FIELD_UPGRADES, MARK, OUTPOST, ELITES, MUTATORS, HEAT, FIELD_STEP, sectorLevel } from '../sim/data.js';
 import { outpostNet, outpostFlow, pressure, totalJumps, partCost } from '../sim/run.js';
 import { fieldCost, fieldBlocked } from '../sim/duel.js';
 import { spriteDataUrl } from '../render/sprites.js';
@@ -35,7 +35,7 @@ export function forecast(node, jump, heat = 0) {
 }
 
 // ---------- the star map ----------
-const NODE_PLANET = (n, won) => planetUrl(won ? 'won' : n.boss ? 'boss' : n.trait, 7);
+const NODE_PLANET = (n, won) => planetUrl(won ? 'won' : n.boss ? 'boss' : (n.type === 'fight' ? n.trait : n.type) || n.trait, 7);
 function routeRow(run, jump) {
   const hist = run.history.map((h) => `<li class="done"><b>${esc(h.name)}</b><span>${h.won ? 'won' : 'lost'}, ${Math.round(h.t)} s</span></li>`);
   return hist.join('');
@@ -49,13 +49,17 @@ export function mapHtml(run, sim, view = {}) {
   const left = `<section class="ov-sec"><h3>Route so far</h3><ol class="route">${routeRow(run, jump)}` +
     `<li class="now"><b>${esc(cur ? cur.name : '')}</b><span>fighting now, ${esc((TRAITS[cur && cur.trait] || { label: 'Boss' }).label)}</span></li></ol>` +
     `<div class="pressure"><span>Hive pressure</span><div class="bar"><i style="width:${Math.max(4, pr)}%"></i></div><b>${pr} %</b></div>` +
-    `<p class="note">Every jump the hive eats one more column of the map.</p></section>`;
-  const next = run.map.slice(jump + 1).map((col, i) => {
+    `<p class="note">The hive spreads one column with every jump.</p></section>`;
+  // the next three columns (a full map has more than fits)
+  const next = run.map.slice(jump + 1, jump + 4).map((col, i) => {
     const c = jump + 1 + i, boss = col[0].boss;
     const lvl = c + 1;
     const nodes = col.map((n) => {
+      if (!n.boss && n.type && !['fight', 'elite'].includes(n.type)) { // no fight here: say what the stop is
+        return `<div class="nx"><img src="${NODE_PLANET(n, false)}" alt=""><div><b>${esc(NODE_TYPES[n.type].label)}</b><small>${esc(NODE_TYPES[n.type].text)}</small></div></div>`;
+      }
       const f = forecast(n, lvl, heat), t = f.trait;
-      return `<div class="nx ${n.boss ? 'boss' : ''}"><img src="${NODE_PLANET(n, false)}" alt=""><div><b>${boss ? esc(n.name) : esc(t.label)}</b>` +
+      return `<div class="nx ${n.boss ? 'boss' : ''}"><img src="${NODE_PLANET(n, false)}" alt=""><div><b>${boss ? esc(n.name) : esc((n.type === 'elite' ? 'Elite · ' : '') + t.label)}</b>` +
         `<small>${boss ? 'Act boss' : esc(t.text)}</small>` +
         `<ul>${f.facts.slice(1, 2).map((x) => `<li>${esc(x)}</li>`).join('')}${f.foes.map((x) => `<li class="${x.cls}">${esc(x.name)}: ${esc(x.text)}</li>`).join('')}</ul>` +
         `<em>${esc(f.tips[0])}</em></div></div>`;
@@ -68,7 +72,7 @@ export function mapHtml(run, sim, view = {}) {
   const posts = `<section class="ov-sec"><h3>Outposts</h3>` + (net.length
     ? `<ul class="posts">${net.map((o) => `<li><b>${esc(o.name)}</b><span>${OUTPOST[o.type].name}, ${o.links} link${o.links === 1 ? '' : 's'}</span><i>${o.flow.toFixed(1)} ore/s</i></li>`).join('')}</ul><p class="total">Network total <b>${outpostFlow(run).toFixed(1)} ore per second</b> in every duel</p>`
     : '<p class="note">No outposts yet. Every sector you win becomes one and sends ore into the later duels.</p>') + '</section>';
-  return `<div class="ov-head"><h2>Star map</h2><span class="sub">Act 1, jump ${jump + 1} of ${totalJumps()}</span></div><div class="ov-grid map">${left}${mid}${posts}</div>`;
+  return `<div class="ov-head"><h2>Star map</h2><span class="sub">Act 1, jump ${jump + 1} of ${totalJumps(run)}</span></div><div class="ov-grid map">${left}${mid}${posts}</div>`;
 }
 
 // ---------- the live-duel map: the field, both hulls, the clock ----------
