@@ -360,8 +360,8 @@ addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
   if (k === 'n') { soundToggle(); return; }
   if (k === 'j') { musicToggle(); return; }
-  if (k === 'y') { sfx.unlock(); toast('Music style: ' + sfx.nextMusicStyle()); return; }
-  if (k === 'x') { sfx.unlock(); toast('Sound style: ' + sfx.nextSfxStyle()); return; }
+  if (k === 'y') { sfx.unlock(); toast('Music style: ' + sfx.nextMusicStyle()); syncSound(); return; }
+  if (k === 'x') { sfx.unlock(); toast('Sound style: ' + sfx.nextSfxStyle()); syncSound(); return; }
   if (k === '`' || (e.shiftKey && k === 'd')) { devToggle(); return; }
   if (mode === 'title' && (k === 'enter' || k === ' ')) { e.preventDefault(); start(false); return; }
   if ((mode === 'runwon' || mode === 'runlost') && k === 'enter') { start(false); return; }
@@ -411,10 +411,12 @@ $('resume').onclick = () => setMode('play');
 for (const b of document.querySelectorAll('.b-sound:not(.b-music):not(.b-style)')) b.onclick = soundToggle;
 function soundToggle() { sfx.unlock(); const on = sfx.toggle(); syncSound(); toast(on ? 'Sound on' : 'Sound off'); }
 for (const b of document.querySelectorAll('.b-music')) b.onclick = musicToggle;
-for (const b of document.querySelectorAll('.b-mstyle')) b.onclick = () => { sfx.unlock(); toast('Music style: ' + sfx.nextMusicStyle()); };
-for (const b of document.querySelectorAll('.b-sstyle')) b.onclick = () => { sfx.unlock(); toast('Sound style: ' + sfx.nextSfxStyle()); };
+for (const b of document.querySelectorAll('[data-mstyle]')) b.onclick = () => { sfx.unlock(); toast('Music style: ' + sfx.setMusicStyle(b.dataset.mstyle)); syncSound(); };
+for (const b of document.querySelectorAll('[data-sstyle]')) b.onclick = () => { sfx.unlock(); toast('Sound style: ' + sfx.setSfxStyle(b.dataset.sstyle)); syncSound(); };
 function musicToggle() { sfx.unlock(); const on = sfx.toggleMusic(); syncSound(); toast(on ? 'Music on' : 'Music off'); }
 function syncSound() {
+  for (const b of document.querySelectorAll('[data-mstyle]')) b.classList.toggle('on', b.dataset.mstyle === sfx.musicStyle);
+  for (const b of document.querySelectorAll('[data-sstyle]')) b.classList.toggle('on', b.dataset.sstyle === sfx.sfxStyle);
   for (const b of document.querySelectorAll('.b-music')) { b.classList.toggle('muted', !sfx.music); b.title = sfx.music ? 'Music on (J)' : 'Music off (J)'; } for (const b of document.querySelectorAll('.b-sound:not(.b-music):not(.b-style)')) { b.classList.toggle('muted', !sfx.on); b.title = sfx.on ? 'Sound on (N)' : 'Sound off (N)'; } }
 
 // ---------- HUD ----------

@@ -99,6 +99,8 @@ export function makeAudio() {
   function cycle(list, cur) { const k = Object.keys(list); return k[(k.indexOf(cur) + 1) % k.length]; }
   function nextMusicStyle() { mstyle = cycle(MUSIC_STYLES, mstyle); STEP = STEP_OF(); kv.set(SKEY, mstyle); if (ctx) nextStep = ctx.currentTime + 0.1; return MUSIC_STYLES[mstyle].name; }
   function nextSfxStyle() { sfxStyle = cycle(SFX_STYLES, sfxStyle); kv.set(FKEY, sfxStyle); play('card'); return SFX_STYLES[sfxStyle].name; }
+  function setMusicStyle(k) { if (MUSIC_STYLES[k]) { mstyle = k; STEP = STEP_OF(); kv.set(SKEY, mstyle); if (ctx) nextStep = ctx.currentTime + 0.1; } return MUSIC_STYLES[mstyle].name; }
+  function setSfxStyle(k) { if (SFX_STYLES[k]) { sfxStyle = k; kv.set(FKEY, sfxStyle); play('card'); } return SFX_STYLES[sfxStyle].name; }
   function toggleMusic() { musicOn = !musicOn; kv.set(MKEY, musicOn ? 'on' : 'off'); syncMusic(); return musicOn; }
 
   function noise(len, vol, cutoff, at = 0, endCut = cutoff) {
@@ -160,5 +162,5 @@ export function makeAudio() {
     syncMusic();
     return !muted;
   }
-  return { play, onEvent, toggle, unlock, readMuted, setMood, toggleMusic, nextMusicStyle, nextSfxStyle, get musicStyle() { return mstyle; }, get sfxStyle() { return sfxStyle; }, get music() { return musicOn; }, get mood() { return mood; }, get on() { return !muted; }, get started() { return !!ctx; } };
+  return { play, onEvent, toggle, unlock, readMuted, setMood, toggleMusic, nextMusicStyle, nextSfxStyle, setMusicStyle, setSfxStyle, get musicStyle() { return mstyle; }, get sfxStyle() { return sfxStyle; }, get music() { return musicOn; }, get mood() { return mood; }, get on() { return !muted; }, get started() { return !!ctx; } };
 }

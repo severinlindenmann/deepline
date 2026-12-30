@@ -122,6 +122,20 @@ def test_music_and_sound_styles(g):
     assert g.js('window.__dl.sound().sfxStyle') == 'classic'
 
 
+def test_style_pickers_abc_show_selection(g):
+    g.open('seed=3')
+    on = "[...document.querySelectorAll('[data-mstyle].on,[data-sstyle].on')].map(b => b.textContent).join('')"
+    assert g.js(on) == 'AA', 'A is marked for both at the start'
+    g.js("document.querySelector('[data-mstyle=ambient]').click()")
+    g.js("document.querySelector('[data-sstyle=soft]').click()")
+    assert g.js('window.__dl.sound().musicStyle') == 'ambient' and g.js('window.__dl.sound().sfxStyle') == 'soft'
+    assert g.js(on) == 'CB', 'C and B are marked after the click'
+    g.open('seed=3')
+    assert g.js(on) == 'CB', 'the choice is remembered after a reload'
+    g.js("document.querySelector('[data-mstyle=classic]').click()")
+    g.js("document.querySelector('[data-sstyle=classic]').click()")
+
+
 def test_sound_switch_with_n(g):
     g.open('seed=3')
     on0 = g.js('window.__dl.sound().on')

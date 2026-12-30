@@ -194,6 +194,9 @@
   .b-sound::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; background: var(--cyan); clip-path: polygon(0 30%, 40% 30%, 100% 0, 100% 100%, 40% 70%, 0 70%); }
   .b-music::before { clip-path: polygon(30% 0, 100% 0, 100% 70%, 80% 100%, 60% 80%, 80% 60%, 80% 25%, 45% 25%, 45% 85%, 25% 100%, 5% 80%, 25% 60%); }
   .b-sound.muted { color: var(--dim); text-decoration: line-through; } .b-sound.muted::before { background: var(--dim); }
+  .pick { display: inline-flex; align-items: center; margin-left: 8px; border: 1px solid var(--line2); background: rgba(20,26,48,.9); } .pick .pl { font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--dim); padding: 0 8px; }
+  .pick button { all: unset; cursor: pointer; min-width: 26px; text-align: center; padding: 6px 0; font-size: 11px; font-weight: 700; color: var(--cyan); border-left: 1px solid var(--line2); } .pick button:hover { background: rgba(94,240,240,.12); }
+  .pick button.on { background: var(--cyan); color: #04131a; }
   #sound-top { position: fixed; top: 10px; right: 10px; z-index: 5; } body[data-mode=play] #sound-top, body[data-mode=paused] #sound-top { display: none; }
   #dev { position: fixed; left: 10px; bottom: 10px; z-index: 6; padding: 10px 12px; text-align: left; border-color: var(--ore); }
   #dev select { font: 12px var(--mono); background: #0c1124; color: var(--text); border: 1px solid var(--line2); padding: 3px; margin: 4px 0; display: block; width: 220px; }
@@ -433,7 +436,7 @@
 </div>
 <div id="toast"></div>
 <div id="turn">Turn the phone sideways for a bigger view</div>
-<div id="sound-top"><button class="b-sound b-music">Music J</button> <button class="b-sound">Sound N</button> <button class="b-sound b-style b-mstyle">Music style Y</button> <button class="b-sound b-style b-sstyle">Sound style X</button></div>
+<div id="sound-top"><button class="b-sound b-music">Music J</button> <button class="b-sound">Sound N</button> <span class="pick" id="pick-music"><span class="pl">Music</span><button data-mstyle="classic">A</button><button data-mstyle="synthwave">B</button><button data-mstyle="ambient">C</button></span> <span class="pick" id="pick-sfx"><span class="pl">Sound</span><button data-sstyle="classic">A</button><button data-sstyle="soft">B</button></span></div>
 <div class="panel" id="dev" hidden>
   <div class="lbl" style="color:var(--ore)">Dev mode</div>
   <select id="dev-where"></select><select id="dev-fleet"></select>
