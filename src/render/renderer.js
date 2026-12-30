@@ -4,10 +4,15 @@ import { WORLD } from '../sim/data.js';
 import { sprite, rockSprite, glowDot } from './sprites.js';
 import { blit, blitPixel } from './sheet.js';
 import { thruster, thrustClass, THRUST_FRAMES, blast, mergeFlash, beamStrip, beamSpark, repairDrone, BLAST_FRAMES, MERGE_FRAMES, BEAM_FRAMES } from './anim.js';
+import { turnOf, turned, TURN_FRAMES } from './turn.js';
 import { buildBackground, makeLiveSky } from './background.js';
 import { repairField } from '../sim/duel.js';
 
 const PIPS = { fighter: [1, K.cyan3], heavy: [2, K.cyan2], elite: [3, K.gold2] }; // ship level marks: Mk I, II, III
+
+// ships that turn to their heading (the mothership, the hive core and the spines stay put)
+const TURNS = new Set(['fighter', 'heavy', 'elite', 'miner', 'drone', 'harvester']);
+const TAU = Math.PI * 2, wrap = (a) => { a %= TAU; return a > Math.PI ? a - TAU : a < -Math.PI ? a + TAU : a; };
 
 const UNITR = (u) => ({ core: 20, mother: 22, spine: 7, drone: 3, harvester: 5, miner: 4, fighter: 4, heavy: 6, elite: 8 }[u.kind] || 5) + (u.elite || 0);
 
@@ -16,12 +21,14 @@ export function makeRenderer(screen) {
   const g = buf.getContext('2d', { willReadFrequently: false });
   const sg = screen.getContext('2d');
   let bg = null, sky = null, scale = 1, ox = 0, oy = 0, portrait = false, camX = 320;
+  const heads = new Map(); let lastT = 0; // smoothed heading angle per ship id
   const byId = new Map(), rockById = new Map(), order = []; // per-frame lookups (the lists were searched with find() for every ship)
 
   // Build the backdrop now (boot) and not inside the first frame; draw every sprite once so none is made mid-fight.
   function warm(kinds) {
     if (!bg) { bg = buildBackground(WORLD.w, WORLD.h, 7); sky = makeLiveSky(WORLD.w, WORLD.h); }
     for (const k of kinds) { sprite(k, 'base'); sprite(k, 'flash'); if (k !== 'core' && k !== 'spine' && k !== 'brute') sprite(k, 'amber'); }
+    for (const k of kinds) if (TURNS.has(k)) for (const v of ['base', 'flash', 'amber']) { if (v === 'amber' && (k === 'miner')) continue; for (let i = 0; i < TURN_FRAMES; i++) turned(sprite(k, v), i); }
     for (let i = 0; i < 8; i++) { sprite('core', String(i)); sprite('boss', String(i)); sprite('boss2', String(i)); }
     // animation frames of the sheet
     for (const cls of ['s', 'm', 'l', 'xl']) for (const r of ['fire', 'cyan', 'gold', 'hive']) for (let i = 0; i < THRUST_FRAMES; i++) { thruster(cls, r, i, 1); thruster(cls, r, i, 0); }
@@ -61,7 +68,9 @@ export function makeRenderer(screen) {
     const light = [];
     byId.clear(); for (const u of s.units) byId.set(u.id, u);
     rockById.clear(); for (const r of s.rocks) rockById.set(r.id, r);
-    const sh = fx.shake, sx = Math.round((Math.random() - 0.5) * sh), sy = Math.round((Math.random() - 0.5) * sh);
+    const sh = fx.shake, sx = Math.round((Math.random() - 0.5) * sh + fx.kickX), sy = Math.round((Math.random() - 0.5) * sh + fx.kickY);
+    const hdt = Math.min(0.1, Math.max(0, t - lastT)); lastT = t;
+    if (heads.size > 400) heads.clear();
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.drawImage(bg, 0, 0);
     sky(g, t);
@@ -143,15 +152,31 @@ export function makeRenderer(screen) {
       if (u.elite === 2) key = 'brute'; else if (u.elite === 1 && u.flash <= 0) variant = 'amber';
       if (u.kind === 'core') { variant = String((t * 8 | 0) % 8); if (s.level && s.level.boss) key = s.hive.enraged ? 'boss2' : 'boss'; }
       if (u.kind === 'spine') variant = u.flash > 0 ? 'flash' : 'base';
-      const img = sprite(key, variant);
+      const base = sprite(key, variant);
+      let img = base, flip = u.face < 0 && u.kind !== 'core' && u.kind !== 'spine', dx = flip ? -1 : 1, dy = 0, tn = null;
+      if (TURNS.has(u.kind)) {
+        // heading: at the target while shooting (or at the rock while mining), else where it flies, else as before
+        let want = null;
+        const tg = (u.aimT > 0 || u.state === 'mine') ? byId.get(u.target || u.lock) || (u.state === 'mine' ? rockById.get(u.rockId) : null) : null;
+        if (tg && (tg.x !== u.x || tg.y !== u.y)) want = Math.atan2(tg.y - u.y, tg.x - u.x);
+        else if (Math.hypot(u.vx, u.vy) > 8) want = Math.atan2(u.vy, u.vx);
+        let h = heads.get(u.id); if (h === undefined) h = u.face < 0 ? Math.PI : 0;
+        if (want !== null) h = wrap(h + wrap(want - h) * Math.min(1, hdt * 12));
+        else if (Math.cos(h) * u.face < 0) h = wrap(h + wrap((u.face < 0 ? Math.PI : 0) - h) * Math.min(1, hdt * 6));
+        heads.set(u.id, h); dx = Math.cos(h); dy = Math.sin(h);
+        tn = turnOf(dx, dy); flip = tn.flip; img = turned(base, tn.idx);
+      }
       const x = Math.round(u.x - img.width / 2), y = Math.round(u.y - img.height / 2);
-      const flip = u.face < 0 && u.kind !== 'core' && u.kind !== 'spine';
       // thruster flame behind the ship (animated frames from the sheet); idle ships burn low
       if (u.kind !== 'core' && u.kind !== 'spine') {
         const moving0 = Math.hypot(u.vx, u.vy) > 8, cls = thrustClass(u.kind), ramp = u.side === 1 ? 'hive' : (od && u.kind !== 'miner' ? 'gold' : 'cyan');
-        const tf = thruster(cls, ramp, ((t * 16 | 0) + u.id) % THRUST_FRAMES, moving0 || u.kind === 'mother' ? 1 : 0);
-        const ty = Math.round(u.y - (tf.h - 1) / 2);
-        blit(g, tf, flip ? x + img.width - 1 : x - tf.w + 1, ty, flip);
+        let tf = thruster(cls, ramp, ((t * 16 | 0) + u.id) % THRUST_FRAMES, moving0 || u.kind === 'mother' ? 1 : 0);
+        if (tn && tn.idx !== 6) tf = turned(tf, tn.idx);
+        if (!tn) { blit(g, tf, flip ? x + img.width - 1 : x - tf.w + 1, Math.round(u.y - (tf.h - 1) / 2), flip); }
+        else {
+          const reach = base.width / 2 + (tf.w - 1) / 2 - (tn.idx === 6 ? 0 : 0.5), mag = Math.hypot(dx, dy) || 1;
+          blit(g, tf, Math.round(u.x - dx / mag * reach - tf.w / 2), Math.round(u.y - dy / mag * reach - tf.h / 2), flip);
+        }
       }
       blit(g, img, x, y, flip);
       if (u.kind === 'core' && u.flash > 0) { g.globalAlpha = 0.5; g.globalCompositeOperation = 'lighter'; blit(g, img, x, y); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; }
@@ -163,9 +188,9 @@ export function makeRenderer(screen) {
       } else if (u.kind === 'core') light.push([u.x, u.y, K.acid1, 7 + Math.sin(t * 4) * 2], [u.x, u.y, K.hive7, 30]);
       else if (u.kind === 'spine') light.push([u.x, u.y - 3, K.hive9, 6]);
       else {
-        const rx = u.x - u.face * img.width / 2, side = u.side;
-        light.push([rx, u.y, side === 0 ? (od && u.kind !== 'miner' ? K.gold2 : K.cyan2) : K.hive7, u.kind === 'elite' ? 7 : 5]);
-        if (moving) fx.trail(rx - u.face, u.y, side, od && u.kind !== 'miner');
+        const mg = Math.hypot(dx, dy) || 1, rx = u.x - dx / mg * base.width / 2, ry = u.y - dy / mg * base.width / 2, side = u.side;
+        light.push([rx, ry, side === 0 ? (od && u.kind !== 'miner' ? K.gold2 : K.cyan2) : K.hive7, u.kind === 'elite' ? 7 : 5]);
+        if (moving) fx.trail(rx - dx / mg, ry - dy / mg, side, od && u.kind !== 'miner');
       }
       if (u.kind === 'elite' && u.shield > 0) {
         g.strokeStyle = K.cyan2; g.globalAlpha = 0.35 + 0.15 * Math.sin(t * 6); g.beginPath(); g.arc(Math.round(u.x), Math.round(u.y), 10, 0, Math.PI * 2); g.stroke(); g.globalAlpha = 1;
