@@ -353,6 +353,8 @@ addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
   if (k === 'n') { soundToggle(); return; }
   if (k === 'j') { musicToggle(); return; }
+  if (k === 'y') { sfx.unlock(); toast('Music style: ' + sfx.nextMusicStyle()); return; }
+  if (k === 'x') { sfx.unlock(); toast('Sound style: ' + sfx.nextSfxStyle()); return; }
   if (k === '`' || (e.shiftKey && k === 'd')) { devToggle(); return; }
   if (mode === 'title' && (k === 'enter' || k === ' ')) { e.preventDefault(); start(false); return; }
   if ((mode === 'runwon' || mode === 'runlost') && k === 'enter') { start(false); return; }
@@ -399,12 +401,14 @@ $('continue').onclick = () => start(true);
 $('hg-merge').onclick = () => hangarAct('merge'); $('hg-build').onclick = () => hangarAct('build'); $('hg-go').onclick = leave;
 for (const b of document.querySelectorAll('[data-again]')) b.onclick = () => start(false);
 $('resume').onclick = () => setMode('play');
-for (const b of document.querySelectorAll('.b-sound:not(.b-music)')) b.onclick = soundToggle;
+for (const b of document.querySelectorAll('.b-sound:not(.b-music):not(.b-style)')) b.onclick = soundToggle;
 function soundToggle() { sfx.unlock(); const on = sfx.toggle(); syncSound(); toast(on ? 'Sound on' : 'Sound off'); }
 for (const b of document.querySelectorAll('.b-music')) b.onclick = musicToggle;
+for (const b of document.querySelectorAll('.b-mstyle')) b.onclick = () => { sfx.unlock(); toast('Music style: ' + sfx.nextMusicStyle()); };
+for (const b of document.querySelectorAll('.b-sstyle')) b.onclick = () => { sfx.unlock(); toast('Sound style: ' + sfx.nextSfxStyle()); };
 function musicToggle() { sfx.unlock(); const on = sfx.toggleMusic(); syncSound(); toast(on ? 'Music on' : 'Music off'); }
 function syncSound() {
-  for (const b of document.querySelectorAll('.b-music')) { b.classList.toggle('muted', !sfx.music); b.title = sfx.music ? 'Music on (J)' : 'Music off (J)'; } for (const b of document.querySelectorAll('.b-sound:not(.b-music)')) { b.classList.toggle('muted', !sfx.on); b.title = sfx.on ? 'Sound on (N)' : 'Sound off (N)'; } }
+  for (const b of document.querySelectorAll('.b-music')) { b.classList.toggle('muted', !sfx.music); b.title = sfx.music ? 'Music on (J)' : 'Music off (J)'; } for (const b of document.querySelectorAll('.b-sound:not(.b-music):not(.b-style)')) { b.classList.toggle('muted', !sfx.on); b.title = sfx.on ? 'Sound on (N)' : 'Sound off (N)'; } }
 
 // ---------- HUD ----------
 function hud(force) {
@@ -541,7 +545,7 @@ async function boot() {
   requestAnimationFrame(frame);
   // ---------- test hooks (used by tools/dl.py and the e2e tests) ----------
   window.__dl = {
-    hangarStep: (n) => hangarStep(n), ready: true, version: 'run-2026-12-30', storage: () => kv.where, dev: (where, fleet) => { dev = true; syncDev(); devStart(where, fleet); }, upgrade: (part) => { const ok = hangarUpgrade(run, part); if (ok) hangarRefresh(); return ok; }, sound: () => ({ on: sfx.on, started: sfx.started, music: sfx.music, mood: sfx.mood }), run: () => run, save: () => (loadSave()), resume: () => start(true), hangar: (w) => hangarAct(w), pick: (i) => chooseReward(i), leave, node: (id) => { if (chooseNode(run, id)) { save(); enter(); return true; } return false; },
+    hangarStep: (n) => hangarStep(n), ready: true, version: 'run-2026-12-30', storage: () => kv.where, dev: (where, fleet) => { dev = true; syncDev(); devStart(where, fleet); }, upgrade: (part) => { const ok = hangarUpgrade(run, part); if (ok) hangarRefresh(); return ok; }, sound: () => ({ on: sfx.on, started: sfx.started, music: sfx.music, mood: sfx.mood, musicStyle: sfx.musicStyle, sfxStyle: sfx.sfxStyle }), run: () => run, save: () => (loadSave()), resume: () => start(true), hangar: (w) => hangarAct(w), pick: (i) => chooseReward(i), leave, node: (id) => { if (chooseNode(run, id)) { save(); enter(); return true; } return false; },
     pilot: () => ({ ...pilot, rank: rankOf(pilot.xp).rank }), setPilot: (xp) => { pilot.xp = xp; savePilot(); pilotHtml(); }, hard: (on) => { hardOn = on; pilotHtml(); },
     sendGhostForTest: () => sendGhost(),
     vs: () => vs && { st: { ...vs.st }, m: vs.summary(), hash: vs.hash(), turns: vs.turns(), log: vs.s.log.length, seed: vs.s.seed }, vsOk: () => vsOk, lobby: () => lobby(), vsOpen: () => vsOpen(), vsJoin: (r) => vsJoin(r), setSpeed: (x) => { speed = x; }, mode: () => mode, start: () => start(false), state: () => summary(sim), hash: () => hash(sim),
