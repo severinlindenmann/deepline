@@ -87,7 +87,7 @@ def test_smart_player_wins_and_picks_a_reward(g):
     assert g.js('window.__dl.finish()') == 'hangar'
     assert g.js('window.__dl.mode()') == 'hangar'
     assert g.page.is_visible('[data-screen=hangar] h2')
-    g.key('2')
+    g.key('3'); g.key('2')
     assert g.page.is_visible('.card.picked')
     assert g.js('window.__dl.run().cards.length') == 1
     runs = g.js('window.__dl.runs()')

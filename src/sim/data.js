@@ -24,8 +24,11 @@ export const MERGES = [
 ];
 
 // How fighters fight (PER-290 feedback): engage range, recall, target choice.
+// New ships while an attack order stands (PER-314): they gather beside the mothership and fly out together.
+export const RALLY = { group: 3, maxWait: 9, minOrder: 110, offset: 48 };
 export const COMBAT = {
   engage: 14,          // a fighter picks a fight only this far beyond its own weapon range (was 34: ships chased too much)
+  rescueDelay: 3,      // no miner and too little ore to build one: after this many seconds a free miner is built (no soft-lock)
   recallSpeed: 1.3,    // recalled miners fly home this much faster
   aimTime: 0.35,       // a ship turns its nose to what it shoots for this long
   // target choice: lower is first. Drones in a swarm hurt now, the core can wait.

@@ -72,6 +72,8 @@
   #autobox button { all: unset; cursor: pointer; font: 600 10px var(--mono); letter-spacing: .04em; padding: 2px 6px; border: 1px solid var(--line2); color: var(--dim); }
   #autobox button.on { border-color: #7dffb0; color: #7dffb0; box-shadow: 0 0 8px rgba(125,255,176,.3); }
   #autobox button:hover { border-color: var(--cyan); }
+  .auto-state { font: 700 10px var(--mono); padding: 1px 6px; border: 1px solid var(--line2); color: var(--dim); margin: 0 2px; } .auto-state.on { background: #7dffb0; border-color: #7dffb0; color: #06120a; }
+  #actions #b-auto { border: 2px solid var(--line2); } #actions #b-auto b { font-weight: 800; letter-spacing: .06em; } #actions #b-auto.on { border-color: #7dffb0; color: #7dffb0; } #actions #b-auto.full { background: #7dffb0; color: #06120a; box-shadow: 0 0 14px rgba(125,255,176,.45); } #actions #b-auto.full b, #actions #b-auto.full small { color: #06120a; }
   .act.nope { animation: nope .3s; }
   #formbox { display: flex; flex-direction: column; gap: 3px; justify-content: center; padding-left: 6px; border-left: 1px solid var(--line2); }
   #formbox .lbl { font-size: 9px; }
@@ -160,6 +162,8 @@
   .mcol { display: flex; flex-direction: column; justify-content: center; gap: 10px; flex: 1; min-width: 0; padding: 8px 6px; border: 1px dashed var(--line); position: relative; }
   .mcol .lbl { text-align: center; }
   .mcol.eaten { background: repeating-linear-gradient(135deg, rgba(224,48,106,.12) 0 6px, transparent 6px 12px); border-color: #5a1a3a; }
+  .mcol.taken { border-color: var(--cyan2); } .mcol.taken .lbl { color: var(--cyan); }
+  .mcol.taken .node:not(.visited) { opacity: .35; text-decoration: line-through; }
   .mcol.now { border-color: var(--cyan); }
   .mcol.now::before { content: ""; position: absolute; left: -9px; top: 50%; width: 6px; height: 6px; background: var(--cyan); transform: translateY(-50%); }
   .node { all: unset; box-sizing: border-box; cursor: pointer; text-align: left; padding: 9px 10px; background: #0c1124; border: 1px solid var(--line2); min-height: 76px; }
@@ -438,14 +442,14 @@
 </div>
 <div id="devtag">DEV · K win · L lose · O ore · U overdrive</div>
 <div class="hud" id="bottom">
-  <div class="panel" id="motherbox"><div class="lbl">Mothership · Prospector</div><div class="bar"><i id="mother-bar"></i></div><div id="queue"></div><div id="autobox"><span class="lbl">Autopilot <kbd>A</kbd></span><button data-auto="build" title="Builds miners and fighters by itself when you have ore">Build</button><button data-auto="merge" title="Merges two ships of a kind by itself">Merge</button><button data-auto="attack" title="Sends every new ship at the hive by itself (risky: ships arrive one by one)">Attack</button><button data-auto="recall" title="Brings miners home by itself when a swarm comes">Recall</button></div></div>
+  <div class="panel" id="motherbox"><div class="lbl">Mothership · Prospector</div><div class="bar"><i id="mother-bar"></i></div><div id="queue"></div><div id="autobox"><span class="lbl">Autopilot <b id="auto-state" class="auto-state">OFF</b> <kbd>A</kbd></span><button data-auto="build" title="Builds miners and fighters by itself when you have ore">Build</button><button data-auto="merge" title="Merges two ships of a kind by itself">Merge</button><button data-auto="attack" title="Sends every new ship at the hive by itself (risky: ships arrive one by one)">Attack</button><button data-auto="recall" title="Brings miners home by itself when a swarm comes">Recall</button></div></div>
   <div class="panel" id="actions">
     <button class="act" id="b-fighter"><img id="i-fighter" alt=""><b>Fighter</b><small>25 ore</small><kbd>F</kbd></button>
     <button class="act" id="b-miner"><img id="i-miner" alt=""><b>Miner</b><small>30 ore</small><kbd>B</kbd></button>
     <button class="act" id="b-merge"><img id="i-merge" alt=""><b>Merge</b><small id="merge-what">need 2 of a kind</small><kbd>M</kbd></button>
     <button class="act" id="b-recall"><img id="i-recall" alt=""><b id="recall-what">Recall miners</b><small id="recall-sub">home, repair field</small><kbd>R</kbd></button>
     <button class="act" id="b-od" title="Overdrive: your ships fly faster and fire twice as fast for 6 seconds. Use it when enemies are near."><span class="ring" id="od-ring"><span><img id="i-od" alt=""></span></span><b>Overdrive</b><small id="od-sub">charging</small><kbd>Space</kbd></button>
-    <button class="act phone-only" id="b-auto"><b>Auto</b><small>autopilot</small><kbd>A</kbd></button>
+    <button class="act phone-only" id="b-auto"><b id="auto-b">Auto OFF</b><small id="auto-s">tap to turn on</small><kbd>A</kbd></button>
     <div id="formbox"><span class="lbl">Formation</span><div class="row">
       <button class="fm" data-form="wall" title="Wall"><kbd>1</kbd><svg viewBox="0 0 24 16" width="26" height="18" aria-hidden="true"><rect x="10" y="1" width="3" height="3" fill="currentColor"/><rect x="10" y="4" width="3" height="3" fill="currentColor"/><rect x="10" y="7" width="3" height="3" fill="currentColor"/><rect x="10" y="10" width="3" height="3" fill="currentColor"/><rect x="10" y="13" width="3" height="3" fill="currentColor"/></svg><b>Wall</b></button>
       <button class="fm" data-form="spear" title="Spear"><kbd>2</kbd><svg viewBox="0 0 24 16" width="26" height="18" aria-hidden="true"><rect x="18" y="6" width="3" height="3" fill="currentColor"/><rect x="14" y="3" width="3" height="3" fill="currentColor"/><rect x="14" y="9" width="3" height="3" fill="currentColor"/><rect x="10" y="0" width="3" height="3" fill="currentColor"/><rect x="10" y="12" width="3" height="3" fill="currentColor"/><rect x="10" y="6" width="3" height="3" fill="currentColor"/></svg><b>Spear</b></button>
