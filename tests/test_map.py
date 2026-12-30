@@ -92,7 +92,6 @@ def test_event_node_shows_choices_and_applies_one(g):
     assert g.js('window.__dl.mode()') == 'hangar', 'after the choice you land in the hangar'
     r = g.js('window.__dl.run()')
     assert r['event'] is None and r['hangarNote'] and r['offerPicked'] is True
-    g.page.click('#hg-next'); g.page.click('#hg-next')
     assert g.page.is_enabled('#hg-go'), 'no card to choose, you can leave'
     g.page.click('#hg-go')
     assert g.js('window.__dl.mode()') == 'map'
@@ -117,7 +116,6 @@ def test_trade_post_sells_cards_and_cheaper_parts(g):
     g.page.click(f'[data-node="{node}"]')
     assert g.js('window.__dl.mode()') == 'hangar'
     assert g.js('window.__dl.run().shop') is True
-    g.js('window.__dl.hangarStep(3)')
     assert g.page.locator('[data-r]').count() == 3
     cards = g.js('window.__dl.run().cards.length')
     price = g.page.locator('[data-r] small >> nth=0').inner_text()
@@ -197,8 +195,6 @@ def test_quick_run_from_start_to_boss(g):
             g.js('window.__dl.finish()')
         if g.js('window.__dl.mode()') == 'hangar':
             g.key('3'); g.key('1') if g.js('!window.__dl.run().offerPicked') else None
-            g.page.click('#hg-next') if not g.page.is_visible('#hg-go') else None
-            g.page.click('#hg-next') if not g.page.is_visible('#hg-go') else None
             g.page.click('#hg-go')
     assert g.js('window.__dl.mode()') == 'map' and g.js('window.__dl.run().jump') == 2
 
