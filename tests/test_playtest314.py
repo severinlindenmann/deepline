@@ -7,12 +7,12 @@ def play_duel(g, seconds=420):
     return g.js('window.__dl.finish()')
 
 
-SIM = """async (code) => { const d = await import('./src/sim/duel.js'); const data = await import('./src/sim/data.js');
+SIM = """async (code) => { const d = await import('/src/sim/duel.js'); const data = await import('/src/sim/data.js');
   return await (new Function('d', 'data', 'return (async () => {' + code + '})()'))(d, data); }"""
 
 
 def sim(g, code):
-    g.open('hold=1')
+    g.page.goto(f'{g.base}/tests/blank.html')   # any page of the same origin: the sim modules are loaded from source, also in the bundle run
     return g.page.evaluate(SIM, code)
 
 
