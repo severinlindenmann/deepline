@@ -20,19 +20,22 @@ curve fell instead of rising. One real duel (human, 30 Dec): 159 s against the b
 Other bots: passive loses sector 1 every time, rush (no merging) loses sector 1 or 2 every time, the autopilot-only bot (idle)
 may win sector 1 and 2 but loses sector 3 or the boss (it is for watching, and watching must not win).
 
-## Result (numbers in `CURVE`, data.js; measured with `tools/dl.py sim --run`, smart 80 seeds, others 40)
+## Result (30 Dec 2026 measure, PER-314; numbers in `CURVE`, data.js; `tools/dl.py sim --run --bot <bot> --seeds 1-40`, 40 seeds each)
+Fight columns: won of those who reached it, mean time of that fight (smart bot).
 | Fight | Smart: won / mean time | Boost (autopilot + Overdrive): won | Idle (autopilot only): won |
 |---|---|---|---|
-| Sector 1 | 90 % / 94 s | 80 % | 60 % |
-| Sector 2 | 86 % / 89 s | 78 % | 66 % |
-| Sector 3 | 69 % / 106 s | 76 % | 68 % |
-| Boss | 58 % / 108 s | 78 % | 36 % |
-| Whole run | 31 % of runs, bot about 5.8 min | 38 % | 10 % |
+| Sector 1 | 35 of 40 (87 %) / 99 s | 31 of 40 (77 %) | 22 of 40 (55 %) |
+| Sector 2 | 29 of 35 (82 %) / 96 s | 27 of 31 (87 %) | 19 of 22 (86 %) |
+| Sector 3 | 23 of 29 (79 %) / 95 s | 23 of 27 (85 %) | 17 of 19 (89 %) |
+| Boss | 21 of 23 (91 %) / 92 s | 18 of 23 (78 %) | 10 of 17 (58 %) |
+| Whole run | **21 of 40 runs (52 %)**, a won run takes 5.1 min of bot time | 18 of 40 (45 %) | 10 of 40 (25 %) |
 
-Passive and rush win 0 of 40. Win chance falls and fight time rises along the run; the boss is the longest fight but its win chance
-is higher than planned because the fleet that reaches it is strong. A person needs about 1.8x the bot time, so a run is about 11 to 13 min
-including map and hangar. That is under the 15 to 20 min goal: check it with `window.__dl.runs()` after real play and raise `coreHp` of
-sectors 2 and 3 first (long fights, not harder ones).
+Passive and rush win 0 of 40 (both lose sector 1). So the old note "smart wins 31 %" was out of date: it is **about 52 %** today (52 to 57 % over
+several measures), above the 30 to 40 % target. Two things are still off the target above and are the next balance job (proposal 15 and 24):
+the autopilot alone (idle) wins a quarter of all runs, and fights do not get longer later (about 95 s each; the boss is as short as sector 3).
+A person needs about 1.8x the bot time, so a run is about 9 to 11 min including map and hangar, under the 15 to 20 min goal: raise `coreHp`
+of sectors 2, 3 and the boss first (long fights, not harder ones).
+Since the last measure (PER-314): a free emergency miner (no soft-lock) and new ships gathering at the mothership; both change the sim, so the lockstep golden hash changed.
 What changed: `CURVE` table (core health, hive ship health, damage, swarm size/growth/timing, guard drones, a garrison already at the core when a fight
 starts); hive garrison and `defCap` in duel.js; salvage ore 40+20 per jump became 60+30 per jump. Elite merge still costs 1 crystal (2 made the boss unbeatable).
 Why the old curve fell: three elites from sector 1 killed a sector in 30 s. A garrison forces a build-up before the push; swarms are gentler in the
