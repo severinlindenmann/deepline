@@ -5,7 +5,7 @@ import { hypot } from './dmath.js';
 import { createDuel, step, command, summary, mergeOptions, buildCost } from './duel.js';
 import { UNITS } from './data.js';
 import { newRun, duelSetup, finishDuel, availableNodes, chooseNode, hangarUpgrade, hangarMerge, hangarBuild, pickCard, leaveHangar,
-  answerWish, wishCost, setOutpost, aiLevel, hangarAuto } from './run.js';
+  answerWish, wishCost, setOutpost, aiLevel, hangarAuto, buyCard, cardPrice, currentEvent, eventChoose, eventCanPay } from './run.js';
 
 // ---------- the duel plan of a persona ----------
 // o: think (seconds between decisions), miners (wanted), minersFirst, merge, attackPower, keepAttack, ring (defend home), forms (Wall/Spear),
@@ -69,6 +69,13 @@ function planBot(o) {
 //    ai (chip level to buy), wish ('no' | 'smart'), relay (outposts as Relay), auto (one-click hangar), keep (ore kept back for wishes)
 const BEST_CARDS = ['chain', 'plate', 'salvage', 'twin', 'charge', 'hull', 'miner', 'cache', 'vein', 'quick', 'glass', 'iron'];
 function hangarPlan(run, h) {
+  if (run.shop && !h.auto && h.cards !== 'first') { // trade post: the best card you can pay, as long as 40 ore stay for ships
+    for (let guard = 0; guard < 3; guard++) {
+      let best = -1;
+      run.offer.forEach((id, i) => { if (!run.sold.includes(id) && run.ore - cardPrice(id) >= 40 && (best < 0 || BEST_CARDS.indexOf(id) < BEST_CARDS.indexOf(run.offer[best]))) best = i; });
+      if (best < 0 || !buyCard(run, best)) break;
+    }
+  }
   if (h.relay) for (const o of run.outposts || []) setOutpost(run, o.id, 'relay');
   if (h.auto) hangarAuto(run);
   else {
@@ -90,13 +97,28 @@ function hangarPlan(run, h) {
   if (h.merge !== false) while (hangarMerge(run));
   leaveHangar(run);
 }
-// m: trait preference order (first one that is offered wins), or 'first'
+// m: trait preference order (first one that is offered wins), or 'first'. A list also means a sensible route: trade post with ore to
+// spend, repair dock with a thin fleet, elite with a strong one, else a fight of the preferred trait, else an unknown signal or an event.
 function mapPlan(run, m) {
   const a = availableNodes(run);
   if (!a.length) return;
   let n = a[0];
-  if (Array.isArray(m)) for (const t of [...m].reverse()) n = a.find(x => x.trait === t) || n;
+  if (Array.isArray(m)) {
+    const f = run.fleet, power = f.fighter + 2 * f.heavy + 4 * f.elite, by = (t) => a.find(x => x.type === t), fights = a.filter(x => x.type === 'fight');
+    if (by('shop') && run.ore >= 150) n = by('shop');
+    else if (by('dock') && power < 8) n = by('dock');
+    else if (by('elite') && power >= 14) n = by('elite');
+    else if (fights.length) { n = fights[0]; for (const t of [...m].reverse()) n = fights.find(x => x.trait === t) || n; }
+    else n = by('unknown') || by('event') || by('dock') || by('shop') || a[0];
+  }
   chooseNode(run, n.id);
+}
+// events: 'first' takes the first choice you can pay; otherwise the choice with the best value (ore 1, fighter 25, Mk II 60, crystal 60, card 100, a tougher hive costs 400 per share)
+const fxValue = (fx) => (fx.ore || 0) + 25 * (fx.fighter || 0) + 60 * (fx.heavy || 0) + 60 * (fx.crystal || 0) + (fx.card ? 100 : 0) - 400 * ((fx.next || {}).hiveHp || 0);
+function eventPlan(run, h) {
+  const e = currentEvent(run); let best = -1, bv = -1e9;
+  e.choices.forEach((c, i) => { if (!eventCanPay(run, c)) return; const v = h.ev === 'first' ? -i : fxValue(c.fx || {}); if (v > bv) { bv = v; best = i; } });
+  eventChoose(run, Math.max(0, best));
 }
 
 // ---------- personas ----------
@@ -161,11 +183,12 @@ export function playRun(personaId, scenarioId, seed, opts = {}) {
   // opts.plan = { d, h, m } replaces the persona's plans (the balance search tries plans); opts.watch(s, run) is called every 30 ticks of a duel
   // and may return true to end that duel (the balance gate's bug detectors, tools/balance); opts.onRun(run) sees the run after every duel and at its end.
   const P = opts.plan ? { ...PERSONAS[personaId], ...opts.plan } : PERSONAS[personaId], S = SCENARIOS[scenarioId];
-  const run = newRun(seed); S.fix(run);
+  const run = newRun(seed, 1, 0, '', opts.mode || 'full'); S.fix(run);
   if (opts.fix) opts.fix(run);
   const max = opts.max || 600, row = { persona: personaId, scenario: scenarioId, seed, fights: [], ticks: 0, clicks: 0, spent: 0, hangarSpent: 0, fleetPeak: 0 };
   let guard = 0;
-  while ((run.phase === 'map' || run.phase === 'hangar' || run.phase === 'duel') && guard++ < 30) {
+  while ((run.phase === 'map' || run.phase === 'hangar' || run.phase === 'duel' || run.phase === 'event') && guard++ < 80) {
+    if (run.phase === 'event') { row.events = (row.events || 0) + 1; eventPlan(run, P.h); continue; }
     if (run.phase === 'map') { mapPlan(run, P.m); continue; }
     if (run.phase === 'hangar') { const before = run.ore; hangarPlan(run, P.h); row.hangarSpent += Math.max(0, before - run.ore); continue; }
     const d = duelSetup(run), s = createDuel(d.level, d.seed, d.opts), bot = planBot(P.d);
@@ -183,7 +206,7 @@ export function playRun(personaId, scenarioId, seed, opts = {}) {
     if (opts.onRun) opts.onRun(run);
     if (opts.net === false) run.outposts = [];
   }
-  row.won = run.phase === 'won'; row.phase = run.phase; row.jump = run.jump; row.t = Math.round(run.stats.time);
+  row.stops = run.history.filter(h => h.kind).length; row.won = run.phase === 'won'; row.phase = run.phase; row.jump = run.jump; row.t = Math.round(run.stats.time);
   row.cards = run.cards.length; row.cardIds = run.cards.slice(); row.ship = { ...run.ship }; row.fleetEnd = { ...run.fleet }; row.merged = run.stats.merged;
   row.outposts = (run.outposts || []).length; row.runHash = runHash(run);
   if (opts.onRun) opts.onRun(run);

@@ -27,8 +27,8 @@ export const RUN_INVARIANTS = [
     check: (r) => { for (const k of ['ore', 'crystal', 'salvage']) if (!fin(r[k]) || r[k] < 0) return `${k}=${r[k]}`;
       for (const k of ['fighter', 'heavy', 'elite']) if (!fin(r.fleet[k]) || r.fleet[k] < 0) return `fleet.${k}=${r.fleet[k]}`; return ''; } },
   { id: 'run-phase', text: 'Run phase is a known one',
-    check: (r) => (['map', 'duel', 'hangar', 'won', 'lost'].includes(r.phase) ? '' : `phase ${r.phase}`) },
-  { id: 'run-history', text: 'One history entry per finished duel; the jump never runs ahead of it',
+    check: (r) => (['map', 'duel', 'hangar', 'event', 'won', 'lost'].includes(r.phase) ? '' : `phase ${r.phase}`) },
+  { id: 'run-history', text: 'One history entry per finished stop; the jump never runs ahead of it',
     check: (r) => (r.jump > r.history.length ? `jump ${r.jump} but ${r.history.length} duels` : '') },
   { id: 'run-cards', text: 'No card twice in the run, every card exists',
     check: (r) => (new Set(r.cards).size !== r.cards.length ? `cards ${r.cards.join(',')}` : '') },
