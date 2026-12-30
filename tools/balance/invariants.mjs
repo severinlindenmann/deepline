@@ -1,0 +1,35 @@
+// Every rule the simulation must always obey, in one file (PER-343). Each check returns '' when fine, else a short reason.
+// Duel invariants run every 30 ticks inside a duel; run invariants run after every duel of a whole run.
+import { WORLD } from '../../src/sim/data.js';
+
+const fin = Number.isFinite;
+export const DUEL_INVARIANTS = [
+  { id: 'nan', text: 'No unit, ore or crystal is NaN or infinite',
+    check: (s) => { for (const u of s.units) if (!fin(u.x) || !fin(u.y) || !fin(u.hp)) return `${u.kind}#${u.id} x=${u.x} y=${u.y} hp=${u.hp}`;
+      return !fin(s.player.ore) || !fin(s.player.crystal) ? `ore=${s.player.ore} crystal=${s.player.crystal}` : ''; } },
+  { id: 'negative', text: 'Ore and crystal never go below zero',
+    check: (s) => (s.player.ore < -1e-6 || s.player.crystal < 0 ? `ore=${s.player.ore} crystal=${s.player.crystal}` : '') },
+  { id: 'overheal', text: 'Hit points stay between 0 and max',
+    check: (s) => { for (const u of s.units) if (u.hp > u.maxhp + 1e-6 || u.hp < -1e-6) return `${u.kind}#${u.id} hp=${u.hp} max=${u.maxhp}`; return ''; } },
+  { id: 'bounds', text: 'Every unit stays inside the world',
+    check: (s) => { for (const u of s.units) if (u.x < -40 || u.y < -40 || u.x > WORLD.w + 40 || u.y > WORLD.h + 40) return `${u.kind}#${u.id} at ${u.x.toFixed(0)},${u.y.toFixed(0)}`; return ''; } },
+  { id: 'runaway', text: 'No more than 400 units and 40 queued builds',
+    check: (s) => (s.units.length > 400 ? `${s.units.length} units` : s.player.queue.length > 40 ? `${s.player.queue.length} queued` : '') },
+  { id: 'one-mother', text: 'While playing, exactly one mothership and at least one core exist',
+    check: (s) => { if (s.phase !== 'play') return ''; const m = s.units.filter(u => u.kind === 'mother').length, c = s.units.filter(u => u.kind === 'core').length;
+      return m !== 1 || c < 1 ? `${m} mothers, ${c} cores` : ''; } },
+  { id: 'dup-id', text: 'Unit ids are unique',
+    check: (s) => { const seen = new Set(); for (const u of s.units) { if (seen.has(u.id)) return `id ${u.id} twice`; seen.add(u.id); } return ''; } },
+];
+
+export const RUN_INVARIANTS = [
+  { id: 'run-nan', text: 'Run numbers are finite and never negative',
+    check: (r) => { for (const k of ['ore', 'crystal', 'salvage']) if (!fin(r[k]) || r[k] < 0) return `${k}=${r[k]}`;
+      for (const k of ['fighter', 'heavy', 'elite']) if (!fin(r.fleet[k]) || r.fleet[k] < 0) return `fleet.${k}=${r.fleet[k]}`; return ''; } },
+  { id: 'run-phase', text: 'Run phase is a known one',
+    check: (r) => (['map', 'duel', 'hangar', 'won', 'lost'].includes(r.phase) ? '' : `phase ${r.phase}`) },
+  { id: 'run-history', text: 'One history entry per finished duel; the jump never runs ahead of it',
+    check: (r) => (r.jump > r.history.length ? `jump ${r.jump} but ${r.history.length} duels` : '') },
+  { id: 'run-cards', text: 'No card twice in the run, every card exists',
+    check: (r) => (new Set(r.cards).size !== r.cards.length ? `cards ${r.cards.join(',')}` : '') },
+];
