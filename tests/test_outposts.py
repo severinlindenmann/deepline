@@ -48,7 +48,6 @@ def test_old_save_gets_outposts_and_the_map_and_hangar_show_them(g):
     return !!r.migrateRun(run) && run.outposts.length === 0;'''
     assert run_js(g, q) is True
     g.open('play=1&hold=1&dev=1&at=hangar3&fleet=none')
-    g.page.locator('[data-hgstep="2"]').click()
     assert g.page.locator('[data-ob]').count() == 6
     before = g.page.inner_text('#hg-net-flow')
     g.page.locator('[data-ob$=":relay"] >> nth=1').click()
