@@ -107,6 +107,21 @@ def test_music_switch_with_j_and_mood(g):
     assert g.js('window.__dl.sound().mood') == 'boss'
 
 
+def test_music_and_sound_styles(g):
+    g.open('seed=3')
+    s0 = g.js('window.__dl.sound()')
+    assert s0['musicStyle'] == 'classic' and s0['sfxStyle'] == 'classic'
+    seen = {s0['musicStyle']}
+    for _ in range(3):
+        g.key('y'); seen.add(g.js('window.__dl.sound().musicStyle'))
+    assert seen == {'classic', 'synthwave', 'ambient'}, seen
+    assert g.js('window.__dl.sound().musicStyle') == 'classic', 'three presses cycle back'
+    g.key('x')
+    assert g.js('window.__dl.sound().sfxStyle') == 'soft'
+    g.key('x')
+    assert g.js('window.__dl.sound().sfxStyle') == 'classic'
+
+
 def test_sound_switch_with_n(g):
     g.open('seed=3')
     on0 = g.js('window.__dl.sound().on')

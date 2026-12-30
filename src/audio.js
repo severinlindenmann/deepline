@@ -4,12 +4,21 @@
 
 import { kv } from './kv.js';
 
-const KEY = 'deepline.sound', MKEY = 'deepline.music';
+const KEY = 'deepline.sound', MKEY = 'deepline.music', SKEY = 'deepline.mstyle', FKEY = 'deepline.sfxstyle';
+
+// Music styles: tempo, chords (midi), key shift, pad/lead waves, filter, drums on or off.
+export const MUSIC_STYLES = {
+  classic:   { name: 'Classic',   bpm: 96,  chords: [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]], shift: 0,  pad: 'sawtooth', lead: 'square',   cut: 900,  bass: 'triangle', drums: true },
+  synthwave: { name: 'Synthwave', bpm: 112, chords: [[50, 53, 57], [46, 50, 53], [53, 57, 60], [48, 52, 55]], shift: 0,  pad: 'sawtooth', lead: 'sawtooth', cut: 1600, bass: 'sawtooth', drums: true },
+  ambient:   { name: 'Ambient',   bpm: 64,  chords: [[57, 64, 67], [53, 60, 64], [50, 57, 62], [52, 59, 64]], shift: 0,  pad: 'sine',     lead: 'sine',     cut: 1400, bass: 'sine',     drums: false },
+};
+// Sound effect styles: classic = the sharp arcade sounds, soft = rounder waves, quieter, duller noise.
+export const SFX_STYLES = { classic: { name: 'Classic' }, soft: { name: 'Soft' } };
 
 export function makeAudio() {
   let ctx = null, master = null, noiseBuf = null;
-  let muted = false, musicOn = true, musicGain = null, mood = 'calm', nextStep = 0, step16 = 0, timer = 0;
-  const readMuted = () => { muted = kv.get(KEY) === 'off'; musicOn = kv.get(MKEY) !== 'off'; if (master) master.gain.value = muted ? 0 : 0.32; syncMusic(); };
+  let mstyle = 'classic', sfxStyle = 'classic', muted = false, musicOn = true, musicGain = null, mood = 'calm', nextStep = 0, step16 = 0, timer = 0;
+  const readMuted = () => { muted = kv.get(KEY) === 'off'; musicOn = kv.get(MKEY) !== 'off'; const ms = kv.get(SKEY), fs = kv.get(FKEY); if (MUSIC_STYLES[ms]) mstyle = ms; if (SFX_STYLES[fs]) sfxStyle = fs; if (master) master.gain.value = muted ? 0 : 0.32; syncMusic(); };
   const lastAt = {};   // name -> time it last played (keeps many shots from turning into noise)
   const GAP = { shot: 0.045, hit: 0.05, beam: 0.09, deposit: 0.12, explode: 0.03, spawn: 0.15, order: 0.05, mined: 0.2, launch: 0.06 };
 
@@ -30,7 +39,9 @@ export function makeAudio() {
   addEventListener('keydown', unlock, { capture: true });
 
   // one tone: type, start and end frequency, length, loudness, delay
+  const SOFTEN = { square: 'triangle', sawtooth: 'sine' };
   function tone(type, f0, f1, len, vol, at = 0) {
+    if (sfxStyle === 'soft') { type = SOFTEN[type] || type; vol *= 0.8; }
     const t = ctx.currentTime + at, o = ctx.createOscillator(), g = ctx.createGain();
     o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + len);
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
@@ -39,8 +50,8 @@ export function makeAudio() {
   // ---------- background music: a small sequencer, A minor, 4 chords; the mood sets how many layers play ----------
   // calm = menus (pad + soft bass), play = a duel (adds a slow arpeggio), fight = swarm attacking (drums, faster arp),
   // boss = the hive heart (lower, heavier, 16th arpeggio).
-  const BPM = 96, STEP = 60 / BPM / 4;
-  const CHORDS = [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]]; // Am F C G (midi)
+  const MS = () => MUSIC_STYLES[mstyle], STEP_OF = () => 60 / MS().bpm / 4;
+  let STEP = STEP_OF();
   const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
   function mtone(type, f, at, len, vol, cut = 0) {
     const o = ctx.createOscillator(), g = ctx.createGain(); let out = o;
@@ -57,15 +68,16 @@ export function makeAudio() {
     src.connect(f); f.connect(g); g.connect(musicGain); src.start(at, (step16 % 7) * 0.05); src.stop(at + len + 0.02);
   }
   function playStep(i, at) {
-    const bar = Math.floor(i / 16) % 4, k = i % 16, ch = CHORDS[bar], low = mood === 'boss' ? -5 : 0;
+    const bar = Math.floor(i / 16) % 4, k = i % 16, ch = MS().chords[bar], M = MS(), low = mood === 'boss' ? -5 : 0;
     const busy = mood === 'fight' || mood === 'boss';
-    if (k === 0) for (const n of ch) { mtone('sawtooth', hz(n + low), at, STEP * 16, 0.035, 900); mtone('sawtooth', hz(n + low) * 1.006, at, STEP * 16, 0.03, 900); }
-    if (k === 0 || k === 10 || (busy && (k === 6 || k === 8 || k === 14))) mtone('triangle', hz(ch[0] - 24 + low), at, STEP * (busy ? 2 : 4), busy ? 0.22 : 0.16);
+    if (k === 0) for (const n of ch) { mtone(M.pad, hz(n + low), at, STEP * 16, 0.035, M.cut); mtone(M.pad, hz(n + low) * 1.006, at, STEP * 16, 0.03, M.cut); }
+    const pump = mstyle === 'synthwave' && k % 2 === 0;
+    if (k === 0 || k === 10 || pump || (busy && (k === 6 || k === 8 || k === 14))) mtone(M.bass, hz(ch[0] - 24 + low), at, STEP * (busy || pump ? 2 : 4), (busy || pump ? 0.22 : 0.16) * (M.bass === 'sawtooth' ? 0.5 : 1), M.bass === 'sawtooth' ? 500 : 0);
     if (mood !== 'calm') {
       const every = mood === 'boss' ? 1 : busy ? 2 : 4;
-      if (k % every === 0) { const n = ch[(k / every) % 3] + 12 + ((k / every) % 6 >= 3 ? 12 : 0) + low; mtone('square', hz(n), at, STEP * 1.6, busy ? 0.035 : 0.025, 2400); }
+      if (k % every === 0) { const n = ch[(k / every) % 3] + 12 + ((k / every) % 6 >= 3 ? 12 : 0) + low; mtone(M.lead, hz(n), at, STEP * (mstyle === 'ambient' ? 4 : 1.6), (busy ? 0.035 : 0.025) * (mstyle === 'ambient' ? 1.6 : 1), 2400); }
     }
-    if (busy) {
+    if (busy && M.drums) {
       if (k % 8 === 0 || (mood === 'boss' && k % 4 === 0)) { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.setValueAtTime(120, at); o.frequency.exponentialRampToValueAtTime(40, at + 0.15); g.gain.setValueAtTime(0.35, at); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.18); o.connect(g); g.connect(musicGain); o.start(at); o.stop(at + 0.2); }
       if (k % 4 === 2) mnoise(at, 0.05, 0.05, 7000);
       if (k === 12) mnoise(at, 0.15, 0.08, 2500);
@@ -84,9 +96,13 @@ export function makeAudio() {
     if (!on && timer) { clearInterval(timer); timer = 0; }
   }
   function setMood(m) { mood = m; }
+  function cycle(list, cur) { const k = Object.keys(list); return k[(k.indexOf(cur) + 1) % k.length]; }
+  function nextMusicStyle() { mstyle = cycle(MUSIC_STYLES, mstyle); STEP = STEP_OF(); kv.set(SKEY, mstyle); if (ctx) nextStep = ctx.currentTime + 0.1; return MUSIC_STYLES[mstyle].name; }
+  function nextSfxStyle() { sfxStyle = cycle(SFX_STYLES, sfxStyle); kv.set(FKEY, sfxStyle); play('card'); return SFX_STYLES[sfxStyle].name; }
   function toggleMusic() { musicOn = !musicOn; kv.set(MKEY, musicOn ? 'on' : 'off'); syncMusic(); return musicOn; }
 
   function noise(len, vol, cutoff, at = 0, endCut = cutoff) {
+    if (sfxStyle === 'soft') { vol *= 0.6; cutoff *= 0.5; endCut *= 0.5; }
     const t = ctx.currentTime + at, src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
     src.buffer = noiseBuf; src.playbackRate.value = 0.7 + Math.random() * 0.6;
     f.type = 'lowpass'; f.frequency.setValueAtTime(cutoff, t); f.frequency.exponentialRampToValueAtTime(Math.max(60, endCut), t + len);
@@ -144,5 +160,5 @@ export function makeAudio() {
     syncMusic();
     return !muted;
   }
-  return { play, onEvent, toggle, unlock, readMuted, setMood, toggleMusic, get music() { return musicOn; }, get mood() { return mood; }, get on() { return !muted; }, get started() { return !!ctx; } };
+  return { play, onEvent, toggle, unlock, readMuted, setMood, toggleMusic, nextMusicStyle, nextSfxStyle, get musicStyle() { return mstyle; }, get sfxStyle() { return sfxStyle; }, get music() { return musicOn; }, get mood() { return mood; }, get on() { return !muted; }, get started() { return !!ctx; } };
 }
