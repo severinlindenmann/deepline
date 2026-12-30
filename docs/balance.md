@@ -40,3 +40,6 @@ What changed: `CURVE` table (core health, hive ship health, damage, swarm size/g
 starts); hive garrison and `defCap` in duel.js; salvage ore 40+20 per jump became 60+30 per jump. Elite merge still costs 1 crystal (2 made the boss unbeatable).
 Why the old curve fell: three elites from sector 1 killed a sector in 30 s. A garrison forces a build-up before the push; swarms are gentler in the
 long fights so a long fight is not a losing fight.
+
+## Depth audit (PER-332, 30 Dec 2026): economy
+`ECON.minerStep = 5` (miners above four cost 5 ore more each). Before: the plan "8 miners, then fighters" won 80 % of normal runs; after: 50 %. Over the seven shared starts 66 to 49 %. Other plans are unchanged because they never build more than four miners. Details, the whole matrix and the experiments: `docs/depth-audit.md`. The smart bot numbers above (52 %) were measured with the old `runBotChoose`; the persona `smart` (`src/sim/personas.js`) plays closer to a first-time player and wins 20 to 30 % on a normal start.

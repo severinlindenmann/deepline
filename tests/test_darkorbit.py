@@ -249,7 +249,7 @@ def test_veteran_hive_needs_rank_4_and_doubles_xp(g):
     g.js('window.__dl.setPilot(260)')
     assert g.page.is_visible('#hard')
     g.page.click('#hard')
-    assert 'on' in g.page.inner_text('#hard')
+    assert 'Heat 1' in g.page.inner_text('#hard')
     g.page.click('#start')
     r = g.js('window.__dl.run()')
     assert r['hard'] is True and r['rank'] == 4
