@@ -160,6 +160,8 @@ export const CURVE = {
   garrison: [0, 2, 5, 6, 8],   // drones already at the core when the duel starts
   defCap:   [8, 9, 10, 12, 14],  // most drones that guard the core at once
 };
+// No swarm is bigger than this many drones (PER-320: fights on the full map last longer; a stalemate must not grow the hive without end).
+export const WAVE_MAX = 70;
 // Economy and counter-play (PER-332). Every knob is OFF at 0 or 99, so the old game stays the old game until a number is set.
 //  minerStep: each miner above `minerFree` (owned + in the queue) costs this much more ore (scarcity: the economy is an investment).
 //  upkeep: every ship above `supplyFree` cuts what the miners hand in by this share (floor `upkeepFloor`); a merge needs one ship less.
@@ -192,7 +194,7 @@ export const MUTATORS = {
 //  kMax: difficulty tier (CURVE index, 0 = first sector, 2 = third sector of the old act, 3 = boss) of the last fight column; the columns before it step up evenly.
 export const MAPS = {
   classic: { fightCols: 3, size: [2, 2], kMax: 2, bossK: 3 },
-  full:    { fightCols: 6, size: [3, 4], kMax: 3.2, bossK: 4, coreMul: 2.4 },
+  full:    { fightCols: 6, size: [3, 4], kMax: 3.0, bossK: 4, coreMul: 2.4 },
   quick:   { fightCols: 2, size: [3, 3], kMax: 0.7, bossK: 1.4, coreMul: 1.3 },
 };
 // Node types on the map. 'unknown' turns into one of UNKNOWN_ODDS when you pick it.

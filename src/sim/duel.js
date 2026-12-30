@@ -4,7 +4,7 @@ import { makeRng } from './rng.js';
 import { sin, cos, atan2, hypot } from './dmath.js';
 import { autoThink, AUTO_KEYS } from './auto.js';
 import { aiThink } from './ai.js';
-import { UNITS, MERGES, AUTO, OVERDRIVE, LEVELS, WORLD, CARDS, COMBAT, REPAIR, REPAIR_DRONE, RALLY, FORMATIONS, FORMATION_KEYS, ELITES, AI, ECON, FIELD_UPGRADES, FIELD_STEP } from './data.js';
+import { UNITS, MERGES, AUTO, OVERDRIVE, LEVELS, WORLD, CARDS, COMBAT, REPAIR, REPAIR_DRONE, RALLY, FORMATIONS, FORMATION_KEYS, ELITES, AI, ECON, FIELD_UPGRADES, FIELD_STEP, WAVE_MAX } from './data.js';
 
 export const DT = 1 / 60;
 const FIGHTERS = ['fighter', 'heavy', 'elite'];
@@ -260,7 +260,7 @@ export function step(s) {
     H.waveT -= DT;
     if (H.waveT <= 0) {
       H.waves++; H.waveT = L.hive.waveEvery;
-      const n = Math.round(H.waveSize); H.waveSize *= L.hive.waveGrow;
+      const n = Math.round(H.waveSize); H.waveSize = Math.min(WAVE_MAX, H.waveSize * L.hive.waveGrow);
       const idle = s.units.filter(u => u.kind === 'drone' && !u.wave);
       const adapt = L.adaptViolet ? adaptation(s) : 0;
       for (let i = 0; i < n; i++) { const d = idle[i] || spawnDrone(s, core); d.wave = true; if (adapt && !d.elite && s.rng.next() < adapt) makeElite(d, 2); }
