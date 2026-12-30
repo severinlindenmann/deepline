@@ -30,6 +30,7 @@ URL switches: `?play=1` skip the title and take the safest first sector, `?map=1
 uv run --with playwright python tools/dl.py e2e             # all end-to-end tests in headless Brave
 uv run --with playwright python tools/dl.py sim --bot smart # balance runs of the first duel, no drawing
 uv run --with playwright python tools/dl.py sim --run --bot smart --seeds 1-20 [--ai 0|1|2] # whole runs (--ai: the bot buys the AI chip to this level and answers wishes): map, 3 duels, hangars, boss
+uv run --with playwright python tools/dl.py personas --personas all --scenarios all --seeds 1-40 [--tweak "ECON.minerStep=8"] [--out m.json] # persona x scenario matrix and the dominant-strategy line (docs/depth-audit.md)
 uv run --with playwright python tools/dl.py shot out.png --query "play=1&bot=smart" --at 60 --wait 2000
 ```
 

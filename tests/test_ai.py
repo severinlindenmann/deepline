@@ -101,4 +101,4 @@ def test_wish_screen_in_hangar_blocks_leaving_until_answered(g):
 def test_old_save_without_ai_is_migrated(g):
     q = '''const r = await import('/src/sim/run.js'); const o = r.newRun(1); delete o.ai; delete o.wishMods; delete o.wish; delete o.wishLeft; o.v = 3;
     const m = r.migrateRun(o); return { v: m.v, ai: !!m.ai, mods: Array.isArray(m.wishMods) };'''
-    assert run_js(g, q) == {'v': 5, 'ai': True, 'mods': True}
+    assert run_js(g, q) == {'v': 6, 'ai': True, 'mods': True}

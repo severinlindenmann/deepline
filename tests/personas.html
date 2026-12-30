@@ -1,0 +1,22 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Deepline persona matrix</title>
+<body>
+<pre id="out">running</pre>
+<script type="module">
+// Persona x scenario matrix over whole runs, no drawing (PER-332).
+// URL: personas.html?personas=spam,smart&scenarios=standard,rich&seeds=1-40&tweak=ECON.minerStep=10   ("all" = every one; "main" = the non-ablation personas)
+import { PERSONAS, SCENARIOS, playRun, summarize } from '../src/sim/personas.js';
+const q = new URLSearchParams(location.search);
+const pick = (key, all, main) => { const v = q.get(key) || 'main'; return v === 'all' ? Object.keys(all) : v === 'main' ? main : v.split(','); };
+const personas = pick('personas', PERSONAS, Object.keys(PERSONAS).filter(k => !PERSONAS[k].ablate));
+const scenarios = pick('scenarios', SCENARIOS, Object.keys(SCENARIOS));
+const [a, b] = (q.get('seeds') || '1-10').split('-').map(Number);
+// tweak=ECON.minerStep=10;UNITS.fighter.cost=30 : set numbers of data.js before the run (experiments, nothing is saved)
+const D = await import('../src/sim/data.js');
+for (const t of (q.get('tweak') || '').split(';').filter(Boolean)) { const [path, val] = t.split('='), keys = path.split('.'); let o = D; for (const k of keys.slice(0, -1)) o = o[k]; o[keys[keys.length - 1]] = JSON.parse(val); }
+const t0 = performance.now(), rows = [];
+for (const p of personas) for (const sc of scenarios) for (let seed = a; seed <= (b || a); seed++) rows.push(playRun(p, sc, seed, { net: q.get('net') !== 'off' }));
+window.__result = { personas, scenarios, seeds: [a, b || a], ms: Math.round(performance.now() - t0), ...summarize(rows), rows: q.get('rows') === '1' ? rows : undefined };
+document.getElementById('out').textContent = JSON.stringify(window.__result.personas, null, 1);
+</script>

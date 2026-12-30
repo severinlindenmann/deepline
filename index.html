@@ -94,8 +94,8 @@
   .pilot b.rk { font-size: 15px; color: var(--gold); letter-spacing: .06em; text-transform: uppercase; }
   .pilot .bar { margin: 5px 0 4px; height: 4px; } .pilot .bar > i { background: var(--gold); }
   .pilot small { color: var(--dim); display: block; }
-  #hard { all: unset; cursor: pointer; margin-top: 6px; font: 600 11px var(--mono); padding: 3px 8px; border: 1px solid var(--line2); color: var(--dim); display: inline-block; }
-  #hard.on { border-color: var(--red); color: var(--pink); } #hard[hidden] { display: none; }
+  #hard, #mut { all: unset; cursor: pointer; margin-top: 6px; font: 600 11px var(--mono); padding: 3px 8px; border: 1px solid var(--line2); color: var(--dim); display: inline-block; }
+  #hard.on, #mut.on { border-color: var(--red); color: var(--pink); } #hard[hidden], #mut[hidden] { display: none; } #mut { margin-left: 6px; }
   .rankup { margin: 12px auto 0; max-width: 440px; color: var(--gold); font-size: 12px; }
   @keyframes nope { 25% { transform: translateX(-3px); border-color: var(--red); } 75% { transform: translateX(3px); } }
   #actions .act { min-width: 112px; } #b-od { min-width: 128px; }
@@ -688,7 +688,7 @@
       <div class="chips2"><button class="act" id="b-fighter"><b>Build</b><small>25 ore</small><kbd>F</kbd></button><button class="act" id="b-merge"><b>Merge</b><small id="merge-what">need 2 of a kind</small><kbd>M</kbd></button></div></div>
     <div class="grp" id="g-miners"><div class="gt">Miners</div>
       <div class="cnt"><span class="mk"><img id="i-miner" alt=""><b id="miners">2</b><small>mining</small></span></div>
-      <div class="chips2"><button class="act" id="b-miner"><b>Build</b><small>30 ore</small><kbd>B</kbd></button><button class="act" id="b-recall"><b id="recall-what">Recall miners</b><small id="recall-sub">home, repair field</small><kbd>R</kbd></button></div></div>
+      <div class="chips2"><button class="act" id="b-miner"><b>Build</b><small id="miner-cost">30 ore</small><kbd>B</kbd></button><button class="act" id="b-recall"><b id="recall-what">Recall miners</b><small id="recall-sub">home, repair field</small><kbd>R</kbd></button></div></div>
     <button class="act grp" id="b-od" title="Overdrive: your ships fly faster and fire twice as fast for 6 seconds. Use it when enemies are near."><span class="ring" id="od-ring"><span></span></span><b>Overdrive</b><small id="od-sub">charging</small><kbd>Space</kbd></button>
     <div class="grp" id="formbox"><div class="gt">Formation</div><div class="row">
       <button class="fm" data-form="wall" title="Wall: line abreast, takes less damage"><svg viewBox="-1 -1 14 18" width="22" height="28" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M5 1h2v2H5zM5 5h2v2H5zM5 9h2v2H5zM5 13h2v2H5z"/></svg><b>Wall</b><kbd>1</kbd></button>
@@ -713,7 +713,8 @@
     </div>
     <div class="cta"><button class="go" id="start">Launch</button> <button class="go alt" id="continue" hidden>Continue run</button> <button class="go alt" id="vs-go" hidden>Live duel</button></div>
     <div class="pilot" id="pilot"><div class="row"><span>Pilot rank <b class="rk" id="pilot-rank">Cadet</b></span><span id="pilot-xp"></span></div><div class="bar"><i id="pilot-bar"></i></div><small id="pilot-next"></small></div>
-    <button id="hard" hidden>Veteran hive: off</button>
+    <button id="hard" hidden>Harder run: off</button>
+    <button id="mut" hidden>Handicap: none</button>
     <details class="keyfold"><summary>Controls</summary>
       <div class="keys"><span><kbd>F</kbd>fighter</span><span><kbd>B</kbd>miner</span><span><kbd>M</kbd>merge</span><span><kbd>R</kbd>miners home</span><span><kbd>1 2 3</kbd>formation</span><span><kbd>A</kbd>autopilot</span><span><kbd>Space</kbd>overdrive</span><span><kbd>Click</kbd>send fleet</span><span><kbd>N</kbd>sound</span><span><kbd>J</kbd>music</span><span><kbd>Y</kbd>music style</span><span><kbd>X</kbd>sound style</span></div>
     </details>
@@ -770,7 +771,8 @@
     <div class="sub">Act clear</div><h2>The hive heart is dead</h2><div class="rule gold"></div><div class="end-fleet" id="won-fleet"></div>
     <div class="stats" id="won-stats"></div><div class="rankup" id="won-rank"></div>
     <div class="lbl" style="margin-top:16px">Your cards</div><div id="won-cards" class="chips"></div>
-    <button class="go" data-again>New run</button>
+    <p class="tip" id="won-hard-text" hidden></p>
+    <button class="go" id="won-harder" hidden>Again, harder</button> <button class="go alt" data-again>New run</button>
   </div>
 </div>
 <div class="screen lost" data-screen="runlost" hidden>

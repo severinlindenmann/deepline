@@ -1,10 +1,10 @@
 // One run (an act): galaxy map, 3 duels, hangar and a card after each, then the boss. Pure: plain data in, plain data out,
 // so it can be saved as JSON after each sector. Randomness only from seeded generators, never Math.random.
 import { makeRng } from './rng.js';
-import { UNITS, MERGES, CARDS, TRAITS, ACT, SECTOR_NAMES, BOSS_NAME, SHIP_PARTS, SALVAGE, sectorLevel, AI, AI_WISHES, OUTPOST } from './data.js';
+import { UNITS, MERGES, CARDS, TRAITS, MUTATORS, HEAT, ACT, SECTOR_NAMES, BOSS_NAME, SHIP_PARTS, SALVAGE, sectorLevel, AI, AI_WISHES, OUTPOST } from './data.js';
 import { isFighter } from './duel.js';
 
-export const RUN_VERSION = 5;
+export const RUN_VERSION = 6;
 // Older saves are brought up to date instead of being thrown away.
 export function migrateRun(r) {
   if (!r || typeof r !== 'object') return null;
@@ -12,11 +12,15 @@ export function migrateRun(r) {
   if (r.v === 2) { r.formation = 'wall'; r.rank = 1; r.hard = false; r.xpGained = 0; r.v = 3; }
   if (r.v === 3) { r.ai = { sulk: 0, granted: 0, refused: 0, deals: 0, asked: [] }; r.wish = ''; r.wishLeft = 0; r.wishMods = []; r.v = 4; }
   if (r.v === 4) { r.outposts = []; r.v = 5; }
+  if (r.v === 5) { r.heat = r.hard ? 1 : 0; r.mutator = ''; r.v = 6; }
   return r.v === RUN_VERSION ? r : null;
 }
 const FLEET_KINDS = ['fighter', 'heavy', 'elite'];
 
-export function newRun(seed, rank = 1, hard = false) {
+// heat: 0 normal, 1 to 5 the Heat ladder (true = 1, the old Veteran hive); mutator: the handicap chosen for a harder run (MUTATORS id)
+export function newRun(seed, rank = 1, heat = 0, mutator = '') {
+  heat = Math.max(0, Math.min(HEAT.length - 1, heat === true ? 1 : heat | 0));
+  if (heat < 1 || !MUTATORS[mutator]) mutator = '';
   const r = makeRng(seed * 7919 + 13);
   const names = [...SECTOR_NAMES];
   const traits = Object.keys(TRAITS);
@@ -32,7 +36,7 @@ export function newRun(seed, rank = 1, hard = false) {
   }
   cols.push([{ id: `c${ACT.duels + 1}n0`, col: ACT.duels + 1, idx: 0, name: BOSS_NAME, trait: null, boss: true, seed: seed * 101 + 99 }]);
   return {
-    v: RUN_VERSION, seed, rank, hard: !!hard && rank >= 4, formation: 'wall', xpGained: 0, phase: 'map', jump: 0, nodeId: '', map: cols,
+    v: RUN_VERSION, seed, rank, hard: heat > 0, heat, mutator, formation: 'wall', xpGained: 0, phase: 'map', jump: 0, nodeId: '', map: cols,
     fleet: { fighter: 0, heavy: 0, elite: 0 }, crystal: 0, ore: 0, salvage: 0, ship: { laser: 0, hull: 0, field: 0, ai: 0 }, ai: { sulk: 0, granted: 0, refused: 0, deals: 0, asked: [] }, wish: '', wishLeft: 0, wishMods: [], outposts: [], cards: [], auto: { build: false, merge: false, attack: false, recall: false }, offer: [], offerPicked: true,
     stats: { duels: 0, kills: 0, lost: 0, merged: 0, time: 0, ore: 0 }, history: [],
   };
@@ -89,7 +93,7 @@ export const cleanGhost = (g) => (g && g.fleet && ['fighter', 'heavy', 'elite'].
 // What the duel needs from the run.
 export function duelSetup(run) {
   const n = currentNode(run);
-  return { level: sectorLevel(n, run.jump + 1, run.hard), seed: n.seed, opts: { auto: { ...(run.auto || {}) }, formation: run.formation || 'wall', fleet: { ...run.fleet }, crystal: run.crystal, ghost: ghostFor(run, n), mods: { ...mergeMods(run.cards, run.ship, run.wishMods), outFlow: outpostFlow(run), ...((run.ai || {}).sulk > 0 && (run.ship.ai || 0) >= 1 ? { aiSlow: AI.sulk } : {}) } } };
+  return { level: sectorLevel(n, run.jump + 1, run.heat || 0), seed: n.seed, opts: { auto: { ...(run.auto || {}) }, formation: run.formation || 'wall', fleet: { ...run.fleet }, crystal: run.crystal, ghost: ghostFor(run, n), mods: { ...mergeMods(run.cards, run.ship, [...run.wishMods, ...(MUTATORS[run.mutator] ? [MUTATORS[run.mutator].mods] : [])]), outFlow: outpostFlow(run), ...((run.ai || {}).sulk > 0 && (run.ship.ai || 0) >= 1 ? { aiSlow: AI.sulk } : {}) } } };
 }
 
 // Take the result of a finished duel into the run (call once, when the duel phase is won or lost).
@@ -102,7 +106,7 @@ export function finishDuel(run, s) {
   if (s.phase !== 'won') { run.phase = 'lost'; return run; }
   const fleet = { fighter: 0, heavy: 0, elite: 0 };
   for (const u of s.units) if (u.side === 0 && isFighter(u)) fleet[u.kind]++;
-  run.salvage = SALVAGE.base + SALVAGE.perJump * run.jump;
+  run.salvage = (MUTATORS[run.mutator] || {}).noSalvage ? 0 : SALVAGE.base + SALVAGE.perJump * run.jump;
   run.auto = { ...s.player.auto }; run.formation = s.player.formation;
   run.fleet = fleet; run.crystal = s.player.crystal; run.ore = s.player.ore + run.salvage;
   run.outposts = run.outposts || [];

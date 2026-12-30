@@ -1,0 +1,202 @@
+// Personas and scenarios (PER-332): many kinds of players, each with one fixed plan, played over whole runs in many starting
+// situations. Pure: no DOM, no Math.random. Used by tests/personas.html (the matrix), tools/dl.py `personas` and the e2e test.
+// A persona never adapts: it plays the same plan in every scenario, so a plan that wins above 70 % everywhere is a dominant strategy.
+import { hypot } from './dmath.js';
+import { createDuel, step, command, summary, mergeOptions, buildCost } from './duel.js';
+import { UNITS } from './data.js';
+import { newRun, duelSetup, finishDuel, availableNodes, chooseNode, hangarUpgrade, hangarMerge, hangarBuild, pickCard, leaveHangar,
+  answerWish, wishCost, setOutpost, aiLevel, hangarAuto } from './run.js';
+
+// ---------- the duel plan of a persona ----------
+// o: think (seconds between decisions), miners (wanted), minersFirst, merge, attackPower, keepAttack, ring (defend home), forms (Wall/Spear),
+//    od (Overdrive), recall (miners shelter), auto (autopilot keys, 'all' or ''), rush (fighters at the core at once), idle (does nothing)
+function planBot(o) {
+  let nextThink = 0, attacking = false, autoOn = false;
+  return (s) => {
+    const cmds = [];
+    if (o.auto && !autoOn) { autoOn = true; cmds.push({ type: 'auto', key: o.auto, on: true }); }
+    if (s.t < nextThink) return cmds;
+    nextThink = s.t + (o.think || 0.5);
+    if (o.idle) return cmds;
+    const m = summary(s);
+    const mother = s.units.find(u => u.kind === 'mother');
+    if (!mother || s.phase !== 'play') return cmds;
+    if (o.od && m.overdrive >= 100 && m.odLeft <= 0 && s.units.some(u => u.kind === 'drone' && u.wave)) cmds.push({ type: 'overdrive' });
+    if (o.auto === 'all') return cmds; // the autopilot builds, merges, attacks and recalls
+    if (o.rush) {
+      const core = s.units.find(u => u.kind === 'core');
+      if (m.ore >= 25) cmds.push({ type: 'build', kind: 'fighter' });
+      if (core) cmds.push({ type: 'order', x: core.x, y: core.y });
+      return cmds;
+    }
+    const wanted = o.miners ?? 4;
+    if (m.miners + m.queue.filter(k => k === 'miner').length < wanted && m.ore >= buildCost(s, 'miner') && m.queue.length === 0) cmds.push({ type: 'build', kind: 'miner' });
+    else if (m.ore >= UNITS.fighter.cost && m.queue.length < 2 && (!o.minersFirst || m.miners >= wanted)) cmds.push({ type: 'build', kind: 'fighter' });
+    if (o.merge !== false && mergeOptions(s).length) cmds.push({ type: 'merge' });
+    const threat = s.units.filter(u => u.side === 1 && u.kind === 'drone' && hypot(u.x - mother.x, u.y - mother.y) < 130).length;
+    const need = o.attackPower ?? 16;
+    if (o.ring && threat >= 3) {
+      cmds.push({ type: 'order', x: mother.x + 40, y: mother.y });
+      if (s.player.formation !== 'ring') cmds.push({ type: 'formation', key: 'ring' });
+      attacking = false;
+    } else if (m.power >= need || (attacking && m.power >= (o.keepAttack ?? 8))) {
+      if (o.forms) {
+        const f = s.player.odLeft > 0 ? 'spear' : 'wall';
+        if (s.player.formation !== f) cmds.push({ type: 'formation', key: f });
+      }
+      attacking = true;
+      const harv = s.units.find(u => u.kind === 'harvester');
+      const spine = s.units.find(u => u.kind === 'spine');
+      const core = s.units.find(u => u.kind === 'core');
+      const t = harv && m.t < 200 ? harv : spine || core;
+      if (t && m.order.targetId !== t.id) cmds.push({ type: 'order', x: t.x, y: t.y });
+    } else if (attacking) {
+      attacking = false;
+      cmds.push({ type: 'order', x: mother.x + 40, y: mother.y });
+      if (o.ring) cmds.push({ type: 'formation', key: 'ring' });
+    }
+    if (o.recall) {
+      const miners = s.units.filter(u => u.kind === 'miner');
+      const danger = s.units.some(d => d.kind === 'drone' && d.wave && miners.some(x => hypot(x.x - d.x, x.y - d.y) < 80));
+      if (danger !== s.player.recall) cmds.push({ type: 'retreat' });
+    }
+    return cmds;
+  };
+}
+
+// ---------- the hangar and map plan ----------
+// h: parts (order of mothership parts to buy), build (spend the rest on fighters), merge, cards ('first' | 'best' | 'last'),
+//    ai (chip level to buy), wish ('no' | 'smart'), relay (outposts as Relay), auto (one-click hangar), keep (ore kept back for wishes)
+const BEST_CARDS = ['chain', 'plate', 'salvage', 'twin', 'charge', 'hull', 'miner', 'cache', 'vein', 'quick', 'glass', 'iron'];
+function hangarPlan(run, h) {
+  if (h.relay) for (const o of run.outposts || []) setOutpost(run, o.id, 'relay');
+  if (h.auto) hangarAuto(run);
+  else {
+    if (h.ai) while (aiLevel(run) < h.ai && hangarUpgrade(run, 'ai'));
+    for (const p of h.parts || []) hangarUpgrade(run, p);
+  }
+  while (run.wish) {
+    const keep = h.keep ?? 50, left = (c) => run.ore - (c.ore || 0);
+    if (h.wish === 'smart' && left(wishCost(run, run.wish)) >= keep && answerWish(run, 'yes')) continue;
+    if (h.wish === 'smart' && left(wishCost(run, run.wish, true)) >= keep && answerWish(run, 'deal')) continue;
+    answerWish(run, 'no');
+  }
+  if (h.merge !== false) while (hangarMerge(run));
+  if (h.build !== false) while (hangarBuild(run));
+  const order = h.cards === 'last' ? [...BEST_CARDS].reverse() : BEST_CARDS;
+  let pick = 0;
+  if (h.cards !== 'first') pick = run.offer.reduce((b, id, k) => { const a = order.indexOf(id), c = order.indexOf(run.offer[b]); return (a < 0 ? 99 : a) < (c < 0 ? 99 : c) ? k : b; }, 0);
+  pickCard(run, pick);
+  if (h.merge !== false) while (hangarMerge(run));
+  leaveHangar(run);
+}
+// m: trait preference order (first one that is offered wins), or 'first'
+function mapPlan(run, m) {
+  const a = availableNodes(run);
+  if (!a.length) return;
+  let n = a[0];
+  if (Array.isArray(m)) for (const t of [...m].reverse()) n = a.find(x => x.trait === t) || n;
+  chooseNode(run, n.id);
+}
+
+// ---------- personas ----------
+const SMART = { think: 0.5, miners: 4, merge: true, attackPower: 16, keepAttack: 8, ring: true, forms: true, od: true, recall: true };
+const SMART_H = { parts: ['field', 'laser', 'hull'], build: true, merge: true, cards: 'best', wish: 'no' };
+// Every persona: d = duel plan, h = hangar plan, m = map plan (trait order). `note` says in plain words what it does.
+export const PERSONAS = {
+  smart:        { note: 'Reference: a decent first-time player who follows the hints', d: SMART, h: SMART_H, m: ['rich'] },
+  spam:         { note: 'Builder then fighters: 4 miners, then only fighters, attack at 16 power, nothing else', d: { think: 0.5, miners: 4, minersFirst: true, merge: true, attackPower: 16, keepAttack: 8 }, h: { parts: [], build: true, merge: true, cards: 'first' }, m: 'first' },
+  spamBig:      { note: 'Builder then fighters, waits for a big fleet (power 30) before it attacks', d: { think: 0.5, miners: 5, minersFirst: true, merge: true, attackPower: 30, keepAttack: 14 }, h: { parts: [], build: true, merge: true, cards: 'first' }, m: 'first' },
+  allMiner:     { note: 'Economy first: 8 miners, then fighters', d: { ...SMART, miners: 8, minersFirst: true }, h: SMART_H, m: ['rich'] },
+  noMerge:      { note: 'Never merges (duel or hangar)', d: { ...SMART, merge: false }, h: { ...SMART_H, merge: false }, m: ['rich'] },
+  mergeOnly:    { note: 'Waits for merges: attacks only with a big merged fleet, no hangar fighters', d: { ...SMART, attackPower: 24, keepAttack: 12 }, h: { ...SMART_H, build: false }, m: ['rich'] },
+  idle:         { note: 'Autopilot on, never clicks again; hangar by one click', d: { auto: 'all' }, h: { auto: true, cards: 'first' }, m: 'first' },
+  boost:        { note: 'Autopilot plus Overdrive when ready', d: { auto: 'all', od: true }, h: { auto: true, cards: 'best' }, m: ['rich'] },
+  rush:         { note: 'Fighters at the core from second one, no merging', d: { rush: true }, h: { parts: [], build: true, merge: false, cards: 'first' }, m: 'first' },
+  careful:      { note: 'Turtle: big fleet before any attack, Ring at home, all mothership parts', d: { ...SMART, attackPower: 40, keepAttack: 20 }, h: { parts: ['hull', 'field', 'laser'], build: true, merge: true, cards: 'best', wish: 'no' }, m: ['quiet', 'rich'] },
+  hoarder:      { note: 'Card hoarder: ore into mothership parts and AI chip, no hangar fighters, Nest sectors for 4 cards', d: SMART, h: { parts: ['field', 'laser', 'hull'], ai: 2, build: false, merge: true, cards: 'best', wish: 'smart' }, m: ['nest', 'rich'] },
+  bossFirst:    { note: 'Always takes the hardest sector (Nest)', d: SMART, h: SMART_H, m: ['nest'] },
+  quietOnly:    { note: 'Always the safe thin sector', d: SMART, h: SMART_H, m: ['quiet'] },
+  phone:        { note: 'Phone tapper: decides every 4 s, no formations, no Overdrive', d: { ...SMART, think: 4, forms: false, od: false }, h: SMART_H, m: 'first' },
+  partsFirst:   { note: 'Ore into mothership parts first (laser, hull, field), then fighters', d: SMART, h: { parts: ['laser', 'hull', 'field'], build: true, merge: true, cards: 'best', wish: 'no' }, m: ['rich'] },
+  aiChip:       { note: 'Buys the AI chip first, says yes to wishes while ore lasts', d: SMART, h: { parts: ['field', 'laser', 'hull'], ai: 2, build: true, merge: true, cards: 'best', wish: 'smart' }, m: ['rich'] },
+  relay:        { note: 'Smart, outposts set to Relay', d: SMART, h: { ...SMART_H, relay: true }, m: ['rich'] },
+  passive:      { note: 'Does nothing', d: { idle: true }, h: { parts: [], build: false, merge: false, cards: 'first' }, m: 'first' },
+  // ablations of smart: remove one decision and see what changes (a decision that changes nothing is not a decision)
+  'no-parts':     { ablate: 'mothership parts', note: 'smart without mothership parts', d: SMART, h: { ...SMART_H, parts: [] }, m: ['rich'] },
+  'no-cards':     { ablate: 'card choice', note: 'smart always takes the first card offered', d: SMART, h: { ...SMART_H, cards: 'first' }, m: ['rich'] },
+  'bad-cards':    { ablate: 'card choice (worst)', note: 'smart takes the worst card', d: SMART, h: { ...SMART_H, cards: 'last' }, m: ['rich'] },
+  'no-map':       { ablate: 'map choice', note: 'smart takes the first sector of every column', d: SMART, h: SMART_H, m: 'first' },
+  'no-formation': { ablate: 'formations', note: 'smart never changes formation', d: { ...SMART, forms: false, ring: false }, h: SMART_H, m: ['rich'] },
+  'no-overdrive': { ablate: 'Overdrive', note: 'smart never uses Overdrive', d: { ...SMART, od: false }, h: SMART_H, m: ['rich'] },
+  'no-recall':    { ablate: 'miner recall', note: 'smart never recalls the miners', d: { ...SMART, recall: false }, h: SMART_H, m: ['rich'] },
+  'no-hangar-build': { ablate: 'hangar fighters', note: 'smart does not spend ore on fighters in the hangar', d: SMART, h: { ...SMART_H, build: false }, m: ['rich'] },
+  'miners-6':     { ablate: 'miner count', note: 'smart with 6 miners first', d: { ...SMART, miners: 6, minersFirst: true }, h: SMART_H, m: ['rich'] },
+  'miners-10':    { ablate: 'miner count', note: 'smart with 10 miners first', d: { ...SMART, miners: 10, minersFirst: true }, h: SMART_H, m: ['rich'] },
+  'miners-12':    { ablate: 'miner count', note: 'smart with 12 miners first', d: { ...SMART, miners: 12, minersFirst: true }, h: SMART_H, m: ['rich'] },
+  'miners-16':    { ablate: 'miner count', note: 'smart with 16 miners first', d: { ...SMART, miners: 16, minersFirst: true }, h: SMART_H, m: ['rich'] },
+  slow:           { ablate: 'reaction speed', note: 'smart decides only every 3 s', d: { ...SMART, think: 3 }, h: SMART_H, m: ['rich'] },
+};
+
+// ---------- scenarios: different starting situations ----------
+// fix(run) changes a fresh run. Numbers go through the same mods as cards and wishes (mergeMods), nothing is hard-coded in the sim.
+export const SCENARIOS = {
+  standard:  { note: 'The normal start', fix: () => {} },
+  rich:      { note: 'Rich start: Ore cache + Extra miners', fix: (r) => { r.cards.push('cache', 'miner'); } },
+  bulwark:   { note: 'Bulwark mothership: hull 2, laser 1, Reinforced hull', fix: (r) => { r.ship.hull = 2; r.ship.laser = 1; r.cards.push('hull'); } },
+  veteran:   { note: 'Veteran fleet: 6 fighters, 1 heavy, 1 crystal, Heavy plating', fix: (r) => { r.fleet = { fighter: 6, heavy: 1, elite: 0 }; r.crystal = 1; r.cards.push('plate'); } },
+  heat1:     { note: 'Heat 1: the hive rules of the Heat ladder up to 1', fix: (r) => { r.hard = true; r.heat = 1; } },
+  heat2:     { note: 'Heat 2: the hive rules of the Heat ladder up to 2', fix: (r) => { r.hard = true; r.heat = 2; } },
+  heat3:     { note: 'Heat 3: the hive rules of the Heat ladder up to 3', fix: (r) => { r.hard = true; r.heat = 3; } },
+  heat4:     { note: 'Heat 4: the hive rules of the Heat ladder up to 4', fix: (r) => { r.hard = true; r.heat = 4; } },
+  heat5:     { note: 'Heat 5: the hive rules of the Heat ladder up to 5', fix: (r) => { r.hard = true; r.heat = 5; } },
+  scarce:    { note: 'Scarce start: 30 ore less in every duel', fix: (r) => { r.wishMods.push({ ore: -30 }); } },
+  nestRoad:  { note: 'Every sector is a Nest (strong hive, 4 cards)', fix: (r) => { for (const col of r.map) for (const n of col) if (!n.boss) n.trait = 'nest'; } },
+  quietRoad: { note: 'Every sector is Quiet (thin ore, weak hive)', fix: (r) => { for (const col of r.map) for (const n of col) if (!n.boss) n.trait = 'quiet'; } },
+};
+
+// ---------- one whole run ----------
+// Returns one row: result, run time (game seconds of duels), ore spent, clicks, and the fights.
+export function playRun(personaId, scenarioId, seed, opts = {}) {
+  const P = PERSONAS[personaId], S = SCENARIOS[scenarioId];
+  const run = newRun(seed); S.fix(run);
+  if (opts.fix) opts.fix(run);
+  const max = opts.max || 600, row = { persona: personaId, scenario: scenarioId, seed, fights: [], clicks: 0, spent: 0, hangarSpent: 0, fleetPeak: 0 };
+  let guard = 0;
+  while ((run.phase === 'map' || run.phase === 'hangar' || run.phase === 'duel') && guard++ < 30) {
+    if (run.phase === 'map') { mapPlan(run, P.m); continue; }
+    if (run.phase === 'hangar') { const before = run.ore; hangarPlan(run, P.h); row.hangarSpent += Math.max(0, before - run.ore); continue; }
+    const d = duelSetup(run), s = createDuel(d.level, d.seed, d.opts), bot = planBot(P.d);
+    row.fleetPeak = Math.max(row.fleetPeak, run.fleet.fighter + run.fleet.heavy + run.fleet.elite);
+    while (s.phase === 'play' && s.t < max) { for (const c of bot(s)) command(s, c); step(s); }
+    if (s.phase === 'play') s.phase = 'lost';
+    for (const c of s.log) if (c.type === 'build') row.spent += c.kind === 'miner' ? UNITS.miner.cost : UNITS[c.kind].cost;
+    row.clicks += s.log.length;
+    row.fights.push({ name: run.map.flat().find(n => n.id === run.nodeId).name, trait: d.level.trait, won: s.phase === 'won', t: Math.round(s.t), lost: s.player.stats.lost });
+    finishDuel(run, s);
+    if (opts.net === false) run.outposts = [];
+  }
+  row.won = run.phase === 'won'; row.phase = run.phase; row.jump = run.jump; row.t = Math.round(run.stats.time);
+  row.cards = run.cards.length;
+  return row;
+}
+
+// ---------- the matrix and the dominant-strategy report ----------
+export function summarize(rows) {
+  const by = {}, personas = {};
+  for (const r of rows) { (by[`${r.persona}|${r.scenario}`] ||= []).push(r); (personas[r.persona] ||= []).push(r); }
+  const cell = (list) => {
+    const won = list.filter(r => r.won), n = list.length;
+    const avg = (f) => Math.round(list.reduce((a, r) => a + f(r), 0) / n);
+    return { n, wins: won.length, rate: +(won.length / n).toFixed(3), avgT: avg(r => r.t),
+      winT: won.length ? Math.round(won.reduce((a, r) => a + r.t, 0) / won.length) : null,
+      spent: avg(r => r.spent + r.hangarSpent), clicks: avg(r => r.clicks), jump: +(list.reduce((a, r) => a + r.jump, 0) / n).toFixed(2) };
+  };
+  const cells = {}; for (const [k, l] of Object.entries(by)) cells[k] = cell(l);
+  const per = {};
+  for (const [p, l] of Object.entries(personas)) {
+    const sc = [...new Set(l.map(r => r.scenario))], rates = sc.map(s => cells[`${p}|${s}`].rate);
+    per[p] = { ...cell(l), scenarios: sc.length, above70: rates.filter(x => x > 0.7).length, min: Math.min(...rates), max: Math.max(...rates) };
+  }
+  return { cells, personas: per };
+}

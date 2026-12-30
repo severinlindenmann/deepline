@@ -144,22 +144,51 @@ export const CURVE = {
   garrison: [0, 2, 5, 6],   // drones already at the core when the duel starts
   defCap:   [8, 9, 10, 12],  // most drones that guard the core at once
 };
+// Economy and counter-play (PER-332). Every knob is OFF at 0 or 99, so the old game stays the old game until a number is set.
+//  minerStep: each miner above `minerFree` (owned + in the queue) costs this much more ore (scarcity: the economy is an investment).
+//  upkeep: every ship above `supplyFree` cuts what the miners hand in by this share (floor `upkeepFloor`); a merge needs one ship less.
+//  armor: by jump, flat damage taken off every hit on a hive drone (a hit does at least 1): small guns lose to armour, big guns pierce.
+//  adaptShare/adaptMin/adaptViolet: when one ship type is at least adaptShare of the fleet (and the fleet at least adaptMin ships), each drone of
+//  the next swarm turns violet (shielded, tough) with this chance: the hive counters a spammed type. adaptViolet is 0 (off) in the normal game; the Heat ladder turns it on.
+export const ECON = { minerStep: 5, minerFree: 4, supplyFree: 99, upkeep: 0, upkeepFloor: 0.4, armor: [0, 0, 0, 0], adaptShare: 0.5, adaptMin: 8, adaptViolet: 0 };
+// Heat (PER-332): the "play again, harder" ladder. Rules add up: Heat 3 has the rules of Heat 1 and 2 as well.
+// A win at the highest heat you have opens the next one (pilot.heatMax). Heat never changes your ship, only the hive.
+//  hiveHp/hiveDmg: x for hive ships; waveStart/waveGrow: bigger swarms; adapt: chance a drone of a swarm turns violet when you spam one type;
+//  ore: added to your start ore in every duel; armor: flat damage off every hit on a drone; elite: x for amber/violet shares.
+export const HEAT = [
+  { name: 'Heat 0', text: 'The normal hive.' },
+  { name: 'Heat 1', text: 'Swarms start one drone bigger.', waveStart: 1 },
+  { name: 'Heat 2', text: 'Hive ships have 5 % more health.', hiveHp: 1.05 },
+  { name: 'Heat 3', text: 'The hive counters a fleet of one ship type with violet drones.', adapt: 0.35 },
+  { name: 'Heat 4', text: 'You start every duel with 20 ore less.', ore: -20 },
+  { name: 'Heat 5', text: 'Elite drones are 50 % more common and hive ships have 5 % more health.', hiveHp: 1.05, elite: 1.5 },
+];
+// One handicap you choose for a harder run (from Heat 1): it makes the run harder and pays 50 % more pilot xp.
+export const MUTATORS = {
+  glass: { name: 'Glass fleet', text: 'Your fighters have 30 % less health.', mods: { fighterHp: 0.7 } },
+  thin:  { name: 'Thin hull',   text: 'The mothership has 30 % less hull.',   mods: { motherHp: 0.7 } },
+  slow:  { name: 'Slow forge',  text: 'Fighters build 30 % slower.',          mods: { fastBuild: 1.3 } },
+  lean:  { name: 'Lean salvage', text: 'No salvage ore after a sector.',      mods: {}, noSalvage: true },
+};
 export const ACT = { duels: 3, perColumn: 2, pressureStep: { waveStart: 1, waveGrow: 0.04, spawnEvery: -0.4, harvesters: 0 } };
 
 // Build the level of one sector. `jump` is 1-based (1 = first duel, duels+1 = boss).
-export function sectorLevel(node, jump, hard = false) {
+export function sectorLevel(node, jump, heat = 0) {
+  heat = heat === true ? 1 : heat | 0;
+  const hard = heat > 0, H = (key, fn, base) => HEAT.slice(1, heat + 1).reduce((a, h) => (h[key] ? fn(a, h[key]) : a), base);
   const base = LEVELS[1], t = TRAITS[node.trait] || { field: {}, hive: {} };
   const k = jump - 1, st = ACT.pressureStep;
   const hive = { ...base.hive };
   const kk = Math.min(k, 3);
-  hive.waveStart = Math.max(2, CURVE.waveStart[kk] + (t.hive.waveStart || 0));
-  hive.waveGrow = +(CURVE.waveGrow[kk] + (t.hive.waveGrow || 0)).toFixed(3);
+  hive.waveStart = Math.max(2, CURVE.waveStart[kk] + (t.hive.waveStart || 0) + H('waveStart', (a, v) => a + v, 0));
+  hive.waveGrow = +(CURVE.waveGrow[kk] + (t.hive.waveGrow || 0) + H('waveGrow', (a, v) => a + v, 0)).toFixed(3);
   hive.waveEvery = Math.max(14, CURVE.waveEvery[kk] + (t.hive.waveEvery || 0));
   hive.firstWave = Math.max(22, CURVE.firstWave[kk] + (t.hive.firstWave || 0));
   hive.spawnEvery = CURVE.spawnEvery[kk];
   hive.harvesters = Math.min(4, base.hive.harvesters + (k >= 2 ? 1 : 0));
   // elite drones by colour: amber from jump 2, violet from jump 3, the boss brings plenty
   const elite = { amber: k >= 1 ? 0.08 + 0.06 * (k - 1) : 0, violet: k >= 2 ? 0.04 + 0.04 * (k - 2) : 0 };
+  const eliteX = H('elite', (a, v) => a * v, 1); elite.amber *= eliteX; elite.violet *= eliteX;
   if (node.boss) { elite.amber = 0.16; elite.violet = 0.08; }
   hive.elite = elite;
   hive.garrison = CURVE.garrison[Math.min(k, 3)]; hive.defCap = CURVE.defCap[Math.min(k, 3)];
@@ -171,8 +200,9 @@ export function sectorLevel(node, jump, hard = false) {
     ...base, id: node.id, name: node.name, subtitle: node.boss ? 'Act boss · the hive heart' : `Sector ${jump} · ${(TRAITS[node.trait] || {}).label || ''}`,
     seed: node.seed, hive, spines, boss: !!node.boss,
     coreHp: CURVE.coreHp[Math.min(k, 3)],
-    coreShield: k >= 1 ? 0.5 : 1,
-    hiveHp: +(CURVE.hiveHp[Math.min(k, 3)] * (hard ? 1.2 : 1)).toFixed(2), hiveDmg: +(CURVE.hiveDmg[Math.min(k, 3)] * (hard ? 1.1 : 1)).toFixed(2), hard: !!hard,
+    coreShield: k >= 1 ? 0.5 : 1, armor: (ECON.armor[kk] || 0) + H('armor', (a, v) => a + v, 0),
+    hiveHp: +(CURVE.hiveHp[Math.min(k, 3)] * H('hiveHp', (a, v) => a * v, 1)).toFixed(2), hiveDmg: +(CURVE.hiveDmg[Math.min(k, 3)] * H('hiveDmg', (a, v) => a * v, 1)).toFixed(2), hard, heat,
+    adaptViolet: ECON.adaptViolet + H('adapt', (a, v) => a + v, 0), startOre: H('ore', (a, v) => a + v, 0),
     field: { ...base.field, ...t.field }, trait: node.trait,
   };
 }
