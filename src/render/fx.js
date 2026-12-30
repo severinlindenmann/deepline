@@ -30,17 +30,29 @@ export function makeFx() {
     blasts.push({ x: e.x, y: e.y, cls, ramp: e.side === 1 ? 'hive' : 'fire', age: 0, life: BLAST[cls].life });
     burst(e.x, e.y, big ? 90 : mid ? 26 : 12, FIRE, big ? 90 : mid ? 55 : 40, big ? 1.4 : 0.6, big ? 2 : 1, 1);
     burst(e.x, e.y, big ? 40 : mid ? 10 : 5, ramp, big ? 140 : 80, big ? 1.0 : 0.45, 1, 0, 0.97);
-    burst(e.x, e.y, big ? 30 : 6, [K.steel3, K.steel2, K.steel1], big ? 40 : 25, big ? 2.2 : 1.0, 2, 0, 0.9); // smoke and debris
-    if (big) rings.push({ x: e.x, y: e.y, r: 1, v: 120, life: 0.7, max: 0.7, c: e.side === 1 ? K.hive9 : K.fire3 });
-    shake = Math.max(shake, big ? 9 : mid ? 2.5 : 0.8);
+    burst(e.x, e.y, big ? 30 : 6, [K.steel3, K.steel2, K.steel1], big ? 115 : 68, big ? 1.1 : 0.55, 2, 0, 0.94); // smoke and debris
+    const duration = big ? 0.32 : mid ? 0.2 : 0.14;
+    rings.push({ x: e.x, y: e.y, r: 1, v: big ? 185 : 88, life: duration, max: duration, c: e.side === 1 ? K.hive9 : K.fire3 });
+    shake = Math.max(shake, big ? 5 : mid ? 1.4 : 0);
     if (big) flash = 0.5;
   }
 
   function onEvent(e, sim) {
     switch (e.type) {
       case 'explode': if (e.late) delayed.push({ at: e.late, e }); else explode(e); break;
-      case 'hit': burst(e.x, e.y, 4, e.side === 0 ? CYAN : PINK, 40, 0.22, 1, 1); break;
-      case 'shot': if (e.side === 0) burst(e.x, e.y, 2, e.kind === 'elite' ? GOLD : CYAN, 25, 0.1, 1, 1); break; // muzzle flash
+      case 'hit':
+      case 'shot': {
+        const hit = e.type === 'hit';
+        const ramp = e.side ? PINK : e.kind === 'elite' ? GOLD : CYAN;
+        // Shot events originate at the centre. Offset to the facing gun.
+        const ship = !hit && sim?.units?.find(u => u.kind === e.kind && u.side === e.side && Math.abs(u.x - e.x) < 2 && Math.abs(u.y - e.y) < 2);
+        const reach = e.kind === 'elite' ? 10 : e.kind === 'heavy' ? 8 : 6;
+        const x = e.x + (hit ? 0 : (ship?.face || (e.side ? -1 : 1)) * reach);
+        const life = hit ? 0.115 : 0.075;
+        parts.push({ x, y: e.y, vx: 0, vy: 0, drag: 1, life, max: life, ramp, star: hit ? 5 : 3 });
+        if (hit) burst(x, e.y, 5, ramp, 68, 0.2);
+        break;
+      }
       case 'beam': lines.push({ x: e.x, y: e.y, tx: e.tx, ty: e.ty, life: 0.1, max: 0.1, c: K.cyan2, w: 1 }); burst(e.tx, e.ty, 5, CYAN, 50, 0.25, 1, 1); break;
       case 'chain': lines.push({ x: e.x, y: e.y, tx: e.tx, ty: e.ty, life: 0.16, max: 0.16, c: K.gold2, w: 1, zig: true }); break;
       case 'launch': burst(e.x, e.y, 8, CYAN, 30, 0.35, 1, 1); break;
@@ -48,6 +60,7 @@ export function makeFx() {
       case 'merge':
         lines.push({ x: e.ax, y: e.ay, tx: e.x, ty: e.y, life: 0.25, max: 0.25, c: K.cyan3, w: 1 });
         lines.push({ x: e.bx, y: e.by, tx: e.x, ty: e.y, life: 0.25, max: 0.25, c: K.cyan3, w: 1 });
+        rings.push({ x: e.x, y: e.y, r: 3, v: 105, life: 0.32, max: 0.32, c: e.kind === 'elite' ? K.gold2 : K.cyan2 });
         flashes.push({ x: e.x, y: e.y, ramp: e.kind === 'elite' ? 'gold' : 'cyan', age: 0, life: 0.5 });
         burst(e.x, e.y, 26, e.kind === 'elite' ? GOLD : CYAN, 70, 0.6, 1, 1);
         texts.push({ x: e.x, y: e.y - 12, s: e.kind === 'elite' ? 'x3' : 'x2', c: e.kind === 'elite' ? K.gold2 : K.cyan2, life: 1.0, max: 1.0 });
@@ -65,9 +78,9 @@ export function makeFx() {
 
   // engine trails, called every frame for moving ships
   function trail(x, y, side, od) {
-    if (rnd() > 0.55) return;
-    parts.push({ x: x + (rnd() - 0.5), y: y + (rnd() - 0.5), vx: 0, vy: 0, life: od ? 0.5 : 0.28, max: od ? 0.5 : 0.28,
-      ramp: side === 0 ? (od ? CYAN : [K.fire4, K.fire3, K.fire1, K.ember]) : [K.hive10, K.hive7, K.hive3], size: 1, glow: od ? 1 : 0, drag: 1 });
+    if (rnd() > 0.85) return;
+    parts.push({ x: x + (rnd() - 0.5), y: y + (rnd() - 0.5), vx: 0, vy: 0, life: od ? 0.4 : 0.22, max: od ? 0.4 : 0.22,
+      ramp: side === 0 ? (od ? GOLD : CYAN) : [K.hive10, K.hive7, K.hive3], size: 1, trail: true, glow: 0, drag: 1 });
   }
 
   function update(dt) {
@@ -100,7 +113,15 @@ export function makeFx() {
     }
     for (const p of parts) {
       const k = 1 - p.life / p.max, col = p.ramp[Math.min(p.ramp.length - 1, Math.floor(k * p.ramp.length))];
-      g.fillStyle = col; const s = p.size; g.fillRect(Math.round(p.x), Math.round(p.y), s, s);
+      g.fillStyle = col;
+      if (p.star) {
+        const x = Math.round(p.x), y = Math.round(p.y), r = Math.ceil(p.star * (1 - k));
+        g.fillRect(x - r, y, r * 2 + 1, 1);
+        g.fillRect(x, y - r, 1, r * 2 + 1);
+        light.push([x, y, col, r + 2]);
+        continue;
+      }
+      const s = p.trail && k < 0.28 ? 2 : p.size; g.fillRect(Math.round(p.x), Math.round(p.y), s, s);
       if (p.glow && k < 0.5) light.push([p.x, p.y, col, 4]);
     }
     for (const l of lines) {

@@ -27,12 +27,12 @@ export function buildBackground(w, h, seed = 7) {
     let col = pick(SKY, 0.15 + 0.6 * (y / h) * 0.6 + 0.25 * n3(x / 90, y / 90, 2), x, y);
     // nebula: magenta on the hive side, teal on the home side, a dark lane in between
     const fx = x / w;
-    const neb = n1(x / 120 + 3, y / 90 + 1, 5);
+    const neb = n1(x / 200 + 3, y / 150 + 1, 4); // big soft clouds, not camo blotches (PER-315)
     const lane = n2(x / 60, y / 40, 3);
     const hiveAmt = Math.max(0, (neb - 0.42) * 2.4) * Math.min(1, Math.max(0, (fx - 0.35) * 2.2)) * (lane > 0.38 ? 1 : 0.4);
     const homeAmt = Math.max(0, (n2(x / 140 + 8, y / 100, 5) - 0.47) * 2.6) * Math.min(1, Math.max(0, (0.62 - fx) * 2.2));
-    if (hiveAmt > 0.08) col = pick(NEB_HIVE, Math.min(1, hiveAmt), x, y);
-    else if (homeAmt > 0.08) col = pick(NEB_HOME, Math.min(1, homeAmt), x, y);
+    if (hiveAmt > 0.08) col = pick(NEB_HIVE, Math.min(0.6, hiveAmt), x, y);
+    else if (homeAmt > 0.08) col = pick(NEB_HOME, Math.min(0.6, homeAmt), x, y);
     // planet with bands and a lit rim
     const dx = x - pcx, dy = y - pcy, d = Math.hypot(dx, dy);
     if (d < pr) {
@@ -81,6 +81,11 @@ export function buildBackground(w, h, seed = 7) {
     g.fillRect(x, y, 1, 1);
     if (b > 0.985) { g.fillStyle = K.steel4; g.fillRect(x - 1, y, 1, 1); g.fillRect(x + 1, y, 1, 1); g.fillRect(x, y - 1, 1, 1); g.fillRect(x, y + 1, 1, 1); }
   }
+  // Dim the static sky once, leaving live stars at full brightness.
+  g.globalAlpha = 0.32;
+  g.fillStyle = K.void;
+  g.fillRect(0, 0, w, h);
+  g.globalAlpha = 1;
   return c;
 }
 

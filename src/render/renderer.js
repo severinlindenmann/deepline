@@ -22,9 +22,9 @@ export function makeRenderer(screen) {
   function warm(kinds) {
     if (!bg) { bg = buildBackground(WORLD.w, WORLD.h, 7); sky = makeLiveSky(WORLD.w, WORLD.h); }
     for (const k of kinds) { sprite(k, 'base'); sprite(k, 'flash'); if (k !== 'core' && k !== 'spine' && k !== 'brute') sprite(k, 'amber'); }
-    for (let i = 0; i < 8; i++) sprite('core', String(i));
+    for (let i = 0; i < 8; i++) { sprite('core', String(i)); sprite('boss', String(i)); sprite('boss2', String(i)); }
     // animation frames of the sheet
-    for (const cls of ['s', 'm', 'l', 'xl']) for (const r of ['fire', 'cyan', 'hive']) for (let i = 0; i < THRUST_FRAMES; i++) { thruster(cls, r, i, 1); thruster(cls, r, i, 0); }
+    for (const cls of ['s', 'm', 'l', 'xl']) for (const r of ['fire', 'cyan', 'gold', 'hive']) for (let i = 0; i < THRUST_FRAMES; i++) { thruster(cls, r, i, 1); thruster(cls, r, i, 0); }
     for (const cls of ['s', 'm', 'l']) for (const r of ['fire', 'hive']) for (let i = 0; i < BLAST_FRAMES; i++) blast(cls, r, i);
     for (const r of ['cyan', 'gold']) for (let i = 0; i < MERGE_FRAMES; i++) mergeFlash(r, i);
     for (const r of ['fire', 'hive']) for (let i = 0; i < BEAM_FRAMES; i++) { beamStrip(r, i); beamSpark(r, i); }
@@ -137,18 +137,18 @@ export function makeRenderer(screen) {
 
     // units, back to front
     const od = s.player.odLeft > 0;
-    order.length = 0; for (const u of s.units) order.push(u); order.sort((a, b) => a.y - b.y); const list = order;
+    order.length = 0; for (const u of s.units) order.push(u); order.sort((a, b) => (a.kind === 'core' ? -1e4 : a.y) - (b.kind === 'core' ? -1e4 : b.y)); const list = order;
     for (const u of list) {
       let key = u.kind, variant = u.flash > 0 ? 'flash' : 'base';
       if (u.elite === 2) key = 'brute'; else if (u.elite === 1 && u.flash <= 0) variant = 'amber';
-      if (u.kind === 'core') variant = u.flash > 0 ? String((t * 8 | 0) % 8) : String((t * 8 | 0) % 8);
+      if (u.kind === 'core') { variant = String((t * 8 | 0) % 8); if (s.level && s.level.boss) key = s.hive.enraged ? 'boss2' : 'boss'; }
       if (u.kind === 'spine') variant = u.flash > 0 ? 'flash' : 'base';
       const img = sprite(key, variant);
       const x = Math.round(u.x - img.width / 2), y = Math.round(u.y - img.height / 2);
       const flip = u.face < 0 && u.kind !== 'core' && u.kind !== 'spine';
       // thruster flame behind the ship (animated frames from the sheet); idle ships burn low
       if (u.kind !== 'core' && u.kind !== 'spine') {
-        const moving0 = Math.hypot(u.vx, u.vy) > 8, cls = thrustClass(u.kind), ramp = u.side === 1 ? 'hive' : (od && u.kind !== 'miner' ? 'cyan' : 'fire');
+        const moving0 = Math.hypot(u.vx, u.vy) > 8, cls = thrustClass(u.kind), ramp = u.side === 1 ? 'hive' : (od && u.kind !== 'miner' ? 'gold' : 'cyan');
         const tf = thruster(cls, ramp, ((t * 16 | 0) + u.id) % THRUST_FRAMES, moving0 || u.kind === 'mother' ? 1 : 0);
         const ty = Math.round(u.y - (tf.h - 1) / 2);
         blit(g, tf, flip ? x + img.width - 1 : x - tf.w + 1, ty, flip);
@@ -158,13 +158,13 @@ export function makeRenderer(screen) {
       // lights and trails
       const moving = Math.hypot(u.vx, u.vy) > 8;
       if (u.kind === 'mother') {
-        light.push([u.x - 29, u.y, K.fire1, 12], [u.x + 4, u.y - 13, K.cyan2, 6], [u.x + 14, u.y + 1, K.cyan2, 10]);
+        light.push([u.x - 29, u.y, od ? K.gold2 : K.cyan2, 12], [u.x + 4, u.y - 13, K.cyan2, 6], [u.x + 14, u.y + 1, K.cyan2, 10]);
         if ((t * 3 | 0) % 2) { g.fillStyle = K.alert; g.fillRect(Math.round(u.x + 29), Math.round(u.y - 1), 1, 1); }
-      } else if (u.kind === 'core') light.push([u.x, u.y, K.acid1, 14 + Math.sin(t * 4) * 3], [u.x, u.y, K.hive7, 30]);
+      } else if (u.kind === 'core') light.push([u.x, u.y, K.acid1, 7 + Math.sin(t * 4) * 2], [u.x, u.y, K.hive7, 30]);
       else if (u.kind === 'spine') light.push([u.x, u.y - 3, K.hive9, 6]);
       else {
         const rx = u.x - u.face * img.width / 2, side = u.side;
-        light.push([rx, u.y, side === 0 ? (od && u.kind !== 'miner' ? K.cyan2 : K.fire2) : K.hive7, u.kind === 'elite' ? 7 : 5]);
+        light.push([rx, u.y, side === 0 ? (od && u.kind !== 'miner' ? K.gold2 : K.cyan2) : K.hive7, u.kind === 'elite' ? 7 : 5]);
         if (moving) fx.trail(rx - u.face, u.y, side, od && u.kind !== 'miner');
       }
       if (u.kind === 'elite' && u.shield > 0) {
@@ -218,7 +218,7 @@ export function makeRenderer(screen) {
     g.globalCompositeOperation = 'lighter';
     for (const [x, y, c, r] of light) {
       const R = Math.max(2, Math.round(r)), img = glowDot(c, R);
-      g.globalAlpha = 0.55; blit(g, img, Math.round(x - R), Math.round(y - R)); g.globalAlpha = 1;
+      g.globalAlpha = R >= 30 ? 0.28 : 0.55; blit(g, img, Math.round(x - R), Math.round(y - R)); g.globalAlpha = 1;
     }
     g.globalCompositeOperation = 'source-over';
     g.setTransform(1, 0, 0, 1, 0, 0);
