@@ -100,7 +100,9 @@ function enter() {
   else if (run.phase === 'won') { runEnd(true); }
   else if (run.phase === 'lost') { runEnd(false); }
 }
+let retrySnap = null; // PER-317: the run as it was when the duel began, for "Retry this sector"
 function startDuel() {
+  retrySnap = run.dev ? null : JSON.stringify(run);
   newGame(0, Q.get('bot'), duelSetup(run));
   setMode('play');
 }
@@ -125,7 +127,7 @@ function renderMap() {
   const visited = run.history.map(h => h.node);
   $('map-sub').textContent = `Act 1 · jump ${jump + 1} of ${totalJumps()}`;
   $('map-title').textContent = jump >= ACT.duels ? 'The hive heart is waiting' : 'Choose the next sector';
-  const pr = pressure(run); $('pressure-bar').style.width = Math.max(4, pr) + '%'; $('pressure-n').textContent = pr + ' %';
+  const pr = pressure(run); $('pressure-bar').style.width = Math.max(4, pr) + '%'; $('pressure-n').textContent = pr + ' %'; $('map').style.setProperty('--pr', pr);
   $('map').innerHTML = `<div id="map-you"><img src="${spriteDataUrl('mother', 2)}" alt=""><span>Your fleet</span></div>` + run.map.map((col, c) => {
     const cls = c < jump ? (col.some(n => visited.includes(n.id)) ? 'taken' : 'eaten') : c === jump ? 'now' : '';
     return `<div class="mcol ${cls}"><div class="lbl">${c === ACT.duels ? 'Boss' : 'Sector ' + (c + 1)}${c < jump ? (col.some(n => visited.includes(n.id)) ? ' · your outpost' : ' · lost to the hive') : ''}</div>` + col.map(n => {
@@ -183,7 +185,7 @@ function hangarRefresh() {
   for (const b of document.querySelectorAll('[data-ob]')) b.onclick = () => { const [id, t] = b.dataset.ob.split(':'); if (setOutpost(run, id, t)) { sfx.play('upgrade'); hangarRefresh(); save(); } };
   $('hg-merge').classList.toggle('off', !mo.length);
   $('hg-merge-what').textContent = mo.length ? (mo[mo.length - 1].to === 'elite' ? '2 Mk II and 1 crystal into a Mk III' : '2 Mk I into a Mk II') : 'need 2 of a kind';
-  $('hg-ore').textContent = `${UNITS.fighter.cost} ore · you have ${run.ore}`;
+  $('hg-ore').textContent = `${UNITS.fighter.cost} ore`;
   $('hg-build').classList.toggle('off', run.ore < UNITS.fighter.cost);
 }
 const costText = (c) => [c.ore && c.ore + ' ore', c.crystal && c.crystal + ' crystal'].filter(Boolean).join(' + ');
@@ -205,6 +207,7 @@ $('wish-yes').onclick = () => wishAnswer('yes'); $('wish-deal').onclick = () => 
 function syncReward() {
   renderWish();
   $('hg-go').disabled = !run.offerPicked || !!run.wish;
+  $('hg-go').textContent = !run.offerPicked ? 'Pick a card' : run.wish ? 'Answer your AI first' : 'Next sector';
   $('hg-pick').textContent = run.offerPicked ? (run.wish ? 'Card chosen. Your AI is waiting for an answer.' : 'Card chosen. Your fleet is ready.') : 'Choose one card for the rest of the run';
   $('map-cards2').innerHTML = chips(run.cards);
   $('rewards').closest('.sec').classList.toggle('done', !!run.offerPicked);
@@ -230,12 +233,14 @@ function runEnd(won) {
   $(won ? 'won-fleet' : 'lost-fleet').innerHTML = fleetPicture(run.fleet);
   box.innerHTML = [['Run time', fmt(s.time)], ['Sectors won', s.duels], ['Ships lost', s.lost]].map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
   const ru = run.rankUp ? RANKS.find(x => x.rank === run.rankUp) : null;
-  $(won ? 'won-rank' : 'lost-rank').innerHTML = (run.xpGained ? `Pilot xp +${run.xpGained}${run.heat ? ` (${HEAT[run.heat].name}${run.mutator ? ', ' + MUTATORS[run.mutator].name : ''})` : ''}. ` : '') + (ru ? `<b>New rank: ${ru.name}.</b> ${ru.unlock}` : `Rank ${rankOf(pilot.xp).name}, ${pilot.xp} xp.`);
+  $(won ? 'won-rank' : 'lost-rank').innerHTML = '<span class="saved">Run saved.</span> ' + (run.xpGained ? `Pilot xp +${run.xpGained}${run.heat ? ` (${HEAT[run.heat].name}${run.mutator ? ', ' + MUTATORS[run.mutator].name : ''})` : ''}. ` : '') + (ru ? `<b>New rank: ${ru.name}.</b> ${ru.unlock}` : `Rank ${rankOf(pilot.xp).name}, ${pilot.xp} xp.`);
   if (!won) $('lost-tip').textContent = s.merged === 0 ? 'Merge early: one heavy fighter beats two small ones.' : s.lost > 8 ? 'Recall the miners (R) when a swarm comes near them. Press R again to send them back.' : 'Kill the hive harvesters first: fewer drones later.';
   if (won) { const nx = Math.min(HEAT.length - 1, (run.heat || 0) + 1), can = nx > (run.heat || 0) && nx <= heatAvailable(pilot, HEAT.length); $('won-harder').hidden = !can; $('won-harder').textContent = can ? `Again, harder: ${HEAT[nx].name}` : ''; if (can) $('won-hard-text').textContent = HEAT[nx].text; $('won-hard-text').hidden = !can; }
   if (won) $('won-cards').innerHTML = chips(run.cards); else $('lost-sub').textContent = `Lost in ${last ? last.name : 'the dark'} · jump ${run.jump + 1} of ${totalJumps()}`;
+  if (!won) { const snap = retrySnap && JSON.parse(retrySnap); $('lost-retry').hidden = !(snap && snap.jump === 0); }
   setMode(won ? 'runwon' : 'runlost');
 }
+$('lost-retry').onclick = () => { if (!retrySnap) return; run = migrateRun(JSON.parse(retrySnap)); save(); enter(); };
 
 // ---------- dev mode (` or Shift+D, or ?dev=1) ----------
 let dev = Q.get('dev') === '1';
