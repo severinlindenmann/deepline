@@ -23,7 +23,7 @@ class Log { // commands by tick
 export function scenario() {
   const samples = [], replay = [];
   // 1. whole run, smart bot, seed 7; record every duel's seed, setup and command log
-  const run = newRun(7), duels = [];
+  const run = newRun(7, 1, 0, '', 'classic'), duels = [];
   let guard = 0;
   while ((run.phase === 'map' || run.phase === 'hangar' || run.phase === 'duel') && guard++ < 20) {
     if (run.phase !== 'duel') { runBotChoose(run, { ai: 2 }); continue; }

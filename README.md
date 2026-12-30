@@ -23,11 +23,13 @@ ES modules do not load from `file://`. Click to send the fleet, `F` fighter, `B`
 ```
 uv run --with playwright python tools/dl.py serve          # http://127.0.0.1:8000 (ES modules do not load from file://)
 ```
-URL switches: `?play=1` skip the title and take the safest first sector, `?map=1` (with play=1) stop at the galaxy map, `?seed=N`, `?bot=smart|passive|rush|idle|boost` let a bot play, `?speed=4`, `?hold=1` freeze real time (tests step by hand), `?dev=1` dev mode (also ` or Shift+D on the title), `?dev=1&at=s1|s2|s3|boss|map2|hangar|hangar3|won|lost&fleet=auto|none|strong` start right there. In a dev duel: K win, L lose, O +200 ore, U full Overdrive. N switches sound, J music.
+URL switches: `?mode=full|quick|classic` (the map of a new run: full = 6 columns of 3 to 4 nodes and the boss, the default; quick = 3 sectors; classic = the old 3 columns of 2, the older tests use it), `?play=1` skip the title and take the safest first sector, `?map=1` (with play=1) stop at the galaxy map, `?seed=N`, `?bot=smart|passive|rush|idle|boost` let a bot play, `?speed=4`, `?hold=1` freeze real time (tests step by hand), `?dev=1` dev mode (also ` or Shift+D on the title), `?dev=1&at=s1|s2|s3|boss|map2|hangar|hangar3|won|lost&fleet=auto|none|strong` start right there. In a dev duel: K win, L lose, O +200 ore, U full Overdrive. N switches sound, J music.
 
 ## Test
 ```
-uv run --with playwright python tools/dl.py e2e             # all end-to-end tests in headless Brave
+uv run --with playwright python tools/dl.py e2e --jobs 4    # all end-to-end tests in headless Brave, in 4 parallel browsers (--jobs 1 or leave out: one after the other)
+sh tools/nodetest.sh                                        # node tests of the sim incl. the golden trace, 2.5 s, no browser
+python3 tools/api.py [sim|render|ui]                        # map of every module: header line and exports (ARCHITECTURE.md)
 uv run --with playwright python tools/dl.py sim --bot smart # balance runs of the first duel, no drawing
 uv run --with playwright python tools/dl.py sim --run --bot smart --seeds 1-20 [--ai 0|1|2] # whole runs (--ai: the bot buys the AI chip to this level and answers wishes): map, 3 duels, hangars, boss
 uv run --with playwright python tools/dl.py personas --personas all --scenarios all --seeds 1-40 [--tweak "ECON.minerStep=8"] [--out m.json] # persona x scenario matrix and the dominant-strategy line (docs/depth-audit.md)
@@ -47,7 +49,7 @@ Balance gate (every change to `src/sim/` ends with it, PER-343): `sh tools/balan
 | `src/ui/dev.js` | Dev mode: ready-made runs at any point |
 | `src/audio.js` | Sound effects (Web Audio, no files), reads events like fx.js |
 | `src/main.js` | Loop, input, HUD, screens, run log, test hooks `window.__dl` |
-| `tests/` | `test_level1.py` (one duel), `test_run.py` (whole run, map, hangar, save), `test_feedback.py` (HUD, combat, repair, parts, sound, dev mode), `test_darkorbit.py` (formations, lock-on, Overdrive ring, repair drones, elites, pilot rank),  `sim.html` headless balance runner |
+| `tests/` | `test_level1.py` (one duel), `test_run.py` (whole run, map, hangar, save), `test_map.py` (the full map: routes, elite, trade post, repair dock, events, unknown nodes, quick run, old saves), `test_feedback.py` (HUD, combat, repair, parts, sound, dev mode), `test_darkorbit.py` (formations, lock-on, Overdrive ring, repair drones, elites, pilot rank),  `sim.html` headless balance runner |
 | `tools/dl.py` | Dev tool: serve, e2e, sim, shot |
 | `src/sim/pilot.js` | Pilot rank across runs: ranks, xp, what each rank unlocks |
 | `src/sim/ai.js` | AI chip level 2: defence, Overdrive timing, merge hints; levels, wishes: `AI`, `AI_WISHES` in data.js, `answerWish` in run.js |

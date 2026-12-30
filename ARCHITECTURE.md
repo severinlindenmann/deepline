@@ -1,0 +1,38 @@
+# Deepline architecture (one page; read this before opening big files)
+
+Plain ES modules plus Canvas 2D, no build step. Print the live map of every module with its header line and exports: `python3 tools/api.py [sim|render|ui]`.
+
+## Layers (who may import whom)
+```
+src/sim/      pure: no DOM, no Math.random, no clock, no Math.sin/cos (use dmath.js). imports only sim files
+src/render/   reads sim state and events, draws; never changes the sim. imports sim + render
+src/ui/       HTML builders and helpers for screens/overlays; imports sim, render
+src/main.js   shell: loop, input -> command(), HUD, screens, run log, test hooks window.__dl. imports everything
+src/audio.js, src/kv.js   Web Audio from events; save store
+```
+The player acts only through `command(state, cmd)`; seed + command log replays a game (ghosts, lockstep 1v1, tests).
+
+## Where to change what
+| I want to ... | Open |
+|---|---|
+| change a number (cost, hp, damage, curve) | `src/sim/data.js` only, then `sh tools/balance.sh smoke` |
+| add or change a unit, card, trait, part, formation, mutator | its table in `data.js`; behaviour in `src/sim/duel.js` (`step`, `think`, `applyCmd`); sprite in `render/sprites.js` |
+| change run flow (map, hangar, cards, save) | `src/sim/run.js` |
+| change what a bot or persona does | `src/sim/bot.js`, `src/sim/personas.js` |
+| change drawing, effects, light | `src/render/*` (header line of each file says what it is) |
+| change a screen, button, HUD, CSS | `index.html` (HTML + all CSS, large: search, do not read it whole), `src/main.js` (HUD, screens), `src/ui/*` |
+| change sound | `src/audio.js` |
+| change keys or touch | `src/main.js` (input section) |
+| live 1v1 | `src/sim/versus.js`, `src/ui/versus.js`, server in `publish/deepline` |
+
+## Tests and gates (cheapest first)
+1. `sh tools/balance.sh smoke` : about 630 whole runs on all cores, 15 s (0.2 s if nothing changed); required after any change in `src/sim/`.
+2. `uv run --with playwright python tools/dl.py e2e [-k name]` : browser tests in headless Brave; use `-k` while working, whole suite before the PR.
+3. `sh tools/nodetest.sh` : node tests of the sim, no browser (`tests/node/*.mjs`), parallel, 2.5 s. `golden.mjs` replays 4 whole-run duels + 1 autopilot duel and checks the digest pinned as `GOLDEN` in `tests/test_lockstep.py`; it must stay equal in every refactor (change it only when the rules change on purpose).
+4. Whole browser suite: `uv run --with playwright python tools/dl.py e2e --jobs 4` runs it in 4 parallel browsers (about half the time of one).
+
+## Habits that keep tickets cheap
+- Read `tools/api.py` output and this page first; open only the file you change.
+- Do not read `index.html` whole: `grep -n` the id or class, then read that range.
+- Several tickets run at once: keep edits to `main.js`/`index.html` small and local; new code goes in a new module when it is more than about 40 lines.
+- New files: aim for under 400 lines, one header comment line saying what the file is.

@@ -51,6 +51,8 @@ class Game:
     def open(self, query='', wait_ready=True):
         # PER-310: tests never run on a random seed (a random one made first-trip timings flaky); ask for another with seed=N
         if 'seed=' not in query: query = (query + '&' if query else '') + 'seed=3'
+        # PER-320: the older tests are written for the old 3-column act; the new map has its own tests (tests/test_map.py)
+        if 'mode=' not in query: query += '&mode=classic'
         self.page.goto(f'{self.base}/{Game.PAGE}?{query}')
         if wait_ready:
             try:
@@ -172,20 +174,51 @@ def cmd_personas(a):
     return 0
 
 
+def e2e_parallel(a):
+    """--jobs N: N child processes, each with its own server and browser, each runs every N-th test."""
+    import subprocess
+    if a.bundle:
+        subprocess.run([sys.executable, str(ROOT / 'tools' / 'bundle.py'), str(ROOT / 'dist')], check=True)
+    t0 = time.time()
+    procs = []
+    for i in range(a.jobs):
+        cmd = [sys.executable, str(pathlib.Path(__file__)), 'e2e', '--shard', f'{i}/{a.jobs}'] + (['-k', a.k] if a.k else []) + (['--bundle'] if a.bundle else []) + (['-v'] if a.verbose else [])
+        procs.append(subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True))
+    total = passed = 0
+    bad = 0
+    for pr in procs:
+        out = pr.communicate()[0]
+        for line in out.splitlines():
+            if line.startswith('FAIL') or line.startswith('     ') or line.startswith('PASS') and a.verbose:
+                print(line)
+            if ' of ' in line and ' passed in ' in line:
+                x, y = line.split(' of ')[0], line.split(' of ')[1].split()[0]
+                passed += int(x); total += int(y)
+        bad += pr.returncode != 0
+    print(f'{passed} of {total} passed in {time.time() - t0:.1f} s ({a.jobs} parallel browsers)')
+    return 1 if bad or passed != total else 0
+
+
 def cmd_e2e(a):
     from playwright.sync_api import sync_playwright
     if a.bundle:
         import subprocess
-        subprocess.run([sys.executable, str(ROOT / 'tools' / 'bundle.py'), str(ROOT / 'dist')], check=True)
+        if not a.shard:  # a shard child gets the build its parent made
+            subprocess.run([sys.executable, str(ROOT / 'tools' / 'bundle.py'), str(ROOT / 'dist')], check=True)
         Game.PAGE = 'dist/index.html'
+    if a.jobs > 1 and not a.shard:
+        return e2e_parallel(a)
     tests = []
     for f in sorted((ROOT / 'tests').glob('test_*.py')):
         spec = importlib.util.spec_from_file_location(f.stem, f)
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
         for n in dir(mod):
-            if n.startswith('test_') and (not a.k or a.k in n):
+            if n.startswith('test_') and (not a.k or a.k in n or a.k in f.stem):
                 tests.append((f.stem, n, getattr(mod, n)))
+    if a.shard:  # 'i/n': every n-th test, so n processes share the suite (PER-347)
+        i, n_ = map(int, a.shard.split('/'))
+        tests = tests[i::n_]
     srv, base = serve()
     fails = 0
     t0 = time.time()
@@ -258,7 +291,7 @@ def main():
     s.add_argument('--max', type=int, default=600); s.add_argument('--level', type=int, default=1); s.add_argument('--json', action='store_true'); s.add_argument('--ai', type=int, default=0, help='AI chip level the bot buys (whole runs)'); s.add_argument('--net', default='on', help='outposts: on (drill), relay, off'); s.add_argument('--run', action='store_true', help='whole runs (map, 3 duels, boss) instead of one duel')
     f = sp.add_parser('formations'); f.add_argument('--seeds', type=int, default=6); f.add_argument('--json', action='store_true')
     q = sp.add_parser('personas'); q.add_argument('--personas', default='main', help='comma list, main (all but ablations) or all'); q.add_argument('--scenarios', default='main'); q.add_argument('--seeds', default='1-10'); q.add_argument('--net', default='on'); q.add_argument('--tweak', default='', help='numbers of data.js to set for this run, e.g. ECON.minerStep=10;UNITS.fighter.cost=30'); q.add_argument('--json', action='store_true'); q.add_argument('--out', help='write the full result with every run as JSON')
-    e = sp.add_parser('e2e'); e.add_argument('-k'); e.add_argument('--headed', action='store_true'); e.add_argument('-v', '--verbose', action='store_true'); e.add_argument('--bundle', action='store_true', help='test the one-file build in dist/')
+    e = sp.add_parser('e2e'); e.add_argument('-k'); e.add_argument('--headed', action='store_true'); e.add_argument('-v', '--verbose', action='store_true'); e.add_argument('--bundle', action='store_true', help='test the one-file build in dist/'); e.add_argument('--jobs', type=int, default=1, help='run the suite in N parallel browsers (PER-347)'); e.add_argument('--shard', help='i/n: run only every n-th test (used by --jobs)')
     h = sp.add_parser('sheet'); h.add_argument('out')
     h = sp.add_parser('shot'); h.add_argument('out'); h.add_argument('--w', type=int, default=1280); h.add_argument('--h', type=int, default=720)
     h.add_argument('--scale', type=float, default=1); h.add_argument('--query', default='')

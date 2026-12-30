@@ -170,7 +170,7 @@ def test_old_save_is_kept_and_updated(g):
     }''')
     g.page.reload(); g.page.wait_for_function('window.__dl && window.__dl.ready')
     sv = g.js('window.__dl.save()')
-    assert sv and sv['v'] == 6 and sv['heat'] == 0 and sv['ai']['sulk'] == 0 and sv['ship'] == {'laser': 0, 'hull': 0, 'field': 0}
+    assert sv and sv['v'] == 7 and sv['heat'] == 0 and sv['ai']['sulk'] == 0 and sv['ship'] == {'laser': 0, 'hull': 0, 'field': 0}
     assert sv['formation'] == 'wall' and sv['rank'] == 1 and sv['hard'] is False
     assert g.page.is_visible('#continue')
     g.page.evaluate("localStorage.removeItem('deepline.save')")

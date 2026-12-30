@@ -27,9 +27,14 @@ export const RUN_INVARIANTS = [
     check: (r) => { for (const k of ['ore', 'crystal', 'salvage']) if (!fin(r[k]) || r[k] < 0) return `${k}=${r[k]}`;
       for (const k of ['fighter', 'heavy', 'elite']) if (!fin(r.fleet[k]) || r.fleet[k] < 0) return `fleet.${k}=${r.fleet[k]}`; return ''; } },
   { id: 'run-phase', text: 'Run phase is a known one',
-    check: (r) => (['map', 'duel', 'hangar', 'won', 'lost'].includes(r.phase) ? '' : `phase ${r.phase}`) },
-  { id: 'run-history', text: 'One history entry per finished duel; the jump never runs ahead of it',
+    check: (r) => (['map', 'duel', 'hangar', 'event', 'won', 'lost'].includes(r.phase) ? '' : `phase ${r.phase}`) },
+  { id: 'run-history', text: 'One history entry per finished stop; the jump never runs ahead of it',
     check: (r) => (r.jump > r.history.length ? `jump ${r.jump} but ${r.history.length} duels` : '') },
+  { id: 'run-map', text: 'Every node has a way in and a way out, and the last column is the boss; an event run waits on a real event',
+    check: (r) => { const m = r.map || []; if (!m.length || !m[m.length - 1][0].boss) return 'no boss at the end';
+      for (let c = 0; c + 1 < m.length; c++) for (const n of m[c]) if (!n.links || !n.links.length) return `${n.id} leads nowhere`;
+      for (let c = 1; c < m.length; c++) for (const n of m[c]) if (!m[c - 1].some(a => a.links.includes(n.id))) return `${n.id} has no way in`;
+      return r.phase === 'event' && !r.event ? 'event phase without an event' : ''; } },
   { id: 'run-cards', text: 'No card twice in the run, every card exists',
     check: (r) => (new Set(r.cards).size !== r.cards.length ? `cards ${r.cards.join(',')}` : '') },
 ];

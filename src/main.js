@@ -1,8 +1,8 @@
 // Game shell: screens, input, HUD, fixed-step loop, and the test hooks (window.__dl).
 import { buildCost, createDuel, step, command, summary, hash, mergeOptions, DT } from './sim/duel.js';
-import { TELEGRAPH, UNITS, OVERDRIVE, CARDS, TRAITS, ACT, SHIP_PARTS, AI_WISHES, MARK, FORMATIONS, FORMATION_KEYS, ELITES, OUTPOST, HEAT, MUTATORS, FIELD_UPGRADES } from './sim/data.js';
+import { TELEGRAPH, UNITS, OVERDRIVE, CARDS, TRAITS, ACT, NODE_TYPES, SHOP, sectorLevel, SHIP_PARTS, AI_WISHES, MARK, FORMATIONS, FORMATION_KEYS, ELITES, OUTPOST, HEAT, MUTATORS, FIELD_UPGRADES } from './sim/data.js';
 import { RANKS, newPilot, migratePilot, rankOf, nextRank, sectorXp, lostXp, addXp, heatAvailable, heatWon, xpFactor } from './sim/pilot.js';
-import { newRun, chooseNode, duelSetup, finishDuel, pickCard, hangarMerge, hangarBuild, hangarMergeOptions, leaveHangar, availableNodes, currentNode, pressure, totalJumps, migrateRun, cleanGhost, ghostFor, hangarUpgrade, partCost, hangarAuto, suggestCard, answerWish, wishCost, wishAffordable, aiLevel, outpostNet, outpostFlow, setOutpost } from './sim/run.js';
+import { newRun, chooseNode, duelSetup, finishDuel, pickCard, hangarMerge, hangarBuild, hangarMergeOptions, leaveHangar, availableNodes, currentNode, pressure, totalJumps, migrateRun, cleanGhost, ghostFor, hangarUpgrade, partCost, hangarAuto, suggestCard, buyCard, buyCrystal, cardPrice, currentEvent, eventChoose, eventCanPay, answerWish, wishCost, wishAffordable, aiLevel, outpostNet, outpostFlow, setOutpost } from './sim/run.js';
 import { makeAudio } from './audio.js';
 import { kv, loadKv } from './kv.js';
 import { devPresets, devRun } from './ui/dev.js';
@@ -82,11 +82,11 @@ function sendGhost() {
   run.ghostSent = true; save();
   fetch('api/ghost', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pid: pid(), name: rankOf(pilot.xp).name, rank: rankOf(pilot.xp).rank, jump: run.jump, won: run.phase === 'won', fleet: f }) }).catch(() => {});
 }
-function start(resume) {
+function start(resume, runMode) {
   const seed = Number(Q.get('seed') || ((Math.random() * 1e6) | 0));
-  const rank = rankOf(pilot.xp).rank;
-  run = resume ? loadSave() : newRun(seed, rank, heatSel, mutSel);
-  if (!run) run = newRun(seed, rank, heatSel, mutSel);
+  const rank = rankOf(pilot.xp).rank, m = runMode || Q.get('mode') || 'full';
+  run = resume ? loadSave() : newRun(seed, rank, heatSel, mutSel, m);
+  if (!run) run = newRun(seed, rank, heatSel, mutSel, m);
   if (!('ghost' in run)) {
     run.ghost = Q.get('fakeghost') ? cleanGhost({ name: 'Test pilot', rank: 1, fleet: { fighter: 4, heavy: 1, elite: 0 } }) : null;
     if (!run.ghost && !Q.get('fakeghost')) { const mine = run; fetchGhost().then(g => { if (g && run === mine && !mine.ghost) { mine.ghost = g; save(); } }); }
@@ -95,9 +95,10 @@ function start(resume) {
 }
 function enter() {
   if (run.phase === 'map') {
-    if (Q.get('play') === '1' && Q.get('map') !== '1' && run.jump === 0) chooseNode(run, ['quiet', 'rich', 'nest'].map(t => availableNodes(run).find(n => n.trait === t)).find(Boolean).id);
+    if (Q.get('play') === '1' && Q.get('map') !== '1' && run.jump === 0) chooseNode(run, ['quiet', 'rich', 'nest'].map(t => availableNodes(run).find(n => n.trait === t && n.type === 'fight')).find(Boolean).id);
     else { renderMap(); setMode('map'); return; }
   }
+  if (run.phase === 'event') { renderEvent(); setMode('event'); return; }
   if (run.phase === 'duel') { save(); startDuel(); }
   else if (run.phase === 'hangar') { renderHangar(); setMode('hangar'); }
   else if (run.phase === 'won') { runEnd(true); }
@@ -125,21 +126,29 @@ function duelEnd() {
   save(); enter();
 }
 const chips = (ids) => ids.map(id => { const c = CARDS.find(x => x.id === id); return `<i class="${c.rarity}" title="${c.text}">${c.name}</i>`; }).join('');
+function nodeLabel(n) {
+  const t = TRAITS[n.trait] || {};
+  if (n.boss) return 'Act boss';
+  if (n.type === 'fight') return t.label;
+  if (n.type === 'elite') return 'Elite · ' + t.label;
+  return NODE_TYPES[n.type].label;
+}
 function renderMap() {
-  const jump = run.jump, avail = availableNodes(run).map(n => n.id);
+  const jump = run.jump, avail = availableNodes(run).map(n => n.id), boss = run.map.length - 1;
   const visited = run.history.map(h => h.node);
-  $('map-sub').textContent = `Act 1 · jump ${jump + 1} of ${totalJumps()}`;
-  $('map-title').textContent = jump >= ACT.duels ? 'The hive heart is waiting' : 'Choose the next sector';
+  $('map-sub').textContent = `${run.mode === 'quick' ? 'Quick run' : 'Act 1'} · jump ${jump + 1} of ${totalJumps(run)}`;
+  $('map-title').textContent = jump >= boss ? 'The hive heart is waiting' : 'Choose the next stop';
   const pr = pressure(run); $('pressure-bar').style.width = Math.max(4, pr) + '%'; $('pressure-n').textContent = pr + ' %'; $('map').style.setProperty('--pr', pr);
   $('map').innerHTML = `<div id="map-you"><img src="${spriteDataUrl('mother', 2)}" alt=""><span>Your fleet</span></div>` + run.map.map((col, c) => {
-    const cls = c < jump ? (col.some(n => visited.includes(n.id)) ? 'taken' : 'eaten') : c === jump ? 'now' : '';
-    return `<div class="mcol ${cls}"><div class="lbl">${c === ACT.duels ? 'Boss' : 'Sector ' + (c + 1)}${c < jump ? (col.some(n => visited.includes(n.id)) ? ' · your outpost' : ' · lost to the hive') : ''}</div>` + col.map(n => {
-      const t = TRAITS[n.trait] || {}, won = visited.includes(n.id);
-      const d = nodeDetail(t, n.boss, ghostFor(run, n) ? `<br>Ghost fleet of ${run.ghost.name} guards it.` : '');
-      return `<button class="node ${n.trait || ''} ${n.boss ? 'boss' : ''} ${won ? 'visited' : ''}" data-node="${n.id}" ${avail.includes(n.id) ? '' : 'disabled'}><img class="pl" src="${planetUrl(won ? 'won' : n.boss ? 'boss' : n.trait, c === jump ? 9 : 7)}" alt=""><b>${n.name}</b><span class="tag">${n.boss ? 'Act boss' : t.label}</span><small>${d}</small>${avail.includes(n.id) ? `<kbd>${cap('node' + (avail.indexOf(n.id) + 1))}</kbd>` : ''}</button>`;
+    const cls = c < jump ? 'taken' : c === jump ? 'now' : '';
+    return `<div class="mcol ${cls}"><div class="lbl">${c === boss ? 'Boss' : 'Sector ' + (c + 1)}${c < jump ? (col.some(n => visited.includes(n.id) && (n.type === 'fight' || n.type === 'elite')) ? ' · your outpost' : ' · passed') : ''}</div>` + col.map(n => {
+      const t = TRAITS[n.trait] || {}, won = visited.includes(n.id), type = n.boss ? 'boss' : n.type || 'fight', fightish = type === 'fight' || type === 'elite';
+      const d = nodeDetail(t, n.boss, ghostFor(run, n) ? `<br>Ghost fleet of ${run.ghost.name} guards it.` : '', type);
+      const pic = won ? 'won' : n.boss ? 'boss' : fightish && type === 'fight' ? n.trait : type;
+      return `<button class="node ${type} ${fightish ? n.trait || '' : ''} ${won ? 'visited' : ''}" data-node="${n.id}" data-to="${(n.links || []).join(' ')}" ${avail.includes(n.id) ? '' : 'disabled'}><img class="pl" src="${planetUrl(pic, c === jump ? 9 : 7)}" alt=""><b>${n.name}</b><span class="tag">${nodeLabel(n)}</span><small>${d}</small>${avail.includes(n.id) ? `<kbd>${cap('node' + (avail.indexOf(n.id) + 1))}</kbd>` : ''}</button>`;
     }).join('') + '</div>';
   }).join('');
-  requestAnimationFrame(() => drawRoutes($('map')));
+  requestAnimationFrame(() => { const cur = $('map').querySelector('.mcol.now'); if (cur && $('map').scrollWidth > $('map').clientWidth) $('map').scrollLeft = Math.max(0, cur.offsetLeft - 8); drawRoutes($('map')); });
   for (const b of document.querySelectorAll('[data-node]')) b.onclick = () => { if (chooseNode(run, b.dataset.node)) { sfx.play('jump'); save(); enter(); } };
   const net = outpostNet(run);
   $('net-line').textContent = net.length ? `Outpost network: ${net.length} outpost${net.length === 1 ? '' : 's'}, ${Math.max(0, net.length - 1)} link${net.length === 2 ? '' : 's'}, ${outpostFlow(run).toFixed(1)} ore per second in every duel` : 'Take a sector and it becomes an outpost that sends you ore.';
@@ -160,13 +169,32 @@ function hangarStep(n) {
 }
 function renderHangar() {
   const l = ui.last || { st: { kills: 0, lost: 0, ore: 0 }, t: 0, name: '' };
-  $('hg-sub').textContent = `${l.name} clear · jump ${run.jump} of ${totalJumps()}`;
-  $('hg-stats').innerHTML = [['Time', fmt(l.t)], ['Hive kills', l.st.kills], ['Ships lost', l.st.lost], ['Salvage', '+' + (run.salvage || 0) + ' ore']].map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
+  $('hg-sub').textContent = run.hangarNote ? `${run.hangarNote} · jump ${run.jump} of ${totalJumps(run)}` : `${l.name} clear · jump ${run.jump} of ${totalJumps(run)}`;
+  const stop = !!run.hangarNote && !run.hangarNote.startsWith('Elite');
+  $('hg-stats').innerHTML = stop ? '' : [['Time', fmt(l.t)], ['Hive kills', l.st.kills], ['Ships lost', l.st.lost], ['Salvage', '+' + (run.salvage || 0) + ' ore']].map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
   hangarRefresh(); hangarStep(1);
   $('rewards').className = run.offer.length === 4 ? 'four' : '';
-  $('rewards').innerHTML = run.offer.map((id, i) => { const r = CARDS.find(c => c.id === id); return `<button class="card ${r.rarity}" data-r="${i}">${cardArt(id)}<b>${r.name}</b><span>${r.text}</span><small>${r.rarity.charAt(0).toUpperCase() + r.rarity.slice(1)}</small><kbd>${cap('card' + (i + 1))}</kbd></button>`; }).join('');
+  renderRewards();
+}
+function renderRewards() {
+  const shop = !!run.shop;
+  $('rewards').innerHTML = run.offer.map((id, i) => { const r = CARDS.find(c => c.id === id), sold = shop && (run.sold || []).includes(id); return `<button class="card ${r.rarity} ${sold ? 'sold' : ''}" data-r="${i}">${cardArt(id)}<b>${r.name}</b><span>${r.text}</span><small>${r.rarity.charAt(0).toUpperCase() + r.rarity.slice(1)}${shop ? ` · ${sold ? 'bought' : cardPrice(id) + ' ore'}` : ''}</small><kbd>${cap('card' + (i + 1))}</kbd></button>`; }).join('')
+    + (shop ? `<button class="act" id="shop-crystal"><b>Crystal</b><small>${SHOP.crystal} ore · up to ${SHOP.crystalMax} here</small></button>` : '')
+    + (!run.offer.length ? '<p class="hg-explain">No card here. Spend your ore on ships and parts, then fly on.</p>' : '');
   for (const b of document.querySelectorAll('[data-r]')) b.onclick = () => chooseReward(+b.dataset.r);
+  const cb = $('shop-crystal'); if (cb) cb.onclick = () => { if (buyCrystal(run)) { sfx.play('upgrade'); hangarRefresh(); renderRewards(); save(); } else { sfx.play('nope'); nudge(null, cb); } };
   syncReward();
+}
+// events: a short story with a choice and a price
+function renderEvent() {
+  const e = currentEvent(run);
+  $('ev-sub').textContent = `Event · jump ${run.jump} of ${totalJumps(run)}`; $('ev-title').textContent = e.name; $('ev-text').textContent = e.text;
+  $('ev-choices').innerHTML = e.choices.map((c, i) => `<button class="act ev-choice ${eventCanPay(run, c) ? '' : 'off'}" data-ev="${i}"><b>${c.label}</b><small>${c.text}</small><kbd>${i + 1}</kbd></button>`).join('');
+  $('ev-have').textContent = `You have ${run.ore} ore, ${run.crystal} crystal, ${run.fleet.fighter} Mk I and ${run.fleet.heavy} Mk II.`;
+  for (const b of document.querySelectorAll('[data-ev]')) b.onclick = () => eventPick(+b.dataset.ev);
+}
+function eventPick(i) {
+  if (eventChoose(run, i)) { sfx.play('upgrade'); save(); enter(); } else { sfx.play('nope'); nudge(null, document.querySelector(`[data-ev="${i}"]`)); }
 }
 for (const b of document.querySelectorAll('[data-hgstep]')) b.onclick = () => hangarStep(+b.dataset.hgstep);
 $('hg-next').onclick = () => hangarStep(+document.querySelector('.hangar').dataset.step + 1);
@@ -213,12 +241,14 @@ function syncReward() {
   $('hg-go').disabled = !run.offerPicked || !!run.wish;
   { const lab = !run.offerPicked ? 'Pick a card' : run.wish ? 'Answer your AI first' : 'Next sector', b = $('hg-go');
     if (b.dataset.lab !== lab) { b.dataset.lab = lab; b.innerHTML = lab === 'Next sector' ? lab + ' <kbd data-kbd="next"></kbd>' : lab; fillCaps(); } }
-  $('hg-pick').textContent = run.offerPicked ? (run.wish ? 'Card chosen. Your AI is waiting for an answer.' : 'Card chosen. Your fleet is ready.') : 'Choose one card for the rest of the run';
+  $('hg-pick').textContent = run.shop ? 'Trade post: buy cards for ore (as many as you can pay)' : !run.offer.length ? 'Your fleet is ready' : run.offerPicked ? (run.wish ? 'Card chosen. Your AI is waiting for an answer.' : 'Card chosen. Your fleet is ready.') : 'Choose one card for the rest of the run';
   $('map-cards2').innerHTML = chips(run.cards);
   $('rewards').closest('.sec').classList.toggle('done', !!run.offerPicked);
-  for (const b of document.querySelectorAll('[data-r]')) { b.disabled = run.offerPicked; b.style.pointerEvents = run.offerPicked ? 'none' : ''; if (run.offerPicked) b.style.opacity = b.classList.contains('picked') ? 1 : 0.35; }
+  if (!run.shop) for (const b of document.querySelectorAll('[data-r]')) { b.disabled = run.offerPicked; b.style.pointerEvents = run.offerPicked ? 'none' : ''; if (run.offerPicked) b.style.opacity = b.classList.contains('picked') ? 1 : 0.35; }
+  else for (const b of document.querySelectorAll('[data-r]')) { const id = run.offer[+b.dataset.r], sold = run.sold.includes(id); b.classList.toggle('off', !sold && run.ore < cardPrice(id)); b.style.opacity = sold ? 0.4 : ''; }
 }
 function chooseReward(i) {
+  if (run.shop) { const b = document.querySelector(`[data-r="${i}"]`); if (buyCard(run, i)) { sfx.play('card'); hangarRefresh(); renderRewards(); save(); } else { sfx.play('nope'); nudge(null, b); } return; }
   if (!pickCard(run, i)) return;
   sfx.play('card');
   for (const b of document.querySelectorAll('[data-r]')) b.classList.toggle('picked', +b.dataset.r === i);
@@ -227,7 +257,7 @@ function chooseReward(i) {
 }
 function hangarAct(what) {
   let ok = what === 'merge' ? hangarMerge(run) : what === 'build' ? hangarBuild(run) : false;
-  if (what === 'auto') { ok = hangarAuto(run); if (ok && !run.offerPicked) chooseReward(suggestCard(run)); if (ok) { renderHangar(); sfx.play('upgrade'); save(); } return; }
+  if (what === 'auto') { ok = hangarAuto(run); if (ok && !run.offerPicked && !run.shop) chooseReward(suggestCard(run)); if (ok) { renderHangar(); sfx.play('upgrade'); save(); } return; }
   if (ok) { sfx.play(what === 'merge' ? 'merge' : 'launch'); hangarRefresh(); save(); } else { sfx.play('nope'); nudge(what === 'merge' ? 'hg-merge' : 'hg-build'); }
 }
 function leave() { if (leaveHangar(run)) { save(); enter(); } }
@@ -241,7 +271,7 @@ function runEnd(won) {
   $(won ? 'won-rank' : 'lost-rank').innerHTML = '<span class="saved">Run saved.</span> ' + (run.xpGained ? `Pilot xp +${run.xpGained}${run.heat ? ` (${HEAT[run.heat].name}${run.mutator ? ', ' + MUTATORS[run.mutator].name : ''})` : ''}. ` : '') + (ru ? `<b>New rank: ${ru.name}.</b> ${ru.unlock}` : `Rank ${rankOf(pilot.xp).name}, ${pilot.xp} xp.`);
   if (!won) $('lost-tip').textContent = s.merged === 0 ? 'Merge early: one heavy fighter beats two small ones.' : s.lost > 8 ? 'Recall the miners (R) when a swarm comes near them. Press R again to send them back.' : 'Kill the hive harvesters first: fewer drones later.';
   if (won) { const nx = Math.min(HEAT.length - 1, (run.heat || 0) + 1), can = nx > (run.heat || 0) && nx <= heatAvailable(pilot, HEAT.length); $('won-harder').hidden = !can; $('won-harder').textContent = can ? `Again, harder: ${HEAT[nx].name}` : ''; if (can) $('won-hard-text').textContent = HEAT[nx].text; $('won-hard-text').hidden = !can; }
-  if (won) $('won-cards').innerHTML = chips(run.cards); else $('lost-sub').textContent = `Lost in ${last ? last.name : 'the dark'} · jump ${run.jump + 1} of ${totalJumps()}`;
+  if (won) $('won-cards').innerHTML = chips(run.cards); else $('lost-sub').textContent = `Lost in ${last ? last.name : 'the dark'} · jump ${run.jump + 1} of ${totalJumps(run)}`;
   if (!won) { const snap = retrySnap && JSON.parse(retrySnap); $('lost-retry').hidden = !(snap && snap.jump === 0); }
   setMode(won ? 'runwon' : 'runlost');
 }
@@ -255,7 +285,7 @@ function syncDev() {
   $('dev').hidden = !dev;
 }
 function devStart(where, fleet) {
-  run = devRun(where, fleet, Number(Q.get('seed') || 1)); run.rank = Number(Q.get('rank') || 1); enter();
+  run = devRun(where, fleet, Number(Q.get('seed') || 1), Q.get('mode') || 'classic'); run.rank = Number(Q.get('rank') || 1); enter();
 }
 function devDuel(what) { // only in dev mode: end the duel or add ore at once
   if (!dev || mode !== 'play' || sim.phase !== 'play') return;
@@ -436,7 +466,8 @@ addEventListener('keydown', (e) => {
     else if (is('hgmerge', k)) hangarAct('merge'); else if (is('hgbuild', k)) hangarAct('build'); else if (is('hgauto', k)) hangarAct('auto'); else if (is('next', k)) leave();
     return;
   }
-  if (mode === 'map') { const a = availableNodes(run), n = [1, 2].find((i) => is('node' + i, k)); if (n && a[n - 1]) { chooseNode(run, a[n - 1].id); sfx.play('jump'); save(); enter(); } return; }
+  if (mode === 'event') { if (['1', '2', '3'].includes(k)) eventPick(+k - 1); return; }
+  if (mode === 'map') { const a = availableNodes(run), n = [1, 2, 3, 4].find((i) => is('node' + i, k)); if (n && a[n - 1]) { chooseNode(run, a[n - 1].id); sfx.play('jump'); save(); enter(); } return; }
   if (mode === 'lobby' && k === 'escape') { if (vs) lobby(); else setMode('title'); return; }
   if (mode === 'vsend' && k === 'enter') { lobby(); return; }
   if (mode !== 'play' && mode !== 'paused' && mode !== 'versus') return;
@@ -479,6 +510,7 @@ $('won-harder').onclick = () => { heatSel = Math.min(HEAT.length - 1, (run.heat 
 $('hg-auto').onclick = () => hangarAct('auto');
 for (const b of document.querySelectorAll('[data-auto]')) b.onclick = () => { if (act({ type: 'auto', key: b.dataset.auto })) sfx.play('card'); };
 $('start').onclick = () => start(false);
+$('quick').onclick = () => start(false, 'quick');
 $('vs-go').onclick = lobby; $('vs-open').onclick = vsOpen; $('vs-back').onclick = () => setMode('title'); $('vs-cancel').onclick = lobby;
 $('vs-again').onclick = lobby; $('vs-title').onclick = () => { if (vs) vs.close(); vs = null; setMode('title'); };
 $('dev-where').innerHTML = devPresets.where.map(w => `<option value="${w.id}">${w.label}</option>`).join('');
@@ -693,7 +725,7 @@ async function boot() {
   newGame(Number(Q.get('seed') || 3), 'smart'); // title screen: the AI plays behind the menu
   setMode('title');
   const sv = loadSave(); $('continue').hidden = !sv;
-  if (sv) $('continue').textContent = `Continue run · jump ${sv.jump + 1} of ${totalJumps()}`;
+  if (sv) $('continue').textContent = `Continue run · jump ${sv.jump + 1} of ${totalJumps(sv)}`;
   syncDev(); syncSound();
   if (hasApi()) duelApi.available().then(ok => { vsOk = ok; $('vs-go').hidden = !ok; }); // the dev server has no relay
   if (window.DEEPLINE_VERSION) $('ver').innerHTML = `${window.DEEPLINE_VERSION} · <a href="versions" target="_top">all versions</a>`;
@@ -706,7 +738,7 @@ async function boot() {
     hangarStep: (n) => hangarStep(n), ready: true, version: 'run-2026-12-30', storage: () => kv.where, dev: (where, fleet) => { dev = true; syncDev(); devStart(where, fleet); }, upgrade: (part) => { const ok = hangarUpgrade(run, part); if (ok) hangarRefresh(); return ok; }, sound: () => ({ sfxVol: sfx.sfxVol, musicVol: sfx.musicVol, on: sfx.on, started: sfx.started, music: sfx.music, mood: sfx.mood, musicStyle: sfx.musicStyle, sfxStyle: sfx.sfxStyle }), run: () => run, save: () => (loadSave()), resume: () => start(true), hangar: (w) => hangarAct(w), pick: (i) => chooseReward(i), leave, node: (id) => { if (chooseNode(run, id)) { save(); enter(); return true; } return false; },
     pilot: () => ({ ...pilot, rank: rankOf(pilot.xp).rank }), setPilot: (xp) => { pilot.xp = xp; savePilot(); pilotHtml(); }, hard: (on) => { heatSel = on ? 1 : 0; pilotHtml(); }, heat: (n, m = '') => { heatSel = n; mutSel = m; pilotHtml(); },
     sendGhostForTest: () => sendGhost(),
-    vs: () => vs && { st: { ...vs.st }, m: vs.summary(), hash: vs.hash(), turns: vs.turns(), log: vs.s.log.length, seed: vs.s.seed }, vsOk: () => vsOk, lobby: () => lobby(), vsOpen: () => vsOpen(), vsJoin: (r) => vsJoin(r), setSpeed: (x) => { speed = x; }, pauseMenu: () => ({ open: pmOpen(), mode }), speed: () => speed, mode: () => mode, start: () => start(false), state: () => summary(sim), hash: () => hash(sim),
+    vs: () => vs && { st: { ...vs.st }, m: vs.summary(), hash: vs.hash(), turns: vs.turns(), log: vs.s.log.length, seed: vs.s.seed }, vsOk: () => vsOk, lobby: () => lobby(), vsOpen: () => vsOpen(), vsJoin: (r) => vsJoin(r), setSpeed: (x) => { speed = x; }, pauseMenu: () => ({ open: pmOpen(), mode }), speed: () => speed, mode: () => mode, level: (id) => sectorLevel(run.map.flat().find(n => n.id === id), run.jump + 1, run.heat || 0), rarity: (id) => CARDS.find(c => c.id === id).rarity, start: (m) => start(false, m), eventPick: (i) => eventPick(i), state: () => summary(sim), hash: () => hash(sim),
     step: (seconds) => { const n = Math.round(seconds / DT); for (let i = 0; i < n && (sim.phase === 'play' || i < 200); i++) { if (bot) for (const c of bot(sim)) command(sim, c); step(sim); } for (const e of sim.events) fx.onEvent(e, sim); sim.events.length = 0; if (mode === 'play') hud(true); return summary(sim); },
     cmd: (c) => act(c), hold: (on = true) => { hold = on; }, setBot: (name) => { bot = name ? BOTS[name]() : null; },
     finish: () => { if (mode === 'play' && sim.phase !== 'play') duelEnd(); return mode; },
