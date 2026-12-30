@@ -1,3 +1,4 @@
+// Particles and screen effects (sparks, wreck shards, shake, flashes) fed by the sim events; never changes the sim.
 import { K } from './palette.js';
 // Effects: particles, explosions, beams, floating numbers, screen shake. They only read the
 // simulation's events and never change the game. Uses its own random numbers (not the sim's).

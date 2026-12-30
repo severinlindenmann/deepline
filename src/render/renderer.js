@@ -1,3 +1,4 @@
+// Frame drawing: scaling, sprites, health bars, light. Reads the duel state only.
 import { K } from './palette.js';
 // Draws one frame of a duel into a 640x360 pixel buffer, then scales it up by whole numbers.
 import { WORLD, TELEGRAPH } from '../sim/data.js';
