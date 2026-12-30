@@ -27,7 +27,9 @@ URL switches: `?mode=full|quick|classic` (the map of a new run: full = 6 columns
 
 ## Test
 ```
-uv run --with playwright python tools/dl.py e2e             # all end-to-end tests in headless Brave
+uv run --with playwright python tools/dl.py e2e --jobs 4    # all end-to-end tests in headless Brave, in 4 parallel browsers (--jobs 1 or leave out: one after the other)
+sh tools/nodetest.sh                                        # node tests of the sim incl. the golden trace, 2.5 s, no browser
+python3 tools/api.py [sim|render|ui]                        # map of every module: header line and exports (ARCHITECTURE.md)
 uv run --with playwright python tools/dl.py sim --bot smart # balance runs of the first duel, no drawing
 uv run --with playwright python tools/dl.py sim --run --bot smart --seeds 1-20 [--ai 0|1|2] # whole runs (--ai: the bot buys the AI chip to this level and answers wishes): map, 3 duels, hangars, boss
 uv run --with playwright python tools/dl.py personas --personas all --scenarios all --seeds 1-40 [--tweak "ECON.minerStep=8"] [--out m.json] # persona x scenario matrix and the dominant-strategy line (docs/depth-audit.md)

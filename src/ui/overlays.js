@@ -6,6 +6,7 @@ import { outpostNet, outpostFlow, pressure, totalJumps, partCost } from '../sim/
 import { fieldCost, fieldBlocked } from '../sim/duel.js';
 import { spriteDataUrl } from '../render/sprites.js';
 import { planetUrl, cardArt } from './look.js';
+import { cap, helpRows } from './keys.js';
 
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -112,7 +113,7 @@ export function inventoryHtml(run, sim, m) {
   const mods = slots.map((s) => `<div class="slot"><small>${esc(s.name)}</small><span class="pips">${Array.from({ length: s.top + 1 }, (_, i) => `<i class="${i <= s.level ? 'on' : ''}"></i>`).join('')}</span><b>${esc(s.text)}</b></div>`).join('');
   const ups = FIELD_UPGRADES.map((u, i) => {
     const why = fieldBlocked(sim, u.id), cost = fieldCost(sim, u.id), poor = !why && m.ore < cost;
-    return `<button class="up ${why ? 'done' : poor ? 'poor' : ''}" data-field="${u.id}" ${why ? 'disabled' : ''}><kbd>${i + 1}</kbd><b>${esc(u.name)}</b><span>${esc(u.text)}</span>` +
+    return `<button class="up ${why ? 'done' : poor ? 'poor' : ''}" data-field="${u.id}" ${why ? 'disabled' : ''}><kbd>${cap('upg' + (i + 1))}</kbd><b>${esc(u.name)}</b><span>${esc(u.text)}</span>` +
       `<i>${why === 'bought' ? 'Fitted' : why ? esc(why) : `${cost} ore${poor ? ` (${cost - m.ore} short)` : ''}`}</i></button>`;
   }).join('');
   return `<div class="ov-head"><h2>Inventory</h2><span class="sub">The duel is paused</span></div>` +
@@ -122,4 +123,11 @@ export function inventoryHtml(run, sim, m) {
     `<section class="ov-sec"><h3>Cards and relics</h3><div class="cards">${cards}</div>` +
     (rel.length ? `<ul class="rel">${rel.map((r) => `<li><b>${esc(r.name)}</b> ${esc(r.text)}</li>`).join('')}</ul>` : '<p class="note">No relics yet. Your AI chip offers them as wishes in the hangar.</p>') + `</section>` +
     `<section class="ov-sec wide"><h3>Upgrade now <small>fitted once each, every one makes the next cost ${FIELD_STEP} more</small></h3><div class="ups">${ups}</div></section></div>`;
+}
+
+// The key list (PER-345): built from the one key list, so it always matches the caps on the buttons.
+export function helpHtml() {
+  const cols = helpRows().map((g) => `<section class="ov-sec"><h3>${esc(g.group)}</h3><ul class="keylist">` +
+    g.rows.map((r) => `<li><span class="caps">${r.caps.map((c) => `<kbd>${esc(c)}</kbd>`).join('')}</span><span>${esc(r.text)}</span></li>`).join('') + `</ul></section>`).join('');
+  return `<div class="ov-head"><h2>Keys</h2><span class="sub">Press ${esc(cap('help'))} or ${esc(cap('close'))} to close</span></div><div class="ov-grid keys">${cols}</div>`;
 }

@@ -14,7 +14,8 @@ import { currentObjective, OBJECTIVES, touchText } from './ui/tutorial.js';
 import { duelApi, makeLockstep } from './ui/versus.js';
 import { planetUrl, drawRoutes, nodeDetail, cardArt, hangarShip, fleetPicture } from './ui/look.js';
 import { toGame, mergeOptions as vsMergeOptions } from './sim/versus.js';
-import { mapHtml, inventoryHtml, versusMapHtml } from './ui/overlays.js';
+import { mapHtml, inventoryHtml, versusMapHtml, helpHtml } from './ui/overlays.js';
+import { is, cap, keyOf, setOverrides, getOverrides, setBinding, KEYS, helpRows } from './ui/keys.js';
 
 const Q = new URLSearchParams(location.search);
 const $ = (id) => document.getElementById(id);
@@ -144,7 +145,7 @@ function renderMap() {
       const t = TRAITS[n.trait] || {}, won = visited.includes(n.id), type = n.boss ? 'boss' : n.type || 'fight', fightish = type === 'fight' || type === 'elite';
       const d = nodeDetail(t, n.boss, ghostFor(run, n) ? `<br>Ghost fleet of ${run.ghost.name} guards it.` : '', type);
       const pic = won ? 'won' : n.boss ? 'boss' : fightish && type === 'fight' ? n.trait : type;
-      return `<button class="node ${type} ${fightish ? n.trait || '' : ''} ${won ? 'visited' : ''}" data-node="${n.id}" data-to="${(n.links || []).join(' ')}" ${avail.includes(n.id) ? '' : 'disabled'}><img class="pl" src="${planetUrl(pic, c === jump ? 9 : 7)}" alt=""><b>${n.name}</b><span class="tag">${nodeLabel(n)}</span><small>${d}</small>${avail.includes(n.id) ? `<kbd>${avail.indexOf(n.id) + 1}</kbd>` : ''}</button>`;
+      return `<button class="node ${type} ${fightish ? n.trait || '' : ''} ${won ? 'visited' : ''}" data-node="${n.id}" data-to="${(n.links || []).join(' ')}" ${avail.includes(n.id) ? '' : 'disabled'}><img class="pl" src="${planetUrl(pic, c === jump ? 9 : 7)}" alt=""><b>${n.name}</b><span class="tag">${nodeLabel(n)}</span><small>${d}</small>${avail.includes(n.id) ? `<kbd>${cap('node' + (avail.indexOf(n.id) + 1))}</kbd>` : ''}</button>`;
     }).join('') + '</div>';
   }).join('');
   requestAnimationFrame(() => { const cur = $('map').querySelector('.mcol.now'); if (cur && $('map').scrollWidth > $('map').clientWidth) $('map').scrollLeft = Math.max(0, cur.offsetLeft - 8); drawRoutes($('map')); });
@@ -177,7 +178,7 @@ function renderHangar() {
 }
 function renderRewards() {
   const shop = !!run.shop;
-  $('rewards').innerHTML = run.offer.map((id, i) => { const r = CARDS.find(c => c.id === id), sold = shop && (run.sold || []).includes(id); return `<button class="card ${r.rarity} ${sold ? 'sold' : ''}" data-r="${i}">${cardArt(id)}<b>${r.name}</b><span>${r.text}</span><small>${r.rarity.charAt(0).toUpperCase() + r.rarity.slice(1)}${shop ? ` · ${sold ? 'bought' : cardPrice(id) + ' ore'}` : ''}</small><kbd>${i + 1}</kbd></button>`; }).join('')
+  $('rewards').innerHTML = run.offer.map((id, i) => { const r = CARDS.find(c => c.id === id), sold = shop && (run.sold || []).includes(id); return `<button class="card ${r.rarity} ${sold ? 'sold' : ''}" data-r="${i}">${cardArt(id)}<b>${r.name}</b><span>${r.text}</span><small>${r.rarity.charAt(0).toUpperCase() + r.rarity.slice(1)}${shop ? ` · ${sold ? 'bought' : cardPrice(id) + ' ore'}` : ''}</small><kbd>${cap('card' + (i + 1))}</kbd></button>`; }).join('')
     + (shop ? `<button class="act" id="shop-crystal"><b>Crystal</b><small>${SHOP.crystal} ore · up to ${SHOP.crystalMax} here</small></button>` : '')
     + (!run.offer.length ? '<p class="hg-explain">No card here. Spend your ore on ships and parts, then fly on.</p>' : '');
   for (const b of document.querySelectorAll('[data-r]')) b.onclick = () => chooseReward(+b.dataset.r);
@@ -238,7 +239,8 @@ $('wish-yes').onclick = () => wishAnswer('yes'); $('wish-deal').onclick = () => 
 function syncReward() {
   renderWish();
   $('hg-go').disabled = !run.offerPicked || !!run.wish;
-  $('hg-go').textContent = !run.offerPicked ? 'Pick a card' : run.wish ? 'Answer your AI first' : 'Next sector';
+  { const lab = !run.offerPicked ? 'Pick a card' : run.wish ? 'Answer your AI first' : 'Next sector', b = $('hg-go');
+    if (b.dataset.lab !== lab) { b.dataset.lab = lab; b.innerHTML = lab === 'Next sector' ? lab + ' <kbd data-kbd="next"></kbd>' : lab; fillCaps(); } }
   $('hg-pick').textContent = run.shop ? 'Trade post: buy cards for ore (as many as you can pay)' : !run.offer.length ? 'Your fleet is ready' : run.offerPicked ? (run.wish ? 'Card chosen. Your AI is waiting for an answer.' : 'Card chosen. Your fleet is ready.') : 'Choose one card for the rest of the run';
   $('map-cards2').innerHTML = chips(run.cards);
   $('rewards').closest('.sec').classList.toggle('done', !!run.offerPicked);
@@ -388,19 +390,29 @@ function vsCheck() {
 
 // ---------- in-run overlays (PER-333): star map G, inventory I ----------
 // In a single-player duel they pause the game (the loop skips its steps), in a live duel only the map opens and time runs on.
-const ovCan = (which) => (mode === 'play' && !!run) || (mode === 'versus' && which === 'map');
+const ovCan = (which) => which === 'help' || (mode === 'play' && !!run) || (mode === 'versus' && which === 'map');
 function ovRender() {
   if (!ui.ov) return;
   let html;
-  if (mode === 'versus') html = versusMapHtml(vs.summary(), vs.st, vs.view().units, 0);
+  if (ui.ov === 'help') html = helpHtml();
+  else if (mode === 'versus') html = versusMapHtml(vs.summary(), vs.st, vs.view().units, 0);
   else if (ui.ov === 'map') { html = mapHtml(run, sim); }
   else html = inventoryHtml(run, sim, summary(sim));
   const body = $('ov-body'), keep = $('ov').querySelector('.ov-card').scrollTop;
   body.innerHTML = html; $('ov').querySelector('.ov-card').scrollTop = keep;
   $('ov').dataset.kind = ui.ov;
   $('b-map').classList.toggle('on', ui.ov === 'map'); $('b-inv').classList.toggle('on', ui.ov === 'inv');
+  fillCaps();
   ui.ovAt = wall;
 }
+// Key caps (PER-345): every <kbd data-kbd="id"> shows the real binding; a touch device has no caps.
+function fillCaps() {
+  for (const el of document.querySelectorAll('[data-kbd]')) { const t = cap(el.dataset.kbd); if (el.textContent !== t) el.textContent = t; }
+  for (const b of document.querySelectorAll('.b-music')) b.title = (sfx.music ? 'Music on (' : 'Music off (') + cap('music') + ')';
+}
+const touchQ = matchMedia('(pointer: coarse)');
+let kbUsed = false;   // a real key press means a keyboard exists, even on a coarse-pointer device
+const syncTouch = () => document.body.classList.toggle('touch', touchQ.matches && !kbUsed);
 function ovHide() { if (typeof ui === 'undefined' || !ui) return; ui.ov = ''; const el = $('ov'); if (el) el.hidden = true; $('b-map').classList.remove('on'); $('b-inv').classList.remove('on'); }
 function ovToggle(which) {
   if (ui.ov === which) { ovHide(); return true; }
@@ -411,6 +423,7 @@ function ovBuy(id) {
   if (mode !== 'play' || !act({ type: 'field', id })) { if (mode === 'play') sfx.play('nope'); return false; }
   sfx.play('upgrade'); toast('Fitted: ' + id); ovRender(); hud(true); return true;
 }
+$('b-help').onclick = () => ovToggle('help'); $('b-help-top').onclick = () => ovToggle('help');
 $('b-map').onclick = () => ovToggle('map'); $('b-inv').onclick = () => ovToggle('inv'); $('ov-x').onclick = ovHide;
 $('ov').addEventListener('pointerdown', (e) => { if (e.target === $('ov')) ovHide(); });
 $('ov-body').addEventListener('click', (e) => { const b = e.target.closest('[data-field]'); if (b && !b.disabled) ovBuy(b.dataset.field); });
@@ -433,37 +446,49 @@ function nudge(id, node) { const el = node || (id && $(id)); if (!el) return; el
 
 addEventListener('keydown', (e) => {
   if (e.repeat) return;
+  if (e.target && /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
+  if (!kbUsed) { kbUsed = true; syncTouch(); }
   const k = e.key.toLowerCase();
-  if (k === 'n') { soundToggle(); return; }
-  if (k === 'j') { musicToggle(); return; }
-  if (k === 'y') { sfx.unlock(); toast('Music style: ' + sfx.nextMusicStyle()); syncSound(); return; }
-  if (k === 'x') { sfx.unlock(); toast('Sound style: ' + sfx.nextSfxStyle()); syncSound(); return; }
+  if (ui.ov === 'help') { if (is('close', k) || is('help', k)) ovHide(); return; }   // the key list is open: it only closes
+  if (is('help', k)) { ovToggle('help'); return; }
+  if (is('sound', k)) { soundToggle(); return; }
+  if (is('music', k)) { musicToggle(); return; }
+  if (is('mstyle', k)) { sfx.unlock(); toast('Music style: ' + sfx.nextMusicStyle()); syncSound(); return; }
+  if (is('sstyle', k)) { sfx.unlock(); toast('Sound style: ' + sfx.nextSfxStyle()); syncSound(); return; }
   if (k === '`' || (e.shiftKey && k === 'd')) { devToggle(); return; }
-  if (mode === 'title' && (k === 'enter' || k === ' ')) { e.preventDefault(); start(false); return; }
-  if ((mode === 'runwon' || mode === 'runlost') && k === 'enter') { start(false); return; }
-  if (mode === 'hangar') { const step = +document.querySelector('.hangar').dataset.step; if (['1', '2', '3', '4'].includes(k)) { if (step === 3) chooseReward(+k - 1); else if (k !== '4') hangarStep(+k); } else if (k === 'm') hangarAct('merge'); else if (k === 'b') hangarAct('build'); else if (k === 'a') hangarAct('auto'); else if (k === 'enter') leave(); return; }
+  if (mode === 'title' && is('launch', k)) { e.preventDefault(); start(false); return; }
+  if ((mode === 'runwon' || mode === 'runlost') && is('again', k)) { start(false); return; }
+  if (mode === 'hangar') {
+    const step = +document.querySelector('.hangar').dataset.step;
+    const cardN = [1, 2, 3, 4].find((n) => is('card' + n, k)), stepN = [1, 2, 3].find((n) => is('step' + n, k));
+    if (step === 3 && cardN) chooseReward(cardN - 1);
+    else if (step !== 3 && stepN) hangarStep(stepN);
+    else if (is('hgmerge', k)) hangarAct('merge'); else if (is('hgbuild', k)) hangarAct('build'); else if (is('hgauto', k)) hangarAct('auto'); else if (is('next', k)) leave();
+    return;
+  }
   if (mode === 'event') { if (['1', '2', '3'].includes(k)) eventPick(+k - 1); return; }
-  if (mode === 'map') { const a = availableNodes(run); if (['1', '2', '3', '4'].includes(k) && a[+k - 1]) { chooseNode(run, a[+k - 1].id); sfx.play('jump'); save(); enter(); } return; }
+  if (mode === 'map') { const a = availableNodes(run), n = [1, 2, 3, 4].find((i) => is('node' + i, k)); if (n && a[n - 1]) { chooseNode(run, a[n - 1].id); sfx.play('jump'); save(); enter(); } return; }
   if (mode === 'lobby' && k === 'escape') { if (vs) lobby(); else setMode('title'); return; }
   if (mode === 'vsend' && k === 'enter') { lobby(); return; }
   if (mode !== 'play' && mode !== 'paused' && mode !== 'versus') return;
-  if (k === 'g') { ovToggle('map'); return; }
-  if (k === 'i') { ovToggle('inv'); return; }
+  if (is('starmap', k)) { ovToggle('map'); return; }
+  if (is('inv', k)) { ovToggle('inv'); return; }
   if (ui.ov) { // an overlay is open: Escape closes it; in the inventory the number keys buy the upgrades; nothing else reaches the game
-    if (k === 'escape') { ovHide(); return; }
-    if (mode === 'play' && ui.ov === 'inv' && /^[1-9]$/.test(k)) { const u = FIELD_UPGRADES[+k - 1]; if (u) ovBuy(u.id); }
+    if (is('close', k)) { ovHide(); return; }
+    if (mode === 'play' && ui.ov === 'inv') { const n = [1, 2, 3, 4, 5, 6, 7, 8, 9].find((i) => is('upg' + i, k)); const u = n && FIELD_UPGRADES[n - 1]; if (u) ovBuy(u.id); }
     if (mode === 'play') return;
   }
-  if (mode === 'versus' && (k === 'escape' || k === 'p')) return; // a live duel cannot pause
-  if (k === 'escape' || k === 'p') { setMode(mode === 'paused' ? 'play' : 'paused'); return; }
+  if (mode === 'versus' && (is('close', k) || is('pause', k))) return; // a live duel cannot pause
+  if (is('close', k) || is('pause', k)) { setMode(mode === 'paused' ? 'play' : 'paused'); return; }
   if (dev && ['k', 'l', 'o', 'u'].includes(k)) { devDuel({ k: 'win', l: 'lose', o: 'ore', u: 'od' }[k]); return; }
-  if (['1', '2', '3'].includes(k)) act({ type: 'formation', key: FORMATION_KEYS[+k - 1] });
-  else if (k === 'f') act({ type: 'build', kind: 'fighter' });
-  else if (k === 'b') act({ type: 'build', kind: 'miner' });
-  else if (k === 'm') act({ type: 'merge' });
-  else if (k === 'r') act({ type: 'retreat' });
-  else if (k === 'a') act({ type: 'auto', key: 'all' });
-  else if (k === ' ') { e.preventDefault(); act({ type: 'overdrive' }); }
+  const f = [1, 2, 3].find((n) => is('form' + n, k));
+  if (f) act({ type: 'formation', key: FORMATION_KEYS[f - 1] });
+  else if (is('fighter', k)) act({ type: 'build', kind: 'fighter' });
+  else if (is('miner', k)) act({ type: 'build', kind: 'miner' });
+  else if (is('merge', k)) act({ type: 'merge' });
+  else if (is('recall', k)) act({ type: 'retreat' });
+  else if (is('auto', k)) act({ type: 'auto', key: 'all' });
+  else if (is('od', k)) { e.preventDefault(); act({ type: 'overdrive' }); }
 });
 screen.addEventListener('pointerdown', (e) => {
   if (mode !== 'play' && mode !== 'versus') return;
@@ -495,7 +520,7 @@ $('continue').onclick = () => start(true);
 $('hg-merge').onclick = () => hangarAct('merge'); $('hg-build').onclick = () => hangarAct('build'); $('hg-go').onclick = leave;
 for (const b of document.querySelectorAll('[data-again]')) b.onclick = () => start(false);
 $('resume').onclick = () => setMode('play');
-for (const b of document.querySelectorAll('.b-sound:not(.b-music):not(.b-style)')) b.onclick = soundToggle;
+for (const b of document.querySelectorAll('.b-sound:not(.b-music):not(.b-style):not(#b-help-top)')) b.onclick = soundToggle;
 function soundToggle() { sfx.unlock(); const on = sfx.toggle(); syncSound(); toast(on ? 'Sound on' : 'Sound off'); }
 for (const b of document.querySelectorAll('.b-music')) b.onclick = musicToggle;
 for (const b of document.querySelectorAll('[data-mstyle]')) b.onclick = () => { sfx.unlock(); toast('Music style: ' + sfx.setMusicStyle(b.dataset.mstyle)); syncSound(); };
@@ -504,7 +529,7 @@ function musicToggle() { sfx.unlock(); const on = sfx.toggleMusic(); syncSound()
 function syncSound() {
   for (const b of document.querySelectorAll('[data-mstyle]')) b.classList.toggle('on', b.dataset.mstyle === sfx.musicStyle);
   for (const b of document.querySelectorAll('[data-sstyle]')) b.classList.toggle('on', b.dataset.sstyle === sfx.sfxStyle);
-  for (const b of document.querySelectorAll('.b-music')) { b.classList.toggle('muted', !sfx.music); b.title = sfx.music ? 'Music on (J)' : 'Music off (J)'; } for (const b of document.querySelectorAll('.b-sound:not(.b-music):not(.b-style)')) { b.classList.toggle('muted', !sfx.on); b.title = sfx.on ? 'Sound on (N)' : 'Sound off (N)'; } }
+  for (const b of document.querySelectorAll('.b-music')) { b.classList.toggle('muted', !sfx.music); b.title = (sfx.music ? 'Music on (' : 'Music off (') + cap('music') + ')'; } for (const b of document.querySelectorAll('.b-sound:not(.b-music):not(.b-style):not(#b-help-top)')) { b.classList.toggle('muted', !sfx.on); b.title = (sfx.on ? 'Sound on (' : 'Sound off (') + cap('sound') + ')'; } }
 
 // ---------- HUD ----------
 function hud(force) {
@@ -628,6 +653,8 @@ function frame(now) {
 
 async function boot() {
   await loadKv(); sfx.readMuted(); loadPilot(); pilotHtml();
+  try { setOverrides(JSON.parse(kv.get('deepline.keys') || '{}')); } catch (e) { setOverrides({}); }
+  fillCaps(); syncTouch(); touchQ.addEventListener && touchQ.addEventListener('change', syncTouch);
   for (const [id, k] of [['i-miner', 'miner'], ['i-hg-merge', 'heavy'], ['i-hg-build', 'fighter'], ['i-hg-auto', 'elite'], ['logo-ship', 'mother'], ['fl-fighter', 'fighter'], ['fl-heavy', 'heavy'], ['fl-elite', 'elite']]) {
     const el = $(id); if (el) el.src = spriteDataUrl(k, id === 'logo-ship' ? 4 : 2);
   }
@@ -645,7 +672,7 @@ async function boot() {
   requestAnimationFrame(frame);
   // ---------- test hooks (used by tools/dl.py and the e2e tests) ----------
   window.__dl = {
-    overlay: () => (ui && ui.ov) || '', setOre: (n) => { sim.player.ore = n; }, log: () => sim.log.map(c => ({ ...c })),
+    overlay: () => (ui && ui.ov) || '', keyOf, cap, keyRows: () => KEYS.map((k) => ({ id: k.id, key: keyOf(k.id), scope: k.scope })), helpRows: () => helpRows(), rebind: (id, key) => { setBinding(id, key); kv.set('deepline.keys', JSON.stringify(getOverrides())); fillCaps(); if (ui.ov) ovRender(); }, setOre: (n) => { sim.player.ore = n; }, log: () => sim.log.map(c => ({ ...c })),
     hangarStep: (n) => hangarStep(n), ready: true, version: 'run-2026-12-30', storage: () => kv.where, dev: (where, fleet) => { dev = true; syncDev(); devStart(where, fleet); }, upgrade: (part) => { const ok = hangarUpgrade(run, part); if (ok) hangarRefresh(); return ok; }, sound: () => ({ on: sfx.on, started: sfx.started, music: sfx.music, mood: sfx.mood, musicStyle: sfx.musicStyle, sfxStyle: sfx.sfxStyle }), run: () => run, save: () => (loadSave()), resume: () => start(true), hangar: (w) => hangarAct(w), pick: (i) => chooseReward(i), leave, node: (id) => { if (chooseNode(run, id)) { save(); enter(); return true; } return false; },
     pilot: () => ({ ...pilot, rank: rankOf(pilot.xp).rank }), setPilot: (xp) => { pilot.xp = xp; savePilot(); pilotHtml(); }, hard: (on) => { heatSel = on ? 1 : 0; pilotHtml(); }, heat: (n, m = '') => { heatSel = n; mutSel = m; pilotHtml(); },
     sendGhostForTest: () => sendGhost(),

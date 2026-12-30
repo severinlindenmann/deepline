@@ -15,7 +15,7 @@ def test_hangar_is_one_screen_with_a_next_sector_button(g):
         assert g.page.locator(sel).is_visible(), sel
     assert g.page.is_disabled('#hg-go') and 'card' in g.page.inner_text('#hg-go').lower()
     g.page.click('#hg-auto')
-    assert g.page.is_enabled('#hg-go') and g.page.inner_text('#hg-go').strip() == 'Next sector'
+    assert g.page.is_enabled('#hg-go') and g.page.inner_text('#hg-go').startswith('Next sector')
     g.page.click('#hg-go')
     assert g.js('window.__dl.mode()') == 'map'
 
