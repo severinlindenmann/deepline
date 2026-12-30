@@ -9,11 +9,11 @@ def run_js(g, code):
     return g.js(f'(async () => {{ {code} }})()')
 
 
-def rate(g, persona, scenarios, seeds, tweak=''):
+def rate(g, persona, scenarios, seeds, tweak='', mode='full'):
     q = f'''
     const P = await import('/src/sim/personas.js'), D = await import('/src/sim/data.js');
     const old = {{ ...D.ECON }}; Object.assign(D.ECON, {tweak or '{}'});
-    let won = 0, n = 0; for (const sc of {scenarios}) for (let seed = 1; seed <= {seeds}; seed++) {{ const r = P.playRun({persona!r}, sc, seed); won += r.won ? 1 : 0; n++; }}
+    let won = 0, n = 0; for (const sc of {scenarios}) for (let seed = 1; seed <= {seeds}; seed++) {{ const r = P.playRun({persona!r}, sc, seed, {{ mode: {mode!r} }}); won += r.won ? 1 : 0; n++; }}
     Object.assign(D.ECON, old); return won / n;'''
     return run_js(g, q)
 
@@ -36,9 +36,9 @@ def test_doing_nothing_or_only_rushing_never_wins(g):
 
 
 def test_old_builder_then_fighters_plan_is_clearly_beaten(g):
-    # the old plan: many miners first, then only fighters. Before PER-332 it won 80 % of standard runs and all rich ones.
-    with_fix = rate(g, 'allMiner', "['standard', 'bulwark']", 20)
-    without = rate(g, 'allMiner', "['standard', 'bulwark']", 20, '{ minerStep: 0 }')
+    # the old plan: many miners first, then only fighters. Before PER-332 it won 80 % of standard runs and all rich ones. Measured on the old 3-column act (PER-320: the full map has more fights and more cards, a different yardstick).
+    with_fix = rate(g, 'allMiner', "['standard', 'bulwark']", 20, mode='classic')
+    without = rate(g, 'allMiner', "['standard', 'bulwark']", 20, '{ minerStep: 0 }', mode='classic')
     assert without >= with_fix + 0.2, f'the miner cost step must cost the old plan at least 20 points: {without} -> {with_fix}'
     assert with_fix <= 0.65, with_fix
 

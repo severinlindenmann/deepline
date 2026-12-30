@@ -66,3 +66,13 @@ Title → Live duel: open a duel and wait, or join a waiting pilot with one clic
 
 ## Depth audit and Heat (PER-332, 30 Dec 2026)
 Miners above four cost 5 ore more each (`ECON`), because "many miners, then fighters" was a dominant plan (80 % wins). **Heat 0 to 5**: after a won run "Again, harder" adds one hive rule per step (bigger swarms, tougher hive, the hive counters one ship type, 20 ore less, elites and armour), plus one handicap for +50 % pilot xp (Glass fleet, Thin hull, Slow forge, Lean salvage). A win at your highest heat opens the next. Heat never changes your ship. Persona matrix: `tools/dl.py personas`, see `docs/depth-audit.md`.
+
+
+## The map, node types and run length (PER-320)
+
+- **Full run:** 6 columns of 3 to 4 nodes with crossing routes (each node leads to its nearest node in the next column and often its neighbour; every node has a way in), then the Brood Heart. You can only follow a route from where you are. The first column is all fights.
+- **Quick run (phone):** 2 columns and the boss, 3 sectors, about 6 minutes. Own difficulty (`MAPS.quick`).
+- **Node types** (`NODE_TYPES`, `NODE_WEIGHTS` in data.js): **Sector** (fight, as before), **Elite** (tier +0.8, +1 spine, 15 % tougher drones; after a win a rare card is guaranteed and salvage is 1.5x), **Trade post** (no fight: 3 cards for ore, 70/120/200 by rarity, crystal for 60 ore (2 per post), mothership parts 25 % off), **Repair dock** (no fight: 4 free fighters and 1 crystal), **Event** (7 events with 2 to 3 choices and a price; some make the next sector's hive up to 25 % tougher), **Unknown** (turns into a sector, event, elite, post or dock when you jump). Each column has at least 2 places to fight; shop, dock and elite appear from the third column; the last column before the boss always has a dock, a fight and an elite (and a trade post in 4-node columns).
+- **Difficulty:** every node has a tier `k` (0 = sector 1, 2 = the old third sector, 3 = the old boss); `sectorLevel` mixes the CURVE rows in between (`curveAt`). The last full column is tier 3.2, the boss tier 4 (CURVE row 5). Hive cores have 2.4x the health of the old curve from the second sector on (`MAPS.full.coreMul`): fights last 90 to 120 s instead of 60 to 70 s.
+- **Run length:** smart bot, won full runs: 9 to 11 min of fighting (575 s); with 7 hangars, map and events a person needs 15 to 20 min (docs/balance.md, 1.8x rule). Sector xp is halved in a full run (elite 0.75) so a won run pays about what the old act paid.
+- **Save format v7:** adds `mode`, node `type`, `k`, `links`, `next`, `event`, `shop`, `seenEvents`, `hangarNote`. `migrateRun` brings v1 to v6 saves up; an old map becomes a `classic` map with links from every node to the whole next column.

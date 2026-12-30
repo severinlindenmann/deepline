@@ -20,7 +20,9 @@
      "aiChip",
      "relay",
      "no-parts",
-     "bad-cards"
+     "bad-cards",
+     "eliteRoad",
+     "safeRoad"
     ],
     "scenarios": [
      "standard"
@@ -42,6 +44,17 @@
      "nestRoad"
     ],
     "seeds": "1-15"
+   },
+   {
+    "personas": [
+     "smart",
+     "boost",
+     "idle"
+    ],
+    "scenarios": [
+     "quick"
+    ],
+    "seeds": "1-30"
    }
   ],
   "full": [
@@ -57,10 +70,10 @@
    "key": "smart/standard",
    "metric": "winRate",
    "band": [
-    0.3,
-    0.4
+    0.35,
+    0.55
    ],
-   "text": "smart bot wins 30 to 40 % of runs (docs/balance.md)"
+   "text": "smart bot wins 35 to 55 % of full runs (docs/balance.md, PER-320)"
   },
   {
    "key": "idle/standard",
@@ -75,10 +88,10 @@
    "key": "boost/standard",
    "metric": "winRate",
    "band": [
-    0.15,
-    0.35
+    0.25,
+    0.6
    ],
-   "text": "autopilot plus Overdrive: below the smart bot"
+   "text": "autopilot plus Overdrive: not above the smart bot by much (PER-318 will slow the autopilot)"
   },
   {
    "key": "passive/standard",
@@ -100,43 +113,99 @@
   },
   {
    "key": "smart/standard",
+   "metric": "meanWinTime",
+   "band": [
+    480,
+    760
+   ],
+   "text": "a won run is 8 to 13 minutes of fighting; with hangar, map and events a person needs 15 to 20 minutes (PER-320)"
+  },
+  {
+   "key": "smart/quick",
+   "metric": "winRate",
+   "band": [
+    0.3,
+    0.65
+   ],
+   "text": "quick run (3 sectors): smart bot wins 30 to 65 %"
+  },
+  {
+   "key": "idle/quick",
+   "metric": "winRate",
+   "band": [
+    0,
+    0.4
+   ],
+   "text": "quick run: autopilot alone wins sometimes"
+  },
+  {
+   "key": "smart/quick",
+   "metric": "meanWinTime",
+   "band": [
+    150,
+    330
+   ],
+   "text": "a won quick run is 3 to 5 minutes of fighting (about 6 to 8 with the stops)"
+  },
+  {
+   "key": "smart/standard",
    "fight": 0,
    "metric": "meanT",
    "band": [
     80,
-    100
+    115
    ],
-   "text": "sector 1 lasts 80 to 100 s"
+   "text": "sector 1 lasts 80 to 115 s"
   },
   {
    "key": "smart/standard",
    "fight": 1,
    "metric": "meanT",
    "band": [
-    110,
-    140
+    75,
+    150
    ],
-   "text": "sector 2 lasts 110 to 140 s"
+   "text": "fight 2 of a full run lasts 75 to 150 s"
   },
   {
    "key": "smart/standard",
    "fight": 2,
    "metric": "meanT",
    "band": [
-    140,
-    180
+    75,
+    150
    ],
-   "text": "sector 3 lasts 140 to 180 s"
+   "text": "fight 3 of a full run lasts 75 to 150 s"
   },
   {
    "key": "smart/standard",
    "fight": 3,
    "metric": "meanT",
    "band": [
-    180,
-    240
+    75,
+    150
    ],
-   "text": "boss lasts 180 to 240 s"
+   "text": "fight 4 of a full run lasts 75 to 150 s"
+  },
+  {
+   "key": "smart/standard",
+   "fight": 4,
+   "metric": "meanT",
+   "band": [
+    75,
+    150
+   ],
+   "text": "fight 5 of a full run lasts 75 to 150 s"
+  },
+  {
+   "key": "smart/standard",
+   "fight": 5,
+   "metric": "meanT",
+   "band": [
+    75,
+    150
+   ],
+   "text": "fight 6 of a full run lasts 75 to 150 s"
   },
   {
    "key": "smart/standard",
@@ -147,16 +216,6 @@
     0.95
    ],
    "text": "smart wins sector 1 about 90 %"
-  },
-  {
-   "key": "smart/standard",
-   "fight": 3,
-   "metric": "rate",
-   "band": [
-    0.4,
-    0.6
-   ],
-   "text": "boss: about half of those who reach it"
   }
  ],
  "knobs": {

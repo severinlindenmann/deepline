@@ -131,7 +131,7 @@ def test_trade_post_sells_cards_and_cheaper_parts(g):
     assert g.js('window.__dl.run().crystal') >= 1
     base = g.js('window.__dl.run().ship.laser')
     assert g.js('window.__dl.upgrade("laser")') is True
-    g.page.click('#hg-next'); g.page.click('#hg-next')
+    assert g.page.is_enabled('#hg-go'), 'a shop needs no card'
     g.page.click('#hg-go')
     assert g.js('window.__dl.mode()') == 'map' and g.js('window.__dl.run().shop') is False
 

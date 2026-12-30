@@ -277,7 +277,7 @@ export function hangarBuild(run) {
 }
 export function leaveHangar(run) {
   if (run.phase !== 'hangar' || !run.offerPicked || run.wish) return false;
-  run.phase = 'map'; return true;
+  run.phase = 'map'; run.shop = false; run.hangarNote = ''; return true;
 }
 
 // Autopilot for the hangar (one click): upgrade parts, merge, build. The card stays the player's choice.

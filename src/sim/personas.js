@@ -99,11 +99,13 @@ function hangarPlan(run, h) {
 }
 // m: trait preference order (first one that is offered wins), or 'first'. A list also means a sensible route: trade post with ore to
 // spend, repair dock with a thin fleet, elite with a strong one, else a fight of the preferred trait, else an unknown signal or an event.
-function mapPlan(run, m) {
+function mapPlan(run, m, route) {
   const a = availableNodes(run);
   if (!a.length) return;
   let n = a[0];
-  if (Array.isArray(m)) {
+  if (route === 'elite') n = a.find(x => x.type === 'elite') || a.find(x => x.type === 'fight') || a[0];
+  else if (route === 'safe') n = ['shop', 'dock', 'event', 'unknown', 'fight'].map(t => a.find(x => x.type === t)).find(Boolean) || a[0];
+  else if (Array.isArray(m)) {
     const f = run.fleet, power = f.fighter + 2 * f.heavy + 4 * f.elite, by = (t) => a.find(x => x.type === t), fights = a.filter(x => x.type === 'fight');
     if (by('shop') && run.ore >= 150) n = by('shop');
     else if (by('dock') && power < 8) n = by('dock');
@@ -157,13 +159,17 @@ export const PERSONAS = {
   'miners-10':    { ablate: 'miner count', note: 'smart with 10 miners first', d: { ...SMART, miners: 10, minersFirst: true }, h: SMART_H, m: ['rich'] },
   'miners-12':    { ablate: 'miner count', note: 'smart with 12 miners first', d: { ...SMART, miners: 12, minersFirst: true }, h: SMART_H, m: ['rich'] },
   'miners-16':    { ablate: 'miner count', note: 'smart with 16 miners first', d: { ...SMART, miners: 16, minersFirst: true }, h: SMART_H, m: ['rich'] },
+  eliteRoad:      { note: 'Smart, always takes the elite node when there is one', d: SMART, h: SMART_H, m: ['rich'], route: 'elite' },
+  safeRoad:       { note: 'Smart, avoids elites and fights; prefers trade posts, docks, events and unknown signals', d: SMART, h: SMART_H, m: ['quiet'], route: 'safe' },
   slow:           { ablate: 'reaction speed', note: 'smart decides only every 3 s', d: { ...SMART, think: 3 }, h: SMART_H, m: ['rich'] },
 };
 
 // ---------- scenarios: different starting situations ----------
 // fix(run) changes a fresh run. Numbers go through the same mods as cards and wishes (mergeMods), nothing is hard-coded in the sim.
 export const SCENARIOS = {
-  standard:  { note: 'The normal start', fix: () => {} },
+  standard:  { note: 'The normal start: the full map (6 columns of 3 to 4 nodes, then the boss)', fix: () => {} },
+  quick:     { note: 'Quick run: 2 columns and the boss (3 sectors, for the phone)', mode: 'quick', fix: () => {} },
+  classic:   { note: 'The old act: 3 columns of 2 sectors and the boss (kept for tests and old saves)', mode: 'classic', fix: () => {} },
   rich:      { note: 'Rich start: Ore cache + Extra miners', fix: (r) => { r.cards.push('cache', 'miner'); } },
   bulwark:   { note: 'Bulwark mothership: hull 2, laser 1, Reinforced hull', fix: (r) => { r.ship.hull = 2; r.ship.laser = 1; r.cards.push('hull'); } },
   veteran:   { note: 'Veteran fleet: 6 fighters, 1 heavy, 1 crystal, Heavy plating', fix: (r) => { r.fleet = { fighter: 6, heavy: 1, elite: 0 }; r.crystal = 1; r.cards.push('plate'); } },
@@ -183,13 +189,13 @@ export function playRun(personaId, scenarioId, seed, opts = {}) {
   // opts.plan = { d, h, m } replaces the persona's plans (the balance search tries plans); opts.watch(s, run) is called every 30 ticks of a duel
   // and may return true to end that duel (the balance gate's bug detectors, tools/balance); opts.onRun(run) sees the run after every duel and at its end.
   const P = opts.plan ? { ...PERSONAS[personaId], ...opts.plan } : PERSONAS[personaId], S = SCENARIOS[scenarioId];
-  const run = newRun(seed, 1, 0, '', opts.mode || 'full'); S.fix(run);
+  const run = newRun(seed, 1, 0, '', opts.mode || S.mode || 'full'); S.fix(run);
   if (opts.fix) opts.fix(run);
   const max = opts.max || 600, row = { persona: personaId, scenario: scenarioId, seed, fights: [], ticks: 0, clicks: 0, spent: 0, hangarSpent: 0, fleetPeak: 0 };
   let guard = 0;
   while ((run.phase === 'map' || run.phase === 'hangar' || run.phase === 'duel' || run.phase === 'event') && guard++ < 80) {
     if (run.phase === 'event') { row.events = (row.events || 0) + 1; eventPlan(run, P.h); continue; }
-    if (run.phase === 'map') { mapPlan(run, P.m); continue; }
+    if (run.phase === 'map') { mapPlan(run, P.m, P.route); continue; }
     if (run.phase === 'hangar') { const before = run.ore; hangarPlan(run, P.h); row.hangarSpent += Math.max(0, before - run.ore); continue; }
     const d = duelSetup(run), s = createDuel(d.level, d.seed, d.opts), bot = planBot(P.d);
     row.fleetPeak = Math.max(row.fleetPeak, run.fleet.fighter + run.fleet.heavy + run.fleet.elite);

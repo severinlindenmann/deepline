@@ -178,7 +178,7 @@ export const MUTATORS = {
 //  kMax: difficulty tier (CURVE index, 0 = first sector, 2 = third sector of the old act, 3 = boss) of the last fight column; the columns before it step up evenly.
 export const MAPS = {
   classic: { fightCols: 3, size: [2, 2], kMax: 2, bossK: 3 },
-  full:    { fightCols: 6, size: [3, 4], kMax: 2.6, bossK: 4, coreMul: 2 },
+  full:    { fightCols: 6, size: [3, 4], kMax: 3.2, bossK: 4, coreMul: 2.4 },
   quick:   { fightCols: 2, size: [3, 3], kMax: 0.7, bossK: 1.4, coreMul: 1.3 },
 };
 // Node types on the map. 'unknown' turns into one of UNKNOWN_ODDS when you pick it.

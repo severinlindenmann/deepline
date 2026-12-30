@@ -43,3 +43,12 @@ long fights so a long fight is not a losing fight.
 
 ## Depth audit (PER-332, 30 Dec 2026): economy
 `ECON.minerStep = 5` (miners above four cost 5 ore more each). Before: the plan "8 miners, then fighters" won 80 % of normal runs; after: 50 %. Over the seven shared starts 66 to 49 %. Other plans are unchanged because they never build more than four miners. Details, the whole matrix and the experiments: `docs/depth-audit.md`. The smart bot numbers above (52 %) were measured with the old `runBotChoose`; the persona `smart` (`src/sim/personas.js`) plays closer to a first-time player and wins 20 to 30 % on a normal start.
+
+
+## Full map (PER-320, 31 Dec 2026)
+
+The gate now plays the **full map** (6 fight columns, 3 to 4 nodes each, boss) as `standard`; `quick` and `classic` are scenarios.
+Smoke (30 seeds): smart 37 %, idle 3 %, boost 43 to 45 %, passive and rush 0, quick run: smart 47 %, idle 27 %. Fights last 90 to 120 s
+(sector 1: 101 s). A won run of the smart bot takes 575 s of fighting (9.6 min); with the stops between a person needs 15 to 20 min.
+Knobs for later tuning: `MAPS.full.kMax/bossK/coreMul` (difficulty of the columns), `CURVE` row 5 (the boss tier of a full run), `ELITE`, `SHOP`, `DOCK`, `EVENTS`.
+Targets for the full map are in `docs/balance/targets.json`; the baseline was moved on purpose (the run is twice as long). Idle wins only 3 %: PER-318 reworks the autopilot.
