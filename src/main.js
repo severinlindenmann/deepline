@@ -1,7 +1,7 @@
 // Game shell: screens, input, HUD, fixed-step loop, and the test hooks (window.__dl).
-import { createDuel, step, command, summary, hash, mergeOptions, DT } from './sim/duel.js';
-import { UNITS, OVERDRIVE, CARDS, TRAITS, ACT, SHIP_PARTS, AI_WISHES, MARK, FORMATIONS, FORMATION_KEYS, ELITES, OUTPOST } from './sim/data.js';
-import { RANKS, newPilot, migratePilot, rankOf, nextRank, sectorXp, lostXp, addXp } from './sim/pilot.js';
+import { buildCost, createDuel, step, command, summary, hash, mergeOptions, DT } from './sim/duel.js';
+import { UNITS, OVERDRIVE, CARDS, TRAITS, ACT, SHIP_PARTS, AI_WISHES, MARK, FORMATIONS, FORMATION_KEYS, ELITES, OUTPOST, HEAT, MUTATORS } from './sim/data.js';
+import { RANKS, newPilot, migratePilot, rankOf, nextRank, sectorXp, lostXp, addXp, heatAvailable, heatWon, xpFactor } from './sim/pilot.js';
 import { newRun, chooseNode, duelSetup, finishDuel, pickCard, hangarMerge, hangarBuild, hangarMergeOptions, leaveHangar, availableNodes, currentNode, pressure, totalJumps, migrateRun, cleanGhost, ghostFor, hangarUpgrade, partCost, hangarAuto, suggestCard, answerWish, wishCost, wishAffordable, aiLevel, outpostNet, outpostFlow, setOutpost } from './sim/run.js';
 import { makeAudio } from './audio.js';
 import { kv, loadKv } from './kv.js';
@@ -30,7 +30,7 @@ let run = null;
 const SAVE = 'deepline.save';
 // Pilot rank across runs (PER-298): xp is kept in its own key, so it survives a lost or won run.
 const PILOT = 'deepline.pilot';
-let pilot = newPilot(), hardOn = false;
+let pilot = newPilot(), heatSel = 0, mutSel = '';
 function loadPilot() { try { pilot = migratePilot(JSON.parse(kv.get(PILOT) || 'null')); } catch (e) { pilot = newPilot(); } }
 function savePilot() { try { kv.set(PILOT, JSON.stringify(pilot)); } catch (e) { /* private mode */ } }
 function pilotHtml() {
@@ -39,7 +39,11 @@ function pilotHtml() {
   put('pilot-xp', nx ? `${pilot.xp} / ${nx.xp} xp` : `${pilot.xp} xp · top rank`, 'textContent');
   $('pilot-bar').style.width = (nx ? (pilot.xp - r.xp) / (nx.xp - r.xp) * 100 : 100) + '%';
   put('pilot-next', nx ? `Next: ${nx.name} unlocks ${nx.unlock.charAt(0).toLowerCase() + nx.unlock.slice(1)}` : 'You have unlocked everything. Rank never makes the ship stronger, only gives more ways to play.', 'textContent');
-  const h = $('hard'); h.hidden = r.rank < 4; h.classList.toggle('on', hardOn && r.rank >= 4); h.textContent = `Veteran hive: ${hardOn ? 'on, double xp' : 'off'}`;
+  const avail = heatAvailable(pilot, HEAT.length); if (heatSel > avail) heatSel = avail;
+  const h = $('hard'); h.hidden = avail < 1; h.classList.toggle('on', heatSel > 0);
+  h.textContent = heatSel > 0 ? `${HEAT[heatSel].name}: ${HEAT[heatSel].text} Pilot xp x${xpFactor({ heat: heatSel, mutator: mutSel })}.` : `Harder run: off (${avail} step${avail === 1 ? '' : 's'} open)`;
+  const mu = $('mut'); mu.hidden = heatSel < 1; if (heatSel < 1) mutSel = '';
+  mu.classList.toggle('on', !!mutSel); mu.textContent = mutSel ? `Handicap: ${MUTATORS[mutSel].name}. ${MUTATORS[mutSel].text}` : 'Handicap: none (pick one for more xp)';
 }
 // A dev run (dev mode) is never saved over the real run.
 // Phones have no keys: the tutorial says Tap instead of Press (PER-302).
@@ -78,8 +82,8 @@ function sendGhost() {
 function start(resume) {
   const seed = Number(Q.get('seed') || ((Math.random() * 1e6) | 0));
   const rank = rankOf(pilot.xp).rank;
-  run = resume ? loadSave() : newRun(seed, rank, hardOn);
-  if (!run) run = newRun(seed, rank, hardOn);
+  run = resume ? loadSave() : newRun(seed, rank, heatSel, mutSel);
+  if (!run) run = newRun(seed, rank, heatSel, mutSel);
   if (!('ghost' in run)) {
     run.ghost = Q.get('fakeghost') ? cleanGhost({ name: 'Test pilot', rank: 1, fleet: { fighter: 4, heavy: 1, elite: 0 } }) : null;
     if (!run.ghost && !Q.get('fakeghost')) { const mine = run; fetchGhost().then(g => { if (g && run === mine && !mine.ghost) { mine.ghost = g; save(); } }); }
@@ -110,7 +114,7 @@ function duelEnd() {
   finishDuel(run, sim);
   if (xp) {
     const r = addXp(pilot, xp); run.xpGained = (run.xpGained || 0) + xp; if (r.rankUp) run.rankUp = r.rankUp.rank;
-    if (run.phase === 'won' || run.phase === 'lost') { pilot.runs++; if (run.phase === 'won') pilot.wins++; }
+    if (run.phase === 'won' || run.phase === 'lost') { pilot.runs++; if (run.phase === 'won') { pilot.wins++; run.heatOpened = heatWon(pilot, run, HEAT.length); } }
     savePilot();
   }
   save(); enter();
@@ -226,8 +230,9 @@ function runEnd(won) {
   $(won ? 'won-fleet' : 'lost-fleet').innerHTML = fleetPicture(run.fleet);
   box.innerHTML = [['Run time', fmt(s.time)], ['Sectors won', s.duels], ['Ships lost', s.lost]].map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
   const ru = run.rankUp ? RANKS.find(x => x.rank === run.rankUp) : null;
-  $(won ? 'won-rank' : 'lost-rank').innerHTML = (run.xpGained ? `Pilot xp +${run.xpGained}${run.hard ? ' (veteran hive)' : ''}. ` : '') + (ru ? `<b>New rank: ${ru.name}.</b> ${ru.unlock}` : `Rank ${rankOf(pilot.xp).name}, ${pilot.xp} xp.`);
+  $(won ? 'won-rank' : 'lost-rank').innerHTML = (run.xpGained ? `Pilot xp +${run.xpGained}${run.heat ? ` (${HEAT[run.heat].name}${run.mutator ? ', ' + MUTATORS[run.mutator].name : ''})` : ''}. ` : '') + (ru ? `<b>New rank: ${ru.name}.</b> ${ru.unlock}` : `Rank ${rankOf(pilot.xp).name}, ${pilot.xp} xp.`);
   if (!won) $('lost-tip').textContent = s.merged === 0 ? 'Merge early: one heavy fighter beats two small ones.' : s.lost > 8 ? 'Recall the miners (R) when a swarm comes near them. Press R again to send them back.' : 'Kill the hive harvesters first: fewer drones later.';
+  if (won) { const nx = Math.min(HEAT.length - 1, (run.heat || 0) + 1), can = nx > (run.heat || 0) && nx <= heatAvailable(pilot, HEAT.length); $('won-harder').hidden = !can; $('won-harder').textContent = can ? `Again, harder: ${HEAT[nx].name}` : ''; if (can) $('won-hard-text').textContent = HEAT[nx].text; $('won-hard-text').hidden = !can; }
   if (won) $('won-cards').innerHTML = chips(run.cards); else $('lost-sub').textContent = `Lost in ${last ? last.name : 'the dark'} · jump ${run.jump + 1} of ${totalJumps()}`;
   setMode(won ? 'runwon' : 'runlost');
 }
@@ -399,7 +404,9 @@ $('b-recall').onclick = () => act({ type: 'retreat' });
 $('b-od').onclick = () => act({ type: 'overdrive' });
 $('b-auto').onclick = () => { if (act({ type: 'auto', key: 'all' })) sfx.play('card'); };
 for (const b of document.querySelectorAll('[data-form]')) b.onclick = () => act({ type: 'formation', key: b.dataset.form });
-$('hard').onclick = () => { hardOn = !hardOn; pilotHtml(); };
+$('hard').onclick = () => { const a = heatAvailable(pilot, HEAT.length); heatSel = heatSel >= a ? 0 : heatSel + 1; pilotHtml(); };
+$('mut').onclick = () => { const ids = ['', ...Object.keys(MUTATORS)]; mutSel = ids[(ids.indexOf(mutSel) + 1) % ids.length]; pilotHtml(); };
+$('won-harder').onclick = () => { heatSel = Math.min(HEAT.length - 1, (run.heat || 0) + 1); mutSel = ''; start(false); };
 $('hg-auto').onclick = () => hangarAct('auto');
 for (const b of document.querySelectorAll('[data-auto]')) b.onclick = () => { if (act({ type: 'auto', key: b.dataset.auto })) sfx.play('card'); };
 $('start').onclick = () => start(false);
@@ -454,7 +461,7 @@ function hud(force) {
   for (const b of document.querySelectorAll('[data-auto]')) b.classList.toggle('on', !!m.auto[b.dataset.auto]);
   autoState(m);
   $('b-fighter').classList.toggle('off', m.ore < UNITS.fighter.cost);
-  $('b-miner').classList.toggle('off', m.ore < UNITS.miner.cost);
+  { const mc = buildCost(sim, 'miner'); $('b-miner').classList.toggle('off', m.ore < mc); put('miner-cost', mc + ' ore', 'textContent'); }
   const mo = mergeOptions(sim);
   $('b-merge').classList.toggle('off', !mo.length);
   put('merge-what', mo.length ? (mo[mo.length - 1].to === 'elite' ? 'to Mk III, 1 crystal' : 'to Mk II') : 'need 2 alike', 'textContent');
@@ -561,7 +568,7 @@ async function boot() {
   // ---------- test hooks (used by tools/dl.py and the e2e tests) ----------
   window.__dl = {
     hangarStep: (n) => hangarStep(n), ready: true, version: 'run-2026-12-30', storage: () => kv.where, dev: (where, fleet) => { dev = true; syncDev(); devStart(where, fleet); }, upgrade: (part) => { const ok = hangarUpgrade(run, part); if (ok) hangarRefresh(); return ok; }, sound: () => ({ on: sfx.on, started: sfx.started, music: sfx.music, mood: sfx.mood, musicStyle: sfx.musicStyle, sfxStyle: sfx.sfxStyle }), run: () => run, save: () => (loadSave()), resume: () => start(true), hangar: (w) => hangarAct(w), pick: (i) => chooseReward(i), leave, node: (id) => { if (chooseNode(run, id)) { save(); enter(); return true; } return false; },
-    pilot: () => ({ ...pilot, rank: rankOf(pilot.xp).rank }), setPilot: (xp) => { pilot.xp = xp; savePilot(); pilotHtml(); }, hard: (on) => { hardOn = on; pilotHtml(); },
+    pilot: () => ({ ...pilot, rank: rankOf(pilot.xp).rank }), setPilot: (xp) => { pilot.xp = xp; savePilot(); pilotHtml(); }, hard: (on) => { heatSel = on ? 1 : 0; pilotHtml(); }, heat: (n, m = '') => { heatSel = n; mutSel = m; pilotHtml(); },
     sendGhostForTest: () => sendGhost(),
     vs: () => vs && { st: { ...vs.st }, m: vs.summary(), hash: vs.hash(), turns: vs.turns(), log: vs.s.log.length, seed: vs.s.seed }, vsOk: () => vsOk, lobby: () => lobby(), vsOpen: () => vsOpen(), vsJoin: (r) => vsJoin(r), setSpeed: (x) => { speed = x; }, mode: () => mode, start: () => start(false), state: () => summary(sim), hash: () => hash(sim),
     step: (seconds) => { const n = Math.round(seconds / DT); for (let i = 0; i < n && (sim.phase === 'play' || i < 200); i++) { if (bot) for (const c of bot(sim)) command(sim, c); step(sim); } for (const e of sim.events) fx.onEvent(e, sim); sim.events.length = 0; if (mode === 'play') hud(true); return summary(sim); },
