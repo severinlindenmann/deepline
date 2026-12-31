@@ -20,7 +20,7 @@ function hangar(mother, seed = 5, pick = (a) => a[0]) {
 must(MOTHERSHIP_KEYS.length === 8 && MOTHERSHIP_KEYS[7] === 'guild', 'eight motherships, the Guild last');
 must(['prospector', 'bulwark', 'carrier', 'mind'].every(k => !MOTHERSHIPS[k].rank), 'four open from the start');
 must(MOTHERSHIPS.foundry.rank === 2 && MOTHERSHIPS.corsair.rank === 3 && MOTHERSHIPS.scrapper.rank === 5 && MOTHERSHIPS.guild.rank === 6, 'unlock ranks 2, 3, 5, 6');
-must(RANKS.some(r => r.rank === 6 && /Guild/.test(r.unlock)) && rankOf(10000).rank === 6, 'rank 6 lists the Guild');
+must(RANKS.some(r => r.rank === 6 && /Guild/.test(r.unlock)) && rankOf(600).rank === 6, 'rank 6 lists the Guild');
 for (const k of MOTHERSHIP_KEYS) { const M = MOTHERSHIPS[k]; must(!M.rank || RANKS.some(r => r.rank === M.rank && r.unlock.includes(M.name)), M.name + ' is named in its rank'); }
 must(UNITS.hauler.cargo === 30 && UNITS.hauler.haul && UNITS.merc.hired && TRAITS.market, 'Hauler, mercenary, Market trait');
 must(COMBAT_KINDS.includes('hauler') && COMBAT_KINDS.includes('merc'), 'both are fleet kinds');

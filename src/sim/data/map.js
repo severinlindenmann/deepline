@@ -79,11 +79,11 @@ export const EVENTS = [
     { label: 'Cut plating', text: 'Pay 30 ore for the cutters: mothership hull +1 level, free.', fx: { ore: -30, part: 'hull' } },
     { label: 'Pull a laser', text: 'Mothership laser +1 level, but the noise wakes the hive: next sector 15 % tougher.', fx: { part: 'laser', next: { hiveHp: 0.15 } } },
     { label: 'Fly on', text: 'Nothing happens.', fx: {} } ] },
-  { id: 'oracle', name: 'Old AI core', text: 'An old AI core floats alone and wants to trade. It knows things about the hive.', choices: [
+  { id: 'oracle', lab: 3, name: 'Old AI core', text: 'An old AI core floats alone and wants to trade. It knows things about the hive.', choices: [
     { label: 'Trade a card', text: 'Give up your newest card, get a rare card.', fx: { cardLose: 1, card: 'rare' } },
     { label: 'Copy its data', text: 'Next sector: Overdrive fills 40 % faster.', fx: { next: { mods: { odRate: 1.4 } } } },
     { label: 'Sell it', text: '+40 ore.', fx: { ore: 40 } } ] },
-  { id: 'vault', name: 'Sealed vault', text: 'A vault from before the hive hangs in the dark. Its lock still works, and something inside hums.', choices: [
+  { id: 'vault', lab: 3, name: 'Sealed vault', text: 'A vault from before the hive hangs in the dark. Its lock still works, and something inside hums.', choices: [
     { label: 'Cut it open', text: 'A relic, but the noise carries: next sector 20 % tougher.', fx: { relic: true, next: { hiveHp: 0.2 } } },
     { label: 'Sell the lock', text: '+50 ore.', fx: { ore: 50 } },
     { label: 'Leave it', text: 'Nothing happens.', fx: {} } ] },
@@ -94,10 +94,14 @@ export const EVENTS = [
     { label: 'Take them aboard', text: 'Pay 50 ore for food; their pilots fly 4 Mk I for you.', fx: { ore: -50, fighter: 4 } },
     { label: 'Escort them out', text: 'They pay +1 crystal and a common card, but you lose time: next sector 10 % tougher.', fx: { crystal: 1, card: 'common', next: { hiveHp: 0.1 } } },
     { label: 'Fly on', text: 'Nothing happens.', fx: {} } ] },
-  { id: 'nursery', name: 'Hive nursery', text: 'A soft, glowing nursery of hive eggs. Nothing guards it yet.', choices: [
+  { id: 'nursery', lab: 3, name: 'Hive nursery', text: 'A soft, glowing nursery of hive eggs. Nothing guards it yet.', choices: [
     { label: 'Burn it', text: 'Lose 1 Mk II to the acid; the next sector is 25 % weaker.', fx: { heavy: -1, next: { hiveHp: -0.25 } } },
     { label: 'Harvest the gel', text: '+2 crystal, but the hive wants it back: next sector one step harder.', fx: { crystal: 2, next: { k: 0.5 } } },
     { label: 'Sneak past', text: 'Nothing happens.', fx: {} } ] },
+  { id: 'veteran', rank: 9, name: 'Old wingmate', text: 'A pilot you once flew beside hails you from a patched-up hauler.', choices: [
+    { label: 'Share a meal', text: '+60 ore and +1 crystal.', fx: { ore: 60, crystal: 1 } },
+    { label: 'Ask for a wing', text: 'Their 2 Mk II join you, but the hive hears the radio: next sector 15 % tougher.', fx: { heavy: 2, next: { hiveHp: 0.15 } } },
+    { label: 'Wave and fly on', text: 'Nothing happens.', fx: {} } ] },
 ];
 
 // Sector bounties (PER-321): every fight and elite sector shows one optional goal on its map card and in the duel. In the first

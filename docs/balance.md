@@ -127,7 +127,7 @@ What the numbers taught (40-seed runs with `tmp` scripts; the old main compared 
 - Prospector sits high (main alone: 27 of 40 = 68 % after PER-321's events); not changed here.
 
 ## Factions part 4: the Guild (PER-342, 31 Dec 2026)
-The Guild (`MOTHERSHIPS.guild`, pilot rank 6, the new rank Captain; all eight motherships are open then). Run level: `credits` (30 at the start). Every sector of a full map has
+The Guild (`MOTHERSHIPS.guild`, pilot rank 6 (Veteran); all eight motherships are open then). Run level: `credits` (30 at the start). Every sector of a full map has
 a price in the swing 0.5 to 2.0 (`MARKET`, drawn from the run seed on its own generator, shown on the map as a tag; the old act has none). In the hangar the Guild sells 20 ore
 a click at the price of the sector it just won, buys ships for 0.8 credits per ore of their price, and hires a squad of 3 mercenaries for 80 credits (they fight one duel, then
 they are gone; at most two squads wait). Trait `market` (laid over Quiet sectors with its own generator like the Wreckfield, 0.5 per column with one): every mothership sells ore

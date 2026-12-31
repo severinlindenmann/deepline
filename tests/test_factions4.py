@@ -1,4 +1,4 @@
-"""PER-342: the Guild. It is locked until pilot rank 6 (Captain) on the choice screen (eight motherships, key 8); the map shows the price of every
+"""PER-342: the Guild. It is locked until pilot rank 6 (Veteran) on the choice screen (eight motherships, key 8); the map shows the price of every
 sector for the Guild; its duel has a Hauler button and an outpost cache the Hauler empties; the hangar has the market (sell ore, buy a ship, hire a squad).
 The rules are tested in tests/node/factions4.mjs."""
 
@@ -21,7 +21,7 @@ def test_guild_is_locked_until_pilot_rank_6_and_all_eight_fit(g):
     assert g.js('window.__dl.mode()') == 'ships', 'the Guild stays locked at rank 5'
     g.key('8')
     assert g.js('window.__dl.mode()') == 'ships', 'the key does not skip the lock either'
-    set_pilot(g, 600)  # rank 6 (Captain): all eight are open
+    set_pilot(g, 600)  # rank 6 (Veteran): all eight are open
     g.open('seed=4&hold=1')
     g.page.click('#start')
     assert g.page.locator('[data-ms].locked').count() == 0

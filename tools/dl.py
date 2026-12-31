@@ -13,7 +13,13 @@ import re, urllib.parse, argparse, functools, http.server, importlib.util, json,
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 BRAVE = os.environ.get('DL_BROWSER', '/Applications/Brave Browser.app/Contents/MacOS/Brave Browser')
 OUT = pathlib.Path(os.environ.get('DL_OUT', '/Volumes/Scratch/Personal/deepline'))
-ARGS = ['--use-mock-keychain', '--password-store=basic', '--disable-gpu-sandbox']
+ARGS = ['--use-mock-keychain', '--password-store=basic', '--disable-gpu-sandbox', '--disable-gpu', '--disable-dev-shm-usage', '--window-size=1280,800']
+
+
+def guard():
+    """PER-360: browsers only start through tools/limit.sh (it sets DL_LIMIT_ACTIVE). DL_ALLOW_UNLIMITED=1 only for a person at the keyboard."""
+    if os.environ.get('DL_LIMIT_ACTIVE') != '1' and os.environ.get('DL_ALLOW_UNLIMITED') != '1':
+        sys.exit('Start browsers through the limiter: sh tools/limit.sh e2e -- <command>  (PER-360, ARCHITECTURE.md)')
 
 
 class Quiet(http.server.SimpleHTTPRequestHandler):
@@ -35,6 +41,7 @@ def serve(port=0):
 
 
 def browser(p, headed=False):
+    guard()
     return p.chromium.launch(executable_path=BRAVE, headless=not headed, args=ARGS)
 
 
@@ -188,6 +195,8 @@ def save_times(took, shard):
 def e2e_parallel(a):
     """--jobs N: N child processes, each with its own server and browser, each runs every N-th test."""
     import subprocess
+    guard()
+    a.jobs = max(1, min(a.jobs, int(os.environ.get('DL_BRAVE_MAX', a.jobs))))  # PER-360: at most DL_BRAVE_MAX browsers
     if a.bundle:
         subprocess.run([sys.executable, str(ROOT / 'tools' / 'bundle.py'), str(ROOT / 'dist')], check=True)
     t0 = time.time()

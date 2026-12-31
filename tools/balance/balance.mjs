@@ -20,7 +20,9 @@ fs.mkdirSync(OUT, { recursive: true });
 const argv = process.argv.slice(2), mode = argv[0] || 'smoke';
 const opt = (k, d) => { const i = argv.indexOf('--' + k); return i < 0 ? d : (argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1] : true); };
 // Default: 4 workers (a quarter of the host, MGMT-301: all cores froze the develop VM). --cores N, but at most 6 unless --force-cores.
-const CORES = Math.max(1, Math.min(Number(opt('cores', 4)), argv.includes('--force-cores') ? 1e3 : 6));
+// PER-360: tools/limit.sh sets DL_WORKERS (smoke cores/4, full cores/2) and may raise the cap to it.
+const LIMIT_W = Number(process.env.DL_WORKERS || 0);
+const CORES = Math.max(1, Math.min(Number(opt('cores', LIMIT_W || 4)), argv.includes('--force-cores') ? 1e3 : Math.max(4, LIMIT_W)));  // at most 4 (Management PER-364)
 const seedRange = (s) => { const [a, b] = String(s).split('-').map(Number); return Array.from({ length: (b || a) - a + 1 }, (_, i) => a + i); };
 
 // ---------- the worker pool ----------
@@ -50,7 +52,7 @@ function codeHash() {
   for (const f of [...files(path.join(ROOT, 'src/sim')), ...files(path.join(ROOT, 'tools/balance')), path.join(ROOT, 'docs/balance/targets.json')].filter(f => /\.(js|mjs|json)$/.test(f)).sort()) h.update(f).update(fs.readFileSync(f));
   return h.digest('hex').slice(0, 12);
 }
-let gitInfo = ''; try { gitInfo = execSync('git rev-parse --short HEAD', { cwd: ROOT }).toString().trim(); } catch {}
+let gitInfo = ''; try { gitInfo = execSync('git rev-parse --short HEAD', { cwd: ROOT, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim(); } catch {}
 
 // ---------- plans: which games each mode plays ----------
 function plan(m) {

@@ -3,8 +3,8 @@ import subprocess, pathlib
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 
-def balance(*args):
-    r = subprocess.run(['sh', str(ROOT / 'tools' / 'balance.sh'), *args], capture_output=True, text=True, cwd=ROOT, timeout=300)
+def balance(*args, timeout=300):
+    r = subprocess.run(['sh', str(ROOT / 'tools' / 'balance.sh'), *args], capture_output=True, text=True, cwd=ROOT, timeout=timeout)
     return r.returncode, r.stdout + r.stderr
 
 
@@ -14,6 +14,7 @@ def test_detectors_fire_on_injected_faults(g):
 
 
 def test_smoke_gate_passes_against_baseline(g):
-    code, out = balance('smoke')
+    # PER-360: check.sh runs smoke first, so this is the cached answer there (instant); alone it computes on 4 workers inside the e2e job
+    code, out = balance('smoke', '--cores', '4', timeout=2400)
     assert 'BUGS: none' in out, out[-1500:]
     assert code == 0 and 'GATE: PASS' in out, out[-1500:]
