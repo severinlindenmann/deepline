@@ -5,7 +5,7 @@ import { sin, cos, atan2, hypot } from './dmath.js';
 import { autoThink, AUTO_KEYS } from './auto.js';
 import { aiThink } from './ai.js';
 import { setFormation, setStance, stanceTarget, stanceOf, breakOff } from './stance.js';
-import { UNITS, MERGES, AUTO, OVERDRIVE, LEVELS, WORLD, CARDS, COMBAT, REPAIR, REPAIR_DRONE, RALLY, FORMATIONS, FORMATION_KEYS, ELITES, AI, ECON, FIELD_UPGRADES, FIELD_STEP, WAVE_MAX } from './data.js';
+import { UNITS, MERGES, AUTO, OVERDRIVE, LEVELS, WORLD, CARDS, COMBAT, REPAIR, REPAIR_DRONE, RALLY, FORMATIONS, FORMATION_KEYS, ELITES, VARIANTS, BOSS, AI, ECON, FIELD_UPGRADES, FIELD_STEP, WAVE_MAX } from './data.js';
 
 export const DT = 1 / 60;
 const FIGHTERS = ['fighter', 'heavy', 'elite'];
@@ -26,7 +26,8 @@ export function createDuel(level = 1, seed, opts = {}) {
       overdrive: 0, odLeft: 0, odTotal: OVERDRIVE.time * (mods.odTime || 1), recall: false, formation: FORMATIONS[opts.formation] ? opts.formation : 'wall', autoMode: '', auto: { build: false, merge: false, attack: false, recall: false, ...(opts.auto || {}) }, autoNext: 0, manualUntil: 0, autoAttacking: false, // recall: miners stay home in the repair field
       stats: { built: 0, merged: 0, kills: 0, lost: 0, ore: 0, crystal: 0 },
     },
-    hive: { ore: L.hive.ore, spawnT: 2, waveT: L.hive.firstWave, waveSize: L.hive.waveStart, waves: 0, enraged: false },
+    hive: { ore: L.hive.ore, spawnT: 2, waveT: L.hive.firstWave, waveSize: L.hive.waveStart, waves: 0, enraged: false,
+      ...(L.hive.raid ? { raidT: L.hive.raid.first } : {}), ...(L.boss ? { phase: 1, shieldIn: BOSS.shield.first, shieldUp: 0, regrow: [], regrowLast: 0 } : {}) },
   };
   makeField(s);
   const mo = add(s, 'mother', 0, L.mother.x, L.mother.y);
@@ -34,6 +35,7 @@ export function createDuel(level = 1, seed, opts = {}) {
   const co = add(s, 'core', 1, L.core.x, L.core.y);
   if (L.coreHp) co.hp = co.maxhp = L.coreHp;
   for (const p of L.spines) add(s, 'spine', 1, p.x, p.y);
+  for (const p of L.mortars || []) add(s, 'mortar', 1, p.x, p.y);
   for (let i = 0; i < L.start.miners + (mods.miners || 0); i++) add(s, 'miner', 0, L.mother.x + 18, L.mother.y - 10 + i * 20);
   const roster = [];
   for (const k of ['fighter', 'heavy', 'elite']) for (let i = 0; i < (k === 'fighter' ? L.start.fighters : 0) + (fleet[k] || 0); i++) roster.push(k);
@@ -260,9 +262,14 @@ export function step(s) {
       if (defenders < (L.hive.defCap || 8)) spawnDrone(s, core);
     }
     while (H.ore >= UNITS.drone.cost && defenders < 14) { H.ore -= UNITS.drone.cost; spawnDrone(s, core); break; }
-    if (L.boss && !H.enraged && core.hp < core.maxhp * 0.5) {
-      H.enraged = true; H.waveT = 0; H.waveSize *= 1.5; H.spawnT = 0;
-      ev(s, { type: 'enrage', x: core.x, y: core.y });
+    if (L.boss) bossStep(s, core);
+    if (L.hive.raid) { // raiders: fast drones that hunt miners (answer: Recall)
+      H.raidT -= DT;
+      if (H.raidT <= 0) {
+        H.raidT = L.hive.raid.every;
+        for (let i = 0; i < L.hive.raid.n; i++) spawnVariant(s, core, 'raider').wave = true;
+        ev(s, { type: 'raid', n: L.hive.raid.n, x: core.x, y: core.y });
+      }
     }
     H.waveT -= DT;
     if (H.waveT <= 0) {
@@ -275,6 +282,7 @@ export function step(s) {
     }
   }
 
+  for (const u of s.units) if (u.maxshield && u.shield < u.maxshield && s.t - u.hitT > VARIANTS[u.v].delay) u.shield = Math.min(u.maxshield, u.shield + VARIANTS[u.v].regen * DT);
   planFormation(s);
   autoThink(s, AUTO_API);
   aiThink(s, AUTO_API);
@@ -287,7 +295,7 @@ export function step(s) {
   }
   mendDrones(s, mother);
   for (const u of s.units) {
-    const sp = UNITS[u.kind].speed * (od && u.side === 0 && isFighter(u) ? OVERDRIVE.speed : 1) * (u.side === 0 && u.kind === 'miner' && P.recall ? COMBAT.recallSpeed : 1);
+    const sp = UNITS[u.kind].speed * (u.spd || 1) * (od && u.side === 0 && isFighter(u) ? OVERDRIVE.speed : 1) * (u.side === 0 && u.kind === 'miner' && P.recall ? COMBAT.recallSpeed : 1);
     const v = hypot(u.vx, u.vy);
     if (v > sp && v > 0) { u.vx *= sp / v; u.vy *= sp / v; }
     u.x += u.vx * DT; u.y += u.vy * DT;
@@ -315,11 +323,47 @@ function adaptation(s) {
   return top / fl.length >= ECON.adaptShare ? s.level.adaptViolet : 0;
 }
 function makeElite(d, tier) { const E = ELITES[tier]; d.elite = tier; d.hp = d.maxhp = Math.round(d.maxhp * E.hp); d.shield = E.shield; }
-function spawnDrone(s, core) {
+// Hive variants (PR 319): chosen when the drone is made (a number from the seeded generator only when the level has any).
+function rollVariant(s) {
+  const v = s.level.hive.variants;
+  if (!v || (!v.aegis && !v.splitter)) return '';
+  const r = s.rng.next();
+  return r < v.aegis ? 'aegis' : r < v.aegis + v.splitter ? 'splitter' : '';
+}
+function makeVariant(s, d, vk) {
+  const V = VARIANTS[vk];
+  d.v = vk; d.hp = d.maxhp = Math.max(1, Math.round(d.maxhp * V.hp)); d.spd = V.speed;
+  if (V.shield) { d.shield = d.maxshield = Math.round(V.shield * (s.level.hiveHp || 1)); d.hitT = -99; }
+}
+const spawnVariant = (s, core, vk) => spawnDrone(s, core, vk); // a drone of that variant, no elite or random roll
+export const spawnHive = (s, vk, wave = true) => { const core = s.units.find(u => u.kind === 'core'), d = core && spawnVariant(s, core, vk); if (d) d.wave = wave; return d; }; // dev and test hook
+// Boss phases (PER-319): 1 spines regrow; 2 shield cycle and guards; 3 the last stand (enraged).
+function bossStep(s, core) {
+  const H = s.hive, L = s.level, share = core.hp / core.maxhp;
+  while (H.phase <= BOSS.phases.length && share < BOSS.phases[H.phase - 1]) {
+    H.phase++; ev(s, { type: 'phase', n: H.phase, x: core.x, y: core.y });
+    const n = BOSS.guards[H.phase - 2] || 0;
+    for (let i = 0; i < n; i++) spawnVariant(s, core, 'aegis');
+    if (H.phase === 2) H.shieldIn = BOSS.shield.first;
+    if (H.phase === 3) { // the last stand
+      H.enraged = true; H.waveT = 0; H.waveSize *= 1.5; H.spawnT = 0; H.shieldUp = 0; H.regrow = [];
+      ev(s, { type: 'enrage', x: core.x, y: core.y });
+    }
+  }
+  if (H.phase === 2) { // shield cycle: up for a few seconds, then down; the HUD and the core show it coming
+    if (H.shieldUp > 0) { H.shieldUp -= DT; if (H.shieldUp <= 0) { H.shieldUp = 0; ev(s, { type: 'shield', on: false, x: core.x, y: core.y }); } }
+    else { H.shieldIn -= DT; if (H.shieldIn <= 0) { H.shieldIn = BOSS.shield.every; H.shieldUp = BOSS.shield.up; ev(s, { type: 'shield', on: true, x: core.x, y: core.y }); } }
+  }
+  if (H.phase < 3 && H.regrow.length && s.t >= H.regrow[0].t) { // a lost spine grows back
+    const r = H.regrow.shift(); add(s, 'spine', 1, r.x, r.y); ev(s, { type: 'regrow', x: r.x, y: r.y });
+  }
+}
+function spawnDrone(s, core, forced) {
   const a = s.rng.range(0, Math.PI * 2);
   const d = add(s, 'drone', 1, core.x + cos(a) * 18, core.y + sin(a) * 18);
-  const tier = rollElite(s);
+  const tier = forced ? 0 : rollElite(s);
   if (tier) { const E = ELITES[tier]; d.elite = tier; d.hp = d.maxhp = Math.round(d.maxhp * E.hp); d.shield = E.shield; }
+  else { const vk = forced || rollVariant(s); if (vk) makeVariant(s, d, vk); }
   d.vx = cos(a) * 40; d.vy = sin(a) * 40;
   ev(s, { type: 'spawn', x: d.x, y: d.y });
   return d;
@@ -405,9 +449,9 @@ function fire(s, u, target, od) {
   if (u.cd > 0 || !target || dist(u, target) > rangeOf(s, u)) return;
   u.cd = d.rate;
   const m = s.mods, mine = u.side === 0 && FIGHTERS.includes(u.kind);
-  if (u.kind !== 'mother' && u.kind !== 'spine') { u.face = target.x >= u.x ? 1 : -1; u.aimT = COMBAT.aimTime; }
+  if (u.kind !== 'mother' && u.kind !== 'spine' && u.kind !== 'mortar') { u.face = target.x >= u.x ? 1 : -1; u.aimT = COMBAT.aimTime; }
   const F = FORMATIONS[s.player.formation];
-  const dmg = (mine && m.dmg ? d.dmg * m.dmg : d.dmg) * (mine ? F.dmg * ((F.give && F.give[target.kind]) || 1) : 1) * (u.elite ? ELITES[u.elite].dmg : 1) * (u.kind === 'mother' && m.motherDmg ? m.motherDmg : 1) * (u.side === 1 && s.level.hiveDmg ? s.level.hiveDmg : 1);
+  const dmg = (mine && m.dmg ? d.dmg * m.dmg : d.dmg) * (mine ? F.dmg * ((F.give && F.give[target.kind]) || 1) : 1) * (u.elite ? ELITES[u.elite].dmg : 1) * (u.v ? VARIANTS[u.v].dmg : 1) * (u.kind === 'mother' && m.motherDmg ? m.motherDmg : 1) * (u.side === 1 && s.level.hiveDmg ? s.level.hiveDmg : 1);
   if (u.kind === 'mother') { // hitscan beam
     hurt(s, target, dmg, u.side, 'mother');
     ev(s, { type: 'beam', x: u.x + 10, y: u.y - 6, tx: target.x, ty: target.y, side: 0 });
@@ -423,7 +467,7 @@ function think(s, u, mother, core, od) {
   const d = UNITS[u.kind], P = s.player;
   if (u.kind === 'mother') { const mt = nearestEnemy(s, u, rangeOf(s, u)); u.lock = mt ? mt.id : 0; fire(s, u, mt, false); u.vx = u.vy = 0; return; }
   if (u.kind === 'core') { u.vx = u.vy = 0; return; }
-  if (u.kind === 'spine') { fire(s, u, nearestEnemy(s, u, d.range), false); u.vx = u.vy = 0; return; }
+  if (u.kind === 'spine' || u.kind === 'mortar') { fire(s, u, nearestEnemy(s, u, d.range), false); u.vx = u.vy = 0; return; }
 
   if (u.kind === 'miner' || u.kind === 'harvester') {
     const home = u.side === 0 ? mother : core;
@@ -506,10 +550,16 @@ function think(s, u, mother, core, od) {
 
   if (u.kind === 'drone') {
     if (!mother) return;
-    let t;
+    let t; const spd = d.speed * (u.spd || 1);
+    if (u.v === 'raider') { // goes for the nearest miner anywhere; with none left it attacks like a swarm drone
+      t = nearestEnemy(s, u, 1e9, o => o.kind === 'miner') || nearestEnemy(s, u, 70, o => o.kind !== 'mother') || mother;
+      steer(u, t.x, t.y, spd);
+      fire(s, u, nearestEnemy(s, u, d.range, o => o.kind === 'miner') || nearestEnemy(s, u, d.range), false);
+      return;
+    }
     if (u.wave) {
       t = nearestEnemy(s, u, 70, o => o.kind !== 'mother') || mother;
-      steer(u, t.x, t.y, d.speed);
+      steer(u, t.x, t.y, spd);
     } else {
       t = core ? nearestEnemy(s, core, 120) : null;
       if (t && dist(u, core) < 150) steer(u, t.x, t.y, d.speed);
@@ -533,16 +583,19 @@ function separate(s) {
 }
 
 function hurt(s, u, dmg, fromSide, fromKind) {
-  if (u.kind === 'core' && s.level.coreShield && s.units.some(o => o.kind === 'spine')) dmg *= s.level.coreShield; // spines guard the core
+  if (u.kind === 'core' && s.level.coreShield && s.units.some(o => o.kind === 'spine' || o.kind === 'mortar')) dmg *= s.level.coreShield; // spines guard the core
+  if (u.kind === 'core' && s.hive.shieldUp > 0) dmg *= BOSS.shield.taken; // boss shield cycle (phase 2)
   if (u.side === 1 && u.kind === 'drone' && fromSide === 0 && s.level.armor) dmg = Math.max(1, dmg - s.level.armor); // armour: small guns lose to it
   if (u.side === 0 && FIGHTERS.includes(u.kind)) dmg *= FORMATIONS[s.player.formation].taken * ((FORMATIONS[s.player.formation].from || {})[fromKind] || 1); // formation: Wall and Ring are tougher, Spear is not
   if (u.shield > 0) { const k = Math.min(u.shield, dmg); u.shield -= k; dmg -= k; }
-  u.hp -= dmg; u.flash = 0.12;
+  u.hp -= dmg; u.flash = 0.12; if (u.maxshield) u.hitT = s.t;
   if (u.hp <= 0 && !u.dead) {
     u.dead = true; u.killedBy = fromSide;
     if (fromSide === 0) {
       const E = ELITES[u.elite || 0];
       s.player.stats.kills++; s.player.overdrive = Math.min(OVERDRIVE.max, s.player.overdrive + (s.player.odLeft > 0 ? 0 : OVERDRIVE.perKill * (s.mods.odRate || 1) * (E ? E.od : 1)));
+      const V = u.v && VARIANTS[u.v];
+      if (V) { s.player.overdrive = Math.min(OVERDRIVE.max, s.player.overdrive + (s.player.odLeft > 0 ? 0 : V.od * (s.mods.odRate || 1))); if (V.bounty) { s.player.ore += V.bounty; s.player.stats.ore += V.bounty; ev(s, { type: 'bounty', x: u.x, y: u.y, n: V.bounty, tier: 1 }); } }
       if (E) { s.player.ore += E.bounty; s.player.stats.ore += E.bounty; s.player.stats.elites = (s.player.stats.elites || 0) + 1; ev(s, { type: 'bounty', x: u.x, y: u.y, n: E.bounty, tier: u.elite }); }
     }
   }
@@ -553,7 +606,7 @@ function moveShots(s) {
     sh.x += sh.vx * DT; sh.y += sh.vy * DT; sh.life -= DT;
     for (const u of s.units) {
       if (u.side === sh.side || u.dead) continue;
-      if (hypot(u.x - sh.x, u.y - sh.y) < UNITS[u.kind].radius + 2 + (u.elite ? 1 : 0)) {
+      if (hypot(u.x - sh.x, u.y - sh.y) < UNITS[u.kind].radius + 2 + (u.elite || u.v === 'splitter' ? 1 : 0)) {
         hurt(s, u, sh.dmg, sh.side, sh.kind); sh.life = -1;
         ev(s, { type: 'hit', x: sh.x, y: sh.y, side: sh.side, kind: sh.kind });
         if (sh.chain) {
@@ -573,9 +626,19 @@ function cleanup(s) {
   for (const u of dead) {
     ev(s, { type: 'explode', x: u.x, y: u.y, kind: u.kind, side: u.side, size: UNITS[u.kind].radius });
     if (u.side === 0 && u.kind !== 'mother') s.player.stats.lost++;
+    if (u.side === 1 && u.kind === 'spine' && s.level.boss && s.hive.phase < 3) { // the heart grows a lost spine back, one at a time
+      s.hive.regrowLast = Math.max(s.t, s.hive.regrowLast) + BOSS.regrowEvery; s.hive.regrow.push({ x: u.x, y: u.y, t: s.hive.regrowLast });
+    }
+    if (u.v === 'splitter') { // bursts into mites that fly straight at the fleet
+      for (let i = 0; i < VARIANTS.splitter.split; i++) {
+        const a = u.slot + i * 2.094, m = add(s, 'drone', 1, u.x + cos(a) * 5, u.y + sin(a) * 5);
+        makeVariant(s, m, 'mite'); m.wave = true; m.vx = cos(a) * 60; m.vy = sin(a) * 60;
+      }
+      ev(s, { type: 'split', x: u.x, y: u.y });
+    }
   }
   s.units = s.units.filter(u => !u.dead);
-  if (s.mods.salvage) for (const u of dead) if (u.kind === 'drone' && u.killedBy === 0 && s.rng.next() < s.mods.salvage) {
+  if (s.mods.salvage) for (const u of dead) if (u.kind === 'drone' && u.v !== 'mite' && u.killedBy === 0 && s.rng.next() < s.mods.salvage) {
     const n = add(s, 'fighter', 0, u.x, u.y); n.flash = 0.4; ev(s, { type: 'merge', x: n.x, y: n.y, kind: 'fighter', ax: n.x, ay: n.y, bx: n.x, by: n.y });
   }
   if (dead.some(u => u.kind === 'core')) {
@@ -599,7 +662,8 @@ export function summary(s) {
     miners: count('miner'), fighters: count('fighter'), heavies: count('heavy'), elites: count('elite'),
     power: mine.filter(isFighter).reduce((a, u) => a + TIER[u.kind], 0),
     motherHp: mother ? Math.round(mother.hp) : 0, coreHp: core ? Math.round(core.hp) : 0,
-    spines: s.units.filter(u => u.kind === 'spine').length,
+    spines: s.units.filter(u => u.kind === 'spine' || u.kind === 'mortar').length, mortars: s.units.filter(u => u.kind === 'mortar').length,
+    bossPhase: s.hive.phase || 0, shieldUp: +(s.hive.shieldUp || 0).toFixed(1), shieldIn: +(s.hive.shieldIn || 0).toFixed(1), regrowing: (s.hive.regrow || []).length,
     harvesters: s.units.filter(u => u.kind === 'harvester').length, enraged: s.hive.enraged, boss: !!s.level.boss,
     drones: s.units.filter(u => u.kind === 'drone').length,
     overdrive: Math.round(s.player.overdrive), odLeft: +s.player.odLeft.toFixed(2), odTotal: +s.player.odTotal.toFixed(2), formation: s.player.formation, stance: stanceOf(s.player), rdrones: s.rdrones.length, eliteAlive: s.units.filter(u => u.elite).length,

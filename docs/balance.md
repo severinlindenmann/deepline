@@ -14,7 +14,7 @@ curve fell instead of rising. One real duel (human, 30 Dec): 159 s against the b
 | Sector 1 | 80 to 100 s | 90 % | teaches, rarely lost |
 | Sector 2 | 110 to 140 s | 85 % | first real test, a few ships lost |
 | Sector 3 | 140 to 180 s | 75 % | the fleet must be merged and used well |
-| Boss | 180 to 240 s | 50 % of those who reach it | hardest and longest, enrage at half health |
+| Boss | 180 to 240 s | 50 % of those who reach it | hardest and longest, three phases, last stand at 25 % core health |
 | Whole run | 9 to 11 min bot, 15 to 20 min person | smart wins 30 to 40 % of runs | |
 
 Other bots: passive loses sector 1 every time, rush (no merging) loses sector 1 or 2 every time, the autopilot-only bot (idle)

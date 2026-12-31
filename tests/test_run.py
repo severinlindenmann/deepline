@@ -59,20 +59,26 @@ def test_whole_run_from_start_to_boss_kill(g):
     g.shot('runwon')
 
 
-def test_boss_enrages_at_half_health(g):
+def test_boss_phases(g):
+    """Brood Heart (PER-319): phase 2 below two thirds (shield cycle, guards), last stand below a quarter, spines regrow."""
     g.open('play=1&map=1&seed=12&hold=1')
     g.js('() => { const r = window.__dl.run(); r.jump = 3; r.phase = "map"; }')
     assert g.js('() => window.__dl.node("c4n0")')
     assert g.js('window.__dl.mode()') == 'play'
     s = g.state()
-    assert s['boss'] and s['spines'] >= 4 and s['coreHp'] == 38000, s
+    assert s['boss'] and s['spines'] >= 4 and s['coreHp'] == 38000 and s['bossPhase'] == 1 and s['mortars'] == 1, s
     g.js('() => window.__dl.damage("spine", 1)')          # break the spines so the core can be hurt
-    g.js('() => window.__dl.damage("core", 0.4)')
+    g.js('() => window.__dl.damage("core", 0.2)')
     s = g.step(0.5)
-    assert not s['enraged']
-    g.js('() => window.__dl.damage("core", 0.15)')
+    assert s['bossPhase'] == 1 and not s['enraged']
+    g.js('() => window.__dl.damage("core", 0.25)')
     s = g.step(0.5)
-    assert s['enraged'] and s['waves'] >= 1, s
+    assert s['bossPhase'] == 2 and not s['enraged'], s
+    s = g.step(10)                                          # the first shield comes up within 8 s
+    assert s['shieldUp'] > 0 or s['shieldIn'] > 0, s
+    g.js('() => window.__dl.damage("core", 0.35)')
+    s = g.step(0.5)
+    assert s['bossPhase'] == 3 and s['enraged'] and s['waves'] >= 1 and s['shieldUp'] == 0, s
 
 
 def test_save_and_continue_after_reload(g):

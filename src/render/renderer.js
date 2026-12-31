@@ -1,7 +1,7 @@
 // Frame drawing: scaling, sprites, health bars, light. Reads the duel state only.
 import { K } from './palette.js';
 // Draws one frame of a duel into a 640x360 pixel buffer, then scales it up by whole numbers.
-import { WORLD, TELEGRAPH, STANCES } from '../sim/data.js';
+import { WORLD, TELEGRAPH, UNITS, BOSS, STANCES } from '../sim/data.js';
 import { stanceOf } from '../sim/stance.js';
 import { STANCE_ICON } from './stanceicons.js';
 import { sprite, rockSprite, glowDot } from './sprites.js';
@@ -17,7 +17,7 @@ const PIPS = { fighter: [1, K.cyan3], heavy: [2, K.cyan2], elite: [3, K.gold2] }
 const TURNS = new Set(['fighter', 'heavy', 'elite', 'miner', 'drone', 'harvester']);
 const TAU = Math.PI * 2, wrap = (a) => { a %= TAU; return a > Math.PI ? a - TAU : a < -Math.PI ? a + TAU : a; };
 
-const UNITR = (u) => ({ core: 20, mother: 22, spine: 7, drone: 3, harvester: 5, miner: 4, fighter: 4, heavy: 6, elite: 8 }[u.kind] || 5) + (u.elite || 0);
+const UNITR = (u) => ({ core: 20, mother: 22, spine: 7, mortar: 7, drone: 3, harvester: 5, miner: 4, fighter: 4, heavy: 6, elite: 8 }[u.kind] || 5) + (u.elite || 0);
 
 export function makeRenderer(screen) {
   const buf = document.createElement('canvas'); buf.width = WORLD.w; buf.height = WORLD.h;
@@ -167,10 +167,11 @@ export function makeRenderer(screen) {
     for (const u of list) {
       let key = u.kind, variant = u.flash > 0 ? 'flash' : 'base';
       if (u.elite === 2) key = 'brute'; else if (u.elite === 1 && u.flash <= 0) variant = 'amber';
+      if (u.v) key = u.v; // hive variants (PER-319) have their own look
       if (u.kind === 'core') { variant = String((t * 8 | 0) % 8); if (s.level && s.level.boss) key = s.hive.enraged ? 'boss2' : 'boss'; }
       if (u.kind === 'spine') variant = u.flash > 0 ? 'flash' : 'base';
       const base = sprite(key, variant);
-      let img = base, flip = u.face < 0 && u.kind !== 'core' && u.kind !== 'spine', dx = flip ? -1 : 1, dy = 0, tn = null;
+      let img = base, flip = u.face < 0 && u.kind !== 'core' && u.kind !== 'spine' && u.kind !== 'mortar', dx = flip ? -1 : 1, dy = 0, tn = null;
       if (TURNS.has(u.kind)) {
         // heading: at the target while shooting (or at the rock while mining), else where it flies, else as before
         let want = null;
@@ -185,7 +186,7 @@ export function makeRenderer(screen) {
       }
       const x = Math.round(u.x - img.width / 2), y = Math.round(u.y - img.height / 2);
       // thruster flame behind the ship (animated frames from the sheet); idle ships burn low
-      if (u.kind !== 'core' && u.kind !== 'spine') {
+      if (u.kind !== 'core' && u.kind !== 'spine' && u.kind !== 'mortar') {
         const moving0 = Math.hypot(u.vx, u.vy) > 8, cls = thrustClass(u.kind), ramp = u.side === 1 ? 'hive' : (od && u.kind !== 'miner' ? 'gold' : 'cyan');
         let tf = thruster(cls, ramp, ((t * 16 | 0) + u.id) % THRUST_FRAMES, moving0 || u.kind === 'mother' ? 1 : 0);
         if (tn && tn.idx !== 6) tf = turned(tf, tn.idx);
@@ -211,6 +212,23 @@ export function makeRenderer(screen) {
       }
       if (u.kind === 'elite' && u.shield > 0) {
         g.strokeStyle = K.cyan2; g.globalAlpha = 0.35 + 0.15 * Math.sin(t * 6); g.beginPath(); g.arc(Math.round(u.x), Math.round(u.y), 10, 0, Math.PI * 2); g.stroke(); g.globalAlpha = 1;
+      }
+      // PER-319: aegis shield (a steel ring that fades as it breaks), mortar reach (a faint ring), the boss shield bubble and its warning
+      if (u.v === 'aegis' && u.maxshield) {
+        const f = u.shield / u.maxshield;
+        g.strokeStyle = f > 0 ? K.steel6 : K.hive9; g.globalAlpha = f > 0 ? 0.3 + 0.5 * f : (((t * 10) | 0) % 2 ? 0.35 : 0); g.beginPath(); g.arc(Math.round(u.x), Math.round(u.y), 7, 0, Math.PI * 2); g.stroke(); g.globalAlpha = 1;
+      }
+      if (u.kind === 'mortar' && s.phase === 'play') {
+        g.strokeStyle = K.hive9; g.globalAlpha = 0.14; g.setLineDash([2, 4]); g.beginPath(); g.arc(Math.round(u.x), Math.round(u.y), UNITS.mortar.range, 0, Math.PI * 2); g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
+        light.push([u.x - 6, u.y, K.hive9, 6]);
+      }
+      if (u.kind === 'core' && s.hive && s.hive.phase === 2) {
+        const up = s.hive.shieldUp > 0, warn = !up && s.hive.shieldIn < BOSS.shield.warn;
+        if (up || warn) {
+          g.strokeStyle = up ? K.cyan3 : K.gold2; g.lineWidth = up ? 2 : 1; g.globalAlpha = up ? 0.55 + 0.25 * Math.sin(t * 6) : (((t * 8) | 0) % 2 ? 0.8 : 0.2);
+          g.beginPath(); g.arc(Math.round(u.x), Math.round(u.y), 30, 0, Math.PI * 2); g.stroke(); g.lineWidth = 1; g.globalAlpha = 1;
+          if (up) light.push([u.x, u.y, K.cyan2, 34]);
+        }
       }
       // level marks above own fighters: one, two or three pips (Mk I, II, III)
       const pip = u.side === 0 && PIPS[u.kind];
@@ -283,8 +301,8 @@ export function makeRenderer(screen) {
     // shots
     for (const b of s.shots) {
       const v = Math.hypot(b.vx, b.vy) || 1, dx = b.vx / v, dy = b.vy / v;
-      const len = b.kind === 'elite' ? 5 : b.kind === 'heavy' ? 4 : b.kind === 'spine' ? 3 : 2;
-      const c = b.side === 0 ? (b.kind === 'elite' ? K.gold2 : K.cyan3) : (b.kind === 'spine' ? K.hive9 : K.hive10);
+      const len = b.kind === 'elite' ? 5 : b.kind === 'heavy' ? 4 : b.kind === 'mortar' ? 5 : b.kind === 'spine' ? 3 : 2;
+      const c = b.side === 0 ? (b.kind === 'elite' ? K.gold2 : K.cyan3) : (b.kind === 'spine' || b.kind === 'mortar' ? K.hive9 : K.hive10);
       g.strokeStyle = c; g.lineWidth = 1; g.beginPath();
       g.moveTo(Math.round(b.x) + 0.5, Math.round(b.y) + 0.5); g.lineTo(Math.round(b.x - dx * len) + 0.5, Math.round(b.y - dy * len) + 0.5); g.stroke();
       light.push([b.x, b.y, b.side === 0 ? (b.kind === 'elite' ? K.gold2 : K.cyan2) : K.hive7, 4]);

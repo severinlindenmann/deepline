@@ -1,5 +1,5 @@
 // Game shell: screens, input, HUD, fixed-step loop, and the test hooks (window.__dl).
-import { buildCost, createDuel, step, command, summary, hash, mergeOptions, DT } from './sim/duel.js';
+import { buildCost, createDuel, step, command, summary, hash, mergeOptions, spawnHive, DT } from './sim/duel.js';
 import { stanceOf } from './sim/stance.js';
 import { stanceSvg } from './render/stanceicons.js';
 import { TELEGRAPH, UNITS, OVERDRIVE, CARDS, TRAITS, ACT, NODE_TYPES, SHOP, sectorLevel, SHIP_PARTS, AI_WISHES, MARK, FORMATIONS, FORMATION_KEYS, STANCES, STANCE_KEYS, ELITES, OUTPOST, HEAT, MUTATORS, FIELD_UPGRADES } from './sim/data.js';
@@ -14,7 +14,8 @@ import { makeFx } from './render/fx.js';
 import { spriteDataUrl } from './render/sprites.js';
 import { currentObjective, OBJECTIVES, touchText } from './ui/tutorial.js';
 import { duelApi, makeLockstep } from './ui/versus.js';
-import { planetUrl, drawRoutes, nodeDetail, cardArt, hangarShip, fleetPicture } from './ui/look.js';
+import { planetUrl, drawRoutes, cardArt, hangarShip, fleetPicture } from './ui/look.js';
+import { nodeCard } from './ui/nodecard.js';
 import { toGame, mergeOptions as vsMergeOptions } from './sim/versus.js';
 import { mapHtml, inventoryHtml, versusMapHtml, helpHtml } from './ui/overlays.js';
 import { is, cap, keyOf, setOverrides, getOverrides, setBinding, KEYS, helpRows } from './ui/keys.js';
@@ -135,6 +136,10 @@ function nodeLabel(n) {
   if (n.type === 'elite') return 'Elite · ' + t.label;
   return NODE_TYPES[n.type].label;
 }
+let touchPointer = false; // set by the last pointer on the screen (PER-349)
+function nodeSheet() { let e = document.getElementById('node-sheet'); if (!e) { e = document.createElement('div'); e.id = 'node-sheet'; e.className = 'ncard'; e.hidden = true; document.body.appendChild(e); } return e; }
+function unpeek() { for (const o of document.querySelectorAll('.node.peek')) o.classList.remove('peek'); const e = document.getElementById('node-sheet'); if (e) e.hidden = true; }
+document.addEventListener('pointerdown', (e) => { touchPointer = e.pointerType === 'touch'; if (!e.target.closest('.node')) unpeek(); }, true);
 function renderMap() {
   const jump = run.jump, avail = availableNodes(run).map(n => n.id), boss = run.map.length - 1;
   const visited = run.history.map(h => h.node);
@@ -145,13 +150,23 @@ function renderMap() {
     const cls = c < jump ? 'taken' : c === jump ? 'now' : '';
     return `<div class="mcol ${cls}"><div class="lbl">${c === boss ? 'Boss' : 'Sector ' + (c + 1)}${c < jump ? (col.some(n => visited.includes(n.id) && (n.type === 'fight' || n.type === 'elite')) ? ' · your outpost' : ' · passed') : ''}</div>` + col.map(n => {
       const t = TRAITS[n.trait] || {}, won = visited.includes(n.id), type = n.boss ? 'boss' : n.type || 'fight', fightish = type === 'fight' || type === 'elite';
-      const d = nodeDetail(t, n.boss, ghostFor(run, n) ? `<br>Ghost fleet of ${run.ghost.name} guards it.` : '', type);
+      const d = nodeCard(n, type, nodeLabel(n), ghostFor(run, n) ? `<br>Ghost fleet of ${run.ghost.name} guards it.` : '');
       const pic = won ? 'won' : n.boss ? 'boss' : fightish && type === 'fight' ? n.trait : type;
-      return `<button class="node ${type} ${fightish ? n.trait || '' : ''} ${won ? 'visited' : ''}" data-node="${n.id}" data-to="${(n.links || []).join(' ')}" ${avail.includes(n.id) ? '' : 'disabled'}><img class="pl" src="${planetUrl(pic, c === jump ? 9 : 7)}" alt=""><b>${n.name}</b><span class="tag">${nodeLabel(n)}</span><small>${d}</small>${avail.includes(n.id) ? `<kbd>${cap('node' + (avail.indexOf(n.id) + 1))}</kbd>` : ''}</button>`;
+      return `<button class="node ${type} ${fightish ? n.trait || '' : ''} ${won ? 'visited' : ''}" data-node="${n.id}" data-to="${(n.links || []).join(' ')}" ${avail.includes(n.id) ? '' : 'disabled'}><img class="pl" src="${planetUrl(pic, c === jump ? 9 : 7)}" alt=""><b>${n.name}</b><span class="tag">${nodeLabel(n)}</span><small class="ncard">${d}</small>${avail.includes(n.id) ? `<kbd>${cap('node' + (avail.indexOf(n.id) + 1))}</kbd>` : ''}</button>`;
     }).join('') + '</div>';
   }).join('');
   requestAnimationFrame(() => { const cur = $('map').querySelector('.mcol.now'); if (cur && $('map').scrollWidth > $('map').clientWidth) $('map').scrollLeft = Math.max(0, cur.offsetLeft - 8); drawRoutes($('map')); });
-  for (const b of document.querySelectorAll('[data-node]')) b.onclick = () => { if (chooseNode(run, b.dataset.node)) { sfx.play('jump'); save(); enter(); } };
+  // PER-349: on touch the first tap on a sector shows its detail card (a sheet at the bottom of the screen), the second tap jumps; mouse and keys jump at once
+  unpeek();
+  for (const b of document.querySelectorAll('[data-node]')) {
+    b.onmouseenter = b.onfocus = () => { if (touchPointer) return; const sh = nodeSheet(), r = b.getBoundingClientRect(); sh.innerHTML = b.querySelector('small.ncard').innerHTML; sh.className = 'ncard float'; sh.hidden = false; const w = sh.offsetWidth, h = sh.offsetHeight; sh.style.left = Math.max(8, r.right + 10 + w > innerWidth ? r.left - w - 10 : r.right + 10) + 'px'; sh.style.top = Math.max(8, Math.min(r.top, innerHeight - h - 8)) + 'px'; };
+    b.onmouseleave = b.onblur = () => { if (!touchPointer) nodeSheet().hidden = true; };
+  }
+  for (const b of document.querySelectorAll('[data-node]')) b.onclick = () => {
+    if (touchPointer && !b.classList.contains('peek')) { unpeek(); b.classList.add('peek'); const sh = nodeSheet(); sh.className = 'ncard'; sh.style.left = sh.style.top = ''; sh.innerHTML = b.querySelector('small.ncard').innerHTML; sh.hidden = false; return; }
+    unpeek(); nodeSheet().hidden = true;
+    if (chooseNode(run, b.dataset.node)) { sfx.play('jump'); save(); enter(); }
+  };
   const net = outpostNet(run);
   $('net-line').textContent = net.length ? `Outpost network: ${net.length} outpost${net.length === 1 ? '' : 's'}, ${Math.max(0, net.length - 1)} link${net.length === 2 ? '' : 's'}, ${outpostFlow(run).toFixed(1)} ore per second in every duel` : 'Take a sector and it becomes an outpost that sends you ore.';
   $('net').innerHTML = net.map((o, i) => `${i ? '<i class="nlink"></i>' : ''}<span class="nd">${o.name}<small>${OUTPOST[o.type].name} · ${o.flow.toFixed(1)}/s</small></span>`).join('');
@@ -626,7 +641,8 @@ function hud(force) {
   $('core-bar').style.width = (core ? core.hp / core.maxhp * 100 : 0) + '%';
   const nm = sim.level.name || 'Hive outpost';
   put('obj-name', run ? nm : 'Deepline', 'textContent'); put('mother-n', (mom ? Math.round(mom.hp / mom.maxhp * 100) : 0) + ' %', 'textContent');
-  put('core-label', (m.boss ? `${nm}${m.enraged ? ' · enraged' : ''}` : 'Hive outpost') + (m.spines ? ` · ${m.spines} spine${m.spines > 1 ? 's' : ''} guard the core` : ' · core open'), 'textContent');
+  const bossTag = !m.boss ? '' : m.enraged ? ' · last stand' : m.bossPhase === 2 ? (m.shieldUp > 0 ? ' · phase 2 · SHIELD UP' : ` · phase 2 · shield in ${Math.ceil(m.shieldIn)} s`) : ' · phase 1' + (m.regrowing ? ` · ${m.regrowing} spine${m.regrowing > 1 ? 's' : ''} regrowing` : '');
+  put('core-label', (m.boss ? nm + bossTag : 'Hive outpost') + (m.spines ? ` · ${m.spines} ${m.mortars ? 'guns' : m.spines > 1 ? 'spines' : 'spine'}${m.boss ? '' : ' guard the core'}` : ' · core open'), 'textContent');
   const drones = sim.units.filter(u => u.kind === 'drone' && u.wave).length;
   if (m.waves > ui.waveSeen) {
     ui.waveSeen = m.waves; const am = sim.units.filter(u => u.elite === 1 && u.wave).length, vi = sim.units.filter(u => u.elite === 2 && u.wave).length;
@@ -675,9 +691,18 @@ function syncQueue() {
 }
 function sectorText(m) {
   const L = sim.level;
-  if (L.boss) return m.enraged ? 'The heart is enraged: bigger swarms, faster spawns. Use <b>Overdrive</b> now and finish it.' : 'The hive heart. Break the <b>spines</b>, then the core. At half health it enrages.';
-  return `${(TRAITS[L.trait] || {}).text || ''} Break the <b>spines</b>, then the core.` + (L.hive.elite && (L.hive.elite.amber || L.hive.elite.violet) ? ' <b>Amber</b> and <b>violet</b> drones are elites: tougher, and they pay ore when they fall.' : '');
+  if (L.boss) return m.enraged ? 'Last stand: bigger swarms, faster spawns, no more shield or regrowth. Use <b>Overdrive</b> now and finish it.' : m.bossPhase === 2 ? 'Phase 2: the core raises a <b>shield</b> in cycles (watch the ring and the timer). Click the <b>Aegis guard</b> to focus it; save Overdrive for when the shield is down.' : 'The hive heart. Break the <b>spines</b> and the <b>mortars</b>, then the core. Spines grow back, so press on. Below two thirds it shields; at a quarter it makes its last stand.';
+  return `${(TRAITS[L.trait] || {}).text || ''} Break the <b>spines</b>, then the core.` + (L.hive.elite && (L.hive.elite.amber || L.hive.elite.violet) ? ' <b>Amber</b> and <b>violet</b> drones are elites: tougher, and they pay ore when they fall.' : '')
+    + (L.hive.variants && L.hive.variants.aegis ? ' <b>Grey Aegis</b>: shield regrows, click it to focus.' : '') + (L.hive.variants && L.hive.variants.splitter ? ' <b>Green Splitters</b> burst: use Ring.' : '')
+    + (L.hive.raid ? ' <b>Raiders</b> hunt miners: Recall (R).' : '') + (L.mortars && L.mortars.length ? ' <b>Mortars</b> outrange you: use Spear.' : '');
 }
+// Short toasts for the new hive moves (PER-319): what it is and the answer.
+const HINTS = {
+  raid: (e) => `${e.n > 1 ? e.n + ' raiders' : 'A raider'} hunting your miners: Recall them (R) under the mothership's guns`,
+  phase: (e) => e.n === 2 ? 'Phase 2: the heart raises a shield in cycles. Hit the guard and the drones while it is up' : 'Last stand: no more shield, no more regrowth. Overdrive and finish it',
+  shield: (e) => e.on ? 'Core shield up: shots barely hurt it. Clear the guards and drones' : 'Shield down: hit the core now',
+  regrow: () => 'A spine grew back',
+};
 const fmt = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 let toastT = 0;
 function toast(text, kind = '') { const el = $('toast'); el.textContent = text; el.className = 'show ' + kind; toastT = wall + 2.6; }
@@ -714,7 +739,7 @@ function frame(now) {
       if (bot) for (const c of bot(sim)) { const ok = command(sim, c); if (ok && c.type === 'order') ui.orders++; if (ok && c.type === 'overdrive') ui.overdrives++; }
       step(sim);
     }
-    for (const e of sim.events) { fx.onEvent(e, sim); if (mode === 'play') { sfx.onEvent(e); if (e.type === 'ai') toast('AI: ' + e.text); if (e.type === 'rescue') toast('No miners left: the hangar builds one for free'); } }
+    for (const e of sim.events) { fx.onEvent(e, sim); if (mode === 'play') { sfx.onEvent(e); if (e.type === 'ai') toast('AI: ' + e.text); if (e.type === 'rescue') toast('No miners left: the hangar builds one for free'); if (HINTS[e.type]) toast(HINTS[e.type](e), 'warn'); } }
     sim.events.length = 0;
     { const st = fx.takeStop(); if (st && mode === 'play') freeze = Math.max(freeze, st); }
     fx.update(held ? dt * 0.12 : dt); t1 = performance.now();
@@ -759,13 +784,15 @@ async function boot() {
     vs: () => vs && { st: { ...vs.st }, m: vs.summary(), hash: vs.hash(), turns: vs.turns(), log: vs.s.log.length, seed: vs.s.seed }, vsOk: () => vsOk, lobby: () => lobby(), vsOpen: () => vsOpen(), vsJoin: (r) => vsJoin(r), setSpeed: (x) => { speed = x; }, pauseMenu: () => ({ open: pmOpen(), mode }), speed: () => speed, mode: () => mode, level: (id) => sectorLevel(run.map.flat().find(n => n.id === id), run.jump + 1, run.heat || 0), rarity: (id) => CARDS.find(c => c.id === id).rarity, start: (m) => start(false, m), eventPick: (i) => eventPick(i), state: () => summary(sim), hash: () => hash(sim),
     step: (seconds) => { const n = Math.round(seconds / DT); for (let i = 0; i < n && (sim.phase === 'play' || i < 200); i++) { if (bot) for (const c of bot(sim)) command(sim, c); step(sim); } for (const e of sim.events) fx.onEvent(e, sim); sim.events.length = 0; if (mode === 'play') hud(true); return summary(sim); },
     cmd: (c) => act(c), hold: (on = true) => { hold = on; }, setBot: (name) => { bot = name ? BOTS[name]() : null; },
+    redraw: () => { if (mode === 'map') renderMap(); }, // test hook (PER-349): draw the map again after a test changed a node
     finish: () => { if (mode === 'play' && sim.phase !== 'play') duelEnd(); return mode; },
     worldToScreen: (x, y) => R.toScreen(x, y), colourCount: () => R.colourCount(),
     perfLog: (clear) => { const l = perf.log; if (clear) perf.log = []; return l; },
     perf: () => ({ frames: perf.frames, simMs: +(perf.sim / Math.max(1, perf.frames)).toFixed(2), hudMs: +(perf.hud / Math.max(1, perf.frames)).toFixed(2), drawMs: +(perf.draw / Math.max(1, perf.frames)).toFixed(2), avgMs: +(perf.ms / Math.max(1, perf.frames)).toFixed(2), worstMs: +perf.worst.toFixed(1) }),
     runs: () => JSON.parse(kv.get('deepline.runs') || '[]'),
     objective: () => $('obj-text').textContent, damage: (kind, frac) => { for (const u of sim.units) if (u.kind === kind) u.hp = Math.max(1, kind === 'spine' && frac >= 1 ? 0 : u.hp - u.maxhp * frac); sim.units = sim.units.filter(u => u.hp > 0); },
-    units: () => sim.units.map(u => ({ id: u.id, kind: u.kind, side: u.side, x: Math.round(u.x), y: Math.round(u.y), hp: Math.round(u.hp), maxhp: u.maxhp, elite: u.elite, lock: u.lock })),
+    spawnHive: (vk, n = 1) => { for (let i = 0; i < n; i++) spawnHive(sim, vk); },
+    units: () => sim.units.map(u => ({ id: u.id, kind: u.kind, v: u.v, side: u.side, x: Math.round(u.x), y: Math.round(u.y), hp: Math.round(u.hp), maxhp: u.maxhp, elite: u.elite, lock: u.lock })),
     rdrones: () => sim.rdrones.map(d => ({ x: Math.round(d.x), y: Math.round(d.y), target: d.target, healing: d.healing })),
   };
 }

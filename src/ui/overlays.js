@@ -1,7 +1,7 @@
 // In-run overlays (PER-333): the star map (G) and the inventory (I), opened during a duel.
 // Drawing only: reads the run, the duel and the data; the one thing the player changes (a mid-round upgrade) goes
 // through command(sim, {type:'field', id}) in main.js. No emoji: little pixel icons and plain words.
-import { TRAITS, ACT, NODE_TYPES, SHIP_PARTS, CARDS, AI_WISHES, FIELD_UPGRADES, MARK, OUTPOST, ELITES, MUTATORS, HEAT, FIELD_STEP, sectorLevel } from '../sim/data.js';
+import { TRAITS, ACT, NODE_TYPES, SHIP_PARTS, CARDS, AI_WISHES, FIELD_UPGRADES, MARK, OUTPOST, ELITES, VARIANTS, MUTATORS, HEAT, FIELD_STEP, sectorLevel } from '../sim/data.js';
 import { outpostNet, outpostFlow, pressure, totalJumps, partCost } from '../sim/run.js';
 import { fieldCost, fieldBlocked } from '../sim/duel.js';
 import { spriteDataUrl } from '../render/sprites.js';
@@ -23,9 +23,14 @@ export function forecast(node, jump, heat = 0) {
   if (el.amber > 0) foes.push({ name: ELITES[1].name, cls: 'amber', text: `${Math.round(el.amber * 100)} % of a swarm, ${ELITES[1].hp}x hull` });
   if (el.violet > 0) foes.push({ name: ELITES[2].name, cls: 'violet', text: `${Math.round(el.violet * 100)} % of a swarm, shielded` });
   if (L.armor > 0) foes.push({ name: 'Armoured drones', cls: 'arm', text: `every hit loses ${L.armor} damage` });
-  if (node.boss) foes.push({ name: 'The hive heart', cls: 'boss', text: 'enrages at half health, bigger swarms' });
+  const vr = h.variants || {};
+  if (vr.aegis > 0) foes.push({ name: VARIANTS.aegis.name, cls: 'arm', text: `${Math.round(vr.aegis * 100)} % of a swarm, shield grows back: ${VARIANTS.aegis.answer}` });
+  if (vr.splitter > 0) foes.push({ name: VARIANTS.splitter.name, cls: 'amber', text: `${Math.round(vr.splitter * 100)} % of a swarm, bursts into mites: ${VARIANTS.splitter.answer}` });
+  if (h.raid) foes.push({ name: VARIANTS.raider.name + 's', cls: 'violet', text: `${h.raid.n} every ${h.raid.every} s hunt your miners: ${VARIANTS.raider.answer}` });
+  if (L.mortars && L.mortars.length) foes.push({ name: 'Mortar', cls: 'arm', text: `${L.mortars.length} artillery spine${L.mortars.length > 1 ? 's' : ''}, outrange your ships: Spear hits them 50 % harder` });
+  if (node.boss) foes.push({ name: 'The hive heart', cls: 'boss', text: 'spines grow back; shield cycle and guards below two thirds; last stand at a quarter' });
   const tips = [];
-  if (node.boss) tips.push('Bring Mk III ships and keep Overdrive for the enraged phase.');
+  if (node.boss) tips.push('Bring Mk III ships and keep Overdrive for the last stand, and hit the core while its shield is down.');
   if (L.armor > 0) tips.push('Small guns lose to armour: merge into Mk II and Mk III.');
   if (el.violet > 0) tips.push('Violet shields soak shots: save Overdrive for the swarm, kill them near your repair field.');
   else if (el.amber > 0) tips.push('Amber drones are tough: focus fire with the Spear formation.');
