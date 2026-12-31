@@ -10,6 +10,7 @@ import { eventArt } from '../ui/eventart.js';
 import { hangarShip, fleetPicture } from '../ui/look.js';
 import { $, put, sfx, save, setMode } from './core.js';
 import { capNote } from '../ui/keys.js';
+import { countUp } from '../ui/countup.js';
 // events: a short story with a choice and a price
 function renderEvent() {
   const e = currentEvent(S.run);
@@ -124,7 +125,8 @@ function runEnd(won) {
   const s = S.run.stats, box = won ? $('won-stats') : $('lost-stats');
   const last = S.run.history[S.run.history.length - 1];
   $(won ? 'won-fleet' : 'lost-fleet').innerHTML = fleetPicture(S.run.fleet, motherOf(S.run).look);
-  box.innerHTML = [['Run time', A.fmt(s.time)], ['Sectors won', s.duels], ['Ships lost', s.lost]].map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
+  box.innerHTML = [['Run time', A.fmt(s.time), s.time, 'time'], ['Sectors won', s.duels, s.duels, ''], ['Ships lost', s.lost, s.lost, '']].map(([k, v, n, f]) => `<div><span>${k}</span><b data-n="${+n || 0}" data-fmt="${f}">${v}</b></div>`).join('');
+  countUp(box);
   const ru = S.run.rankUp ? RANKS.find(x => x.rank === S.run.rankUp) : null;
   $(won ? 'won-rank' : 'lost-rank').innerHTML = '<span class="saved">Run saved.</span> ' + (S.run.xpGained ? `Pilot xp +${S.run.xpGained}${S.run.heat ? ` (${HEAT[S.run.heat].name}${S.run.mutator ? ', ' + MUTATORS[S.run.mutator].name : ''})` : ''}. ` : '') + (S.run.coresGained ? `Data cores +${S.run.coresGained} (${S.pilot.cores} to spend in the Pilot file). ` : '') + (ru ? `<b>New rank: ${ru.name}.</b> ${ru.unlock}` : `Rank ${rankOf(S.pilot.xp).name}, ${S.pilot.xp} xp.`);
   if (!won) $('lost-tip').textContent = s.merged === 0 ? 'Merge early: one heavy fighter beats two small ones.' : s.lost > 8 ? `Recall the miners${capNote('recall')} when a swarm comes near them, and again to send them back.` : 'Kill the hive harvesters first: fewer drones later.';
