@@ -3,7 +3,7 @@ Usage: sh tools/limit.sh <profile> [--timeout S] [--no-slot] -- command ...     
 What it does, in this order:
   1. reaps old Deepline leftovers (tools/reap.py)
   2. takes a host-wide slot (heavy profiles; fcntl locks in the lock dir, so a dead job frees its slot by itself; waiting jobs queue and say who holds it)
-  3. runs the command in its own process group, niced (nice 15 + taskpolicy -b on macOS), with env DL_WORKERS / DL_JOBS / DL_BRAVE_MAX / NODE_OPTIONS
+  3. runs the command in its own process group, niced (nice 15, plus taskpolicy: background QoS for full, utility for the rest), with env DL_WORKERS / DL_JOBS / DL_BRAVE_MAX / NODE_OPTIONS
   4. a watchdog samples the process tree: kills a process over its RSS cap, kills the whole group over the total RSS, process-count or wall-clock cap
   5. kills the whole group on exit, Ctrl-C, SIGTERM; prints and records peak procs / RSS / CPU / Brave count.
 No RLIMIT_AS (unreliable on macOS) and no RLIMIT_NPROC (it counts the whole user); the watchdog does that work."""
@@ -13,15 +13,15 @@ LOCKS = pathlib.Path(os.environ.get('DL_LOCKS', '/Volumes/Scratch/Personal/deepl
 SLOTS = int(os.environ.get('DL_SLOTS', '2'))
 CORES = os.cpu_count() or 4
 GB = 1 << 30
-# name: workers, brave instances, slot needed, total RSS cap, per-process RSS cap, max processes, timeout s
+# name: workers, Brave shards (the job is stopped above twice that: a test may drive its own browser), slot needed, total RSS cap, per-process RSS cap, max processes, timeout s
 PROFILES = {
     'test':  dict(workers=max(1, CORES // 4), brave=0, slot=False, total=6 * GB, per=2 * GB, procs=60, timeout=600),
-    'smoke': dict(workers=max(1, CORES // 4), brave=0, slot=True, total=6 * GB, per=2 * GB, procs=60, timeout=1200),
-    'full':  dict(workers=max(1, CORES // 2), brave=0, slot=True, total=10 * GB, per=2 * GB, procs=80, timeout=3 * 3600),
+    'smoke': dict(workers=max(1, CORES // 4), brave=0, slot=True, total=6 * GB, per=4 * GB, procs=60, timeout=2400),
+    'full':  dict(workers=max(1, CORES // 2), brave=0, slot=True, total=10 * GB, per=6 * GB, procs=80, timeout=4 * 3600),
     'e2e':   dict(workers=2, brave=2, slot=True, total=6 * GB, per=1500 << 20, procs=60, timeout=1800),
     'qa':    dict(workers=2, brave=2, slot=True, total=6 * GB, per=1500 << 20, procs=60, timeout=1800),
     'browser': dict(workers=1, brave=1, slot=True, total=4 * GB, per=1500 << 20, procs=40, timeout=1800),
-    'measure': dict(workers=CORES, brave=6, slot=False, total=1 << 50, per=1 << 50, procs=10 ** 6, timeout=3 * 3600),  # no caps: only to measure a baseline
+    'measure': dict(workers=CORES, brave=0, slot=False, total=1 << 50, per=1 << 50, procs=10 ** 6, timeout=3 * 3600),  # no caps: only to measure a baseline
 }
 
 
@@ -89,7 +89,7 @@ def run(profile, cmd, timeout=None, slot=None):
     nested = os.environ.get('DL_LIMIT_ACTIVE') == '1'  # already inside a limited job: that one holds the slot and the caps
     env = dict(os.environ, DL_PROFILE=profile)
     if not nested:
-        env.update(DL_LIMIT_ACTIVE='1', DL_WORKERS=str(P['workers']), DL_JOBS=str(P['brave'] or 1), DL_BRAVE_MAX=str(P['brave']),
+        env.update(DL_LIMIT_ACTIVE='1', DL_WORKERS=str(P['workers']), DL_JOBS=str(P['brave'] or 1), DL_BRAVE_MAX=str(P['brave'] or (0 if profile != 'measure' else 100)),
                    NODE_OPTIONS=(env.get('NODE_OPTIONS', '') + f" --max-old-space-size={min(P['per'], 4 * GB) >> 20}").strip())
     else:
         P['timeout'] = int(os.environ.get('DL_DEADLINE', '0')) and max(60, int(os.environ['DL_DEADLINE']) - int(time.time())) or P['timeout']
@@ -98,7 +98,8 @@ def run(profile, cmd, timeout=None, slot=None):
     lockf = take_slot(profile, cmd) if (P['slot'] if slot is None else slot) and not nested else None
     if not nested: env['DL_DEADLINE'] = str(int(time.time() + P['timeout']))
     pre = ['nice', '-n', '15']
-    if sys.platform == 'darwin' and shutil.which('taskpolicy'): pre = ['taskpolicy', '-b'] + pre
+    # background QoS keeps a job on the efficiency cores only: right for the long full run, far too slow for a gate a helper waits on (PER-360)
+    if sys.platform == 'darwin' and shutil.which('taskpolicy'): pre = (['taskpolicy', '-b'] if profile == 'full' else ['taskpolicy', '-c', 'utility']) + pre
     t0 = time.time()
     child = subprocess.Popen(pre + cmd, env=env, start_new_session=True)
     pgid = child.pid
@@ -110,7 +111,7 @@ def run(profile, cmd, timeout=None, slot=None):
         time.sleep(1.0)
         rows = tree(ps_table(), child.pid, pgid)
         rss = sum(r[3] for r in rows); cpu = sum(r[4] for r in rows)
-        brave = sum(1 for r in rows if 'Brave Browser' in r[5] and '--type=' not in r[5])
+        brave = sum(1 for r in rows if '/MacOS/Brave Browser' in r[5] and '--type=' not in r[5])  # the browser itself, not its helpers or crashpad
         peak.update(procs=max(peak['procs'], len(rows)), rss=max(peak['rss'], rss), cpu=max(peak['cpu'], cpu), brave=max(peak['brave'], brave))
         big = max(rows, key=lambda r: r[3], default=None)
         if nested: continue
@@ -121,7 +122,7 @@ def run(profile, cmd, timeout=None, slot=None):
         why = None
         if rss > P['total']: why = f'group RSS {rss >> 20} MB over the {P["total"] >> 20} MB cap'
         elif len(rows) > P['procs']: why = f'{len(rows)} processes over the cap of {P["procs"]}'
-        elif brave > max(P['brave'], 0) + 0 and P['brave'] and brave > P['brave'] + 1: why = f'{brave} Brave instances over the cap of {P["brave"]}'
+        elif P['brave'] and brave > 2 * P['brave']: why = f'{brave} Brave instances over the cap of {2 * P["brave"]}'  # shards may each run a test that drives its own browser (lockstep, versus)
         elif time.time() - t0 > P['timeout']: why = f'timeout of {P["timeout"]} s'
         if why:
             print(f'limit: stopping the job: {why}', file=sys.stderr, flush=True); stop['why'] = why; kill_group(pgid); break
