@@ -36,7 +36,8 @@ def run(url=None, speed=6, headed=False, timeout=240, shots=None):
             errs = []
             for i, pg in enumerate(pages):
                 pg.on('pageerror', lambda e, i=i: errs.append(f'{i}: {e}'))
-                pg.goto(url); pg.wait_for_function('window.__dl && window.__dl.ready && window.__dl.vsOk()', timeout=15000)
+                # a live duel takes its speed only from the address (main.js: a saved speed never reaches a live duel)
+                pg.goto(url + ('&' if '?' in url else '?') + f'speed={speed:g}'); pg.wait_for_function('window.__dl && window.__dl.ready && window.__dl.vsOk()', timeout=15000)
                 pg.evaluate(f'window.__dl.setSpeed({speed})')
             a, c = pages
             # A opens a duel with two clicks, B sees it in the list and joins with two clicks
