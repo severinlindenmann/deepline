@@ -38,6 +38,8 @@ export const RUN_INVARIANTS = [
       for (let c = 0; c + 1 < m.length; c++) for (const n of m[c]) if (!n.links || !n.links.length) return `${n.id} leads nowhere`;
       for (let c = 1; c < m.length; c++) for (const n of m[c]) if (!m[c - 1].some(a => a.links.includes(n.id))) return `${n.id} has no way in`;
       return r.phase === 'event' && !r.event ? 'event phase without an event' : ''; } },
-  { id: 'run-cards', text: 'No card twice in the run, every card exists',
-    check: (r) => (new Set(r.cards).size !== r.cards.length ? `cards ${r.cards.join(',')}` : '') },
+  { id: 'run-cards', text: 'No card more than twice in the run (level 2 is the top, PER-323), no relic twice',
+    check: (r) => { const n = {}; for (const c of r.cards) n[c] = (n[c] || 0) + 1;
+      if (Object.values(n).some(x => x > 2)) return `cards ${r.cards.join(',')}`;
+      return new Set(r.relics || []).size !== (r.relics || []).length ? `relics ${r.relics.join(',')}` : ''; } },
 ];

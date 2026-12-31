@@ -93,7 +93,8 @@ async function boot() {
     vs: () => S.vs && { st: { ...S.vs.st }, m: S.vs.summary(), hash: S.vs.hash(), turns: S.vs.turns(), log: S.vs.s.log.length, seed: S.vs.s.seed }, vsOk: () => S.vsOk, lobby: () => A.lobby(), vsOpen: () => A.vsOpen(), vsJoin: (r) => A.vsJoin(r), setSpeed: (x) => { S.speed = x; }, pauseMenu: () => ({ open: A.pmOpen(), mode: S.mode }), speed: () => S.speed, mode: () => S.mode, level: (id) => sectorLevel(S.run.map.flat().find(n => n.id === id), S.run.jump + 1, S.run.heat || 0), rarity: (id) => CARDS.find(c => c.id === id).rarity, start: (m) => A.start(false, m), eventPick: (i) => A.eventPick(i), state: () => summary(S.sim), hash: () => hash(S.sim),
     step: (seconds) => { const n = Math.round(seconds / DT); for (let i = 0; i < n && (S.sim.phase === 'play' || i < 200); i++) { if (S.bot) for (const c of S.bot(S.sim)) command(S.sim, c); step(S.sim); } for (const e of S.sim.events) S.fx.onEvent(e, S.sim); S.sim.events.length = 0; if (S.mode === 'play') A.hud(true); return summary(S.sim); },
     cmd: (c) => A.act(c), hold: (on = true) => { S.hold = on; }, setBot: (name) => { S.bot = name ? BOTS[name]() : null; },
-    redraw: () => { if (S.mode === 'map') A.renderMap(); }, // test hook (PER-349): draw the map again after a test changed a node
+    redraw: () => { if (S.mode === 'map') A.renderMap(); },
+    hangarRedraw: () => { if (S.mode === 'hangar') { A.renderHangar(); A.syncReward(); } }, // PER-323: draw the hangar again after a test changed the run // test hook (PER-349): draw the map again after a test changed a node
     finish: () => { if (S.mode === 'play' && S.sim.phase !== 'play') A.duelEnd(); return S.mode; },
     worldToScreen: (x, y) => R.toScreen(x, y), colourCount: () => R.colourCount(),
     perfLog: (clear) => { const l = perf.log; if (clear) perf.log = []; return l; },

@@ -18,6 +18,7 @@ const SCENES = {
   beacon: { sky: [K.hive0, K.void], glow: [80, 36, 20, K.hive5], fx: 'pulse', ships: [['spine', 74, 26, 2]] },
   graveyard: { sky: [K.void, K.rock1], fx: 'hulls', ships: [['heavy', 84, 30, 2, 'base', 0, 0.5], ['elite', 40, 20, 1, 'base', 1, 0.5], ['fighter', 120, 46, 1, 'base', 0, 0.5]] },
   oracle: { sky: [K.void, K.rep0], glow: [80, 36, 14, K.cyan1], fx: 'core' },
+  vault: { sky: [K.void, K.rep0], glow: [80, 36, 12, K.violet3], fx: 'core' },
   rift: { sky: [K.void, K.violet0], fx: 'rift', ships: [['fighter', 30, 32, 2]] },
   refugees: { sky: [K.void, K.steel1], ships: [['convoy', 60, 16, 1, 'base', 0], ['miner', 92, 34, 1], ['miner', 110, 28, 1], ['convoy', 126, 42, 1], ['fighter', 30, 48, 1]] },
   nursery: { sky: [K.hive0, K.hive1], glow: [96, 40, 22, K.hive4], fx: 'eggs', ships: [['heavy', 26, 30, 2]] },

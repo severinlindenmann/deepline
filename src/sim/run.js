@@ -1,7 +1,7 @@
 // One run (an act): galaxy map, 3 duels, hangar and a card after each, then the boss. Pure: plain data in, plain data out,
 // so it can be saved as JSON after each sector. Randomness only from seeded generators, never Math.random.
 import { makeRng } from './rng.js';
-import { UNITS, MERGES, CARDS, TRAITS, MUTATORS, HEAT, ACT, MAPS, NODE_WEIGHTS, UNKNOWN_ODDS, WRECKFIELDS, ELITE, SHOP, DOCK, EVENTS, BOUNTIES, BOUNTY, SECTOR_NAMES, BOSS_NAME, SHIP_PARTS, SALVAGE, sectorLevel, AI, AI_WISHES, OUTPOST, MOTHERSHIPS, COMBAT_KINDS, SMELTER, CRAFT } from './data.js';
+import { UNITS, MERGES, CARDS, CARD_SETS, CARD_MAX_LEVEL, REROLL, RELICS, RELIC_OFFER, TRAITS, MUTATORS, HEAT, ACT, MAPS, NODE_WEIGHTS, UNKNOWN_ODDS, WRECKFIELDS, ELITE, SHOP, DOCK, EVENTS, BOUNTIES, BOUNTY, SECTOR_NAMES, BOSS_NAME, SHIP_PARTS, SALVAGE, sectorLevel, AI, AI_WISHES, OUTPOST, MOTHERSHIPS, COMBAT_KINDS, SMELTER, CRAFT } from './data.js';
 import { isFighter } from './duel.js';
 
 export const RUN_VERSION = 8;
@@ -100,7 +100,7 @@ export function newRun(seed, rank = 1, heat = 0, mutator = '', mode = 'full', mo
   for (const [k, n] of Object.entries(M.kit || {})) fleet[k] += n;
   return {
     v: RUN_VERSION, mode, seed, rank, hard: heat > 0, heat, mutator, mother, formation: 'wall', xpGained: 0, phase: 'map', jump: 0, nodeId: '', map: buildMap(seed, mode),
-    fleet, crystal: 0, ...(M.alloy ? { alloy: 0 } : {}), ...(M.crane ? { scrap: M.scrap || 0, crafted: [] } : {}), ore: 0, salvage: 0, ship: { laser: 0, hull: 0, field: 0, ai: M.ai || 0 }, ai: { sulk: 0, granted: 0, refused: 0, deals: 0, asked: [] }, wish: '', wishLeft: 0, wishMods: [], outposts: [], cards: [], auto: { build: false, merge: false, attack: false, recall: false }, offer: [], offerPicked: true,
+    fleet, crystal: 0, ...(M.alloy ? { alloy: 0 } : {}), ...(M.crane ? { scrap: M.scrap || 0, crafted: [] } : {}), ore: 0, salvage: 0, ship: { laser: 0, hull: 0, field: 0, ai: M.ai || 0 }, ai: { sulk: 0, granted: 0, refused: 0, deals: 0, asked: [] }, wish: '', wishLeft: 0, wishMods: [], outposts: [], cards: [], relics: [], locked: '', auto: { build: false, merge: false, attack: false, recall: false }, offer: [], offerPicked: true,
     next: null, event: null, shop: false, hangarNote: '', seenEvents: [],
     stats: { duels: 0, kills: 0, lost: 0, merged: 0, time: 0, ore: 0 }, history: [],
   };
@@ -123,20 +123,44 @@ export const hiveColumn = (run) => run.jump;
 export const pressure = (run) => Math.round(run.jump / totalJumps(run) * 100);
 
 // Cards and mothership parts as one set of duel modifiers.
-export function mergeMods(cardIds, ship = {}, extras = []) {
+// PER-323: a card held twice adds its `up` mods (level 2); cards of one family give the set bonus of CARD_SETS; relics add theirs.
+const MULT = ['fastBuild', 'motherHp', 'odRate', 'odTime', 'dmg', 'motherDmg', 'fighterHp', 'aiMine', 'minerCargo', 'rate', 'taken', 'shipSpeed', 'fRange', 'fighterCost', 'ringDmg', 'spearDmg', 'wallTaken', 'salvageMult'];
+const MAXK = ['salvage', 'repair', 'ai', 'aiMerge', 'mk3Free'];
+export const cardOf = (id) => CARDS.find(x => x.id === id);
+export const relicOf = (id) => RELICS.find(x => x.id === id);
+export const cardLevel = (cards, id) => (cards || []).filter(x => x === id).length;
+// How many different cards of each family are held: { laser: 2, ... }
+export function familyCount(cards) {
+  const out = {};
+  for (const id of new Set(cards || [])) { const c = cardOf(id); if (c && c.fam) out[c.fam] = (out[c.fam] || 0) + 1; }
+  return out;
+}
+// The set bonuses that are on: [{ fam, n, text, mods }] (2 and 3 of a family both count once reached).
+export function activeSets(cards) {
+  const out = [];
+  for (const [fam, n] of Object.entries(familyCount(cards))) for (const k of [2, 3]) if (n >= k && CARD_SETS[fam] && CARD_SETS[fam][k]) out.push({ fam, n: k, ...CARD_SETS[fam][k] });
+  return out;
+}
+export function mergeMods(cardIds, ship = {}, extras = [], relics = []) {
   const m = {};
   const addMods = (mods) => {
     for (const [k, v] of Object.entries(mods)) {
-      if (['fastBuild', 'motherHp', 'odRate', 'odTime', 'dmg', 'motherDmg', 'fighterHp', 'aiMine', 'minerCargo', 'rate', 'taken'].includes(k)) m[k] = (m[k] || 1) * v;
-      else if (k === 'salvage' || k === 'repair' || k === 'ai' || k === 'aiMerge') m[k] = Math.max(m[k] || 0, v);
+      if (MULT.includes(k)) m[k] = (m[k] || 1) * v;
+      else if (k === 'lastStand') m[k] = Math.min(m[k] || 1, v);
+      else if (MAXK.includes(k)) m[k] = Math.max(m[k] || 0, v);
       else m[k] = (m[k] || 0) + v;
     }
   };
-  for (const id of cardIds) { const c = CARDS.find(x => x.id === id); if (c) addMods(c.mods); }
+  const seen = new Set();
+  for (const id of cardIds) { const c = cardOf(id); if (!c) continue; addMods(seen.has(id) ? c.up || {} : c.mods); seen.add(id); }
+  for (const st of activeSets(cardIds)) addMods(st.mods);
+  for (const id of relics || []) { const r = relicOf(id); if (r) addMods(r.mods); }
   for (const x of extras || []) addMods(x);
   for (const [part, lvl] of Object.entries(ship || {})) if (SHIP_PARTS[part]) addMods(SHIP_PARTS[part].mods[lvl] || {});
   return m;
 }
+// The run's own card and relic mods (used by the hangar: Mass production, Crystal forge, Salvage refinery).
+export const runMods = (run) => mergeMods(run.cards || [], {}, [], run.relics || []);
 
 // Mothership parts in the hangar: what the next level costs (null = at the top).
 // Foundry (PER-340): a part is paid in alloy (SMELTER.part x the ore price); alloy in stock is used first, the Smelter makes up the rest from ore.
@@ -172,7 +196,7 @@ export function chooseNode(run, id) {
   const r = makeRng(run.seed * 67 + n.seed);
   if (n.type === 'dock') { run.fleet.fighter += DOCK.fighters; run.crystal += DOCK.crystal; enterHangar(run, [], `Repair dock: ${DOCK.fighters} new fighters and ${DOCK.crystal} crystal, free.`); }
   else { // shop
-    const left = CARDS.filter(c => !run.cards.includes(c.id) && (c.rank || 1) <= (run.rank || 1)), out = [];
+    const left = CARDS.filter(c => canTake(run, c)), out = [];
     while (out.length < SHOP.cards && left.some(c => !out.includes(c.id))) out.push(r.pick(left.filter(c => !out.includes(c.id))).id);
     enterHangar(run, out, 'Trade post: cards for ore, mothership parts 25 % off.'); run.shop = true; run.offerPicked = true; run.sold = []; run.crystalBought = 0;
   }
@@ -187,7 +211,7 @@ function revealNode(run, n) {
 }
 // The hangar after a sector or a stop: `offer` = cards to choose (empty: none), `note` = a line for the header.
 function enterHangar(run, offer, note = '') {
-  run.phase = 'hangar'; run.offer = offer; run.offerPicked = offer.length === 0; run.shop = false; run.hangarNote = note; run.bountyNote = null;
+  run.phase = 'hangar'; run.offer = offer; run.offerPicked = offer.length === 0; run.shop = false; run.hangarNote = note; run.bountyNote = null; run.rerolls = 0; run.relicOffer = []; run.offerElite = false;
   run.wishLeft = 0; run.wish = ''; run.wishGiven = false; grantWishes(run);
 }
 
@@ -195,7 +219,7 @@ function enterHangar(run, offer, note = '') {
 export const cardPrice = (id) => { const c = CARDS.find(x => x.id === id); return c ? SHOP.price[c.rarity] || SHOP.price.common : 0; };
 export function buyCard(run, i) {
   const id = run.shop && run.offer[i];
-  if (!id || (run.sold || []).includes(id) || run.ore < cardPrice(id)) return false;
+  if (!id || (run.sold || []).includes(id) || run.ore < cardPrice(id) || cardLevel(run.cards, id) >= CARD_MAX_LEVEL) return false;
   run.ore -= cardPrice(id); run.cards.push(id); run.sold.push(id); return true;
 }
 export function buyCrystal(run) {
@@ -215,7 +239,7 @@ export function eventCanPay(run, c) {
 const cardName = (id) => (CARDS.find(x => x.id === id) || {}).name || id;
 // Give the run a free card of a rarity ('common' | 'rare' = rare or better | 'any'); returns its id or '' when none is left.
 function freeCard(run, kind, r) {
-  const left = CARDS.filter(x => !run.cards.includes(x.id) && !(run.offer || []).includes(x.id) && (x.rank || 1) <= (run.rank || 1) && (kind === 'any' || (kind === 'rare' ? x.rarity !== 'common' : x.rarity === 'common')));
+  const left = CARDS.filter(x => canTake(run, x) && !(run.offer || []).includes(x.id) && (kind === 'any' || (kind === 'rare' ? x.rarity !== 'common' : x.rarity === 'common')));
   if (!left.length) return '';
   const id = r.pick(left).id; run.cards.push(id); return id;
 }
@@ -233,6 +257,7 @@ export function eventChoose(run, i) {
   if (fx.cardLose) for (let n = 0; n < fx.cardLose; n++) { const id = run.cards.pop(); if (id) got.push(`lost ${cardName(id)}`); }
   if (fx.card) { const id = freeCard(run, fx.card, r); got.push(id ? `new card: ${cardName(id)}` : 'no card left to take'); }
   if (fx.part) run.ship[fx.part] = (run.ship[fx.part] || 0) + 1;
+  if (fx.relic) { const id = freeRelic(run, r); got.push(id ? `new relic: ${relicOf(id).name}` : 'no relic left to take'); }
   if (fx.next) addNext(run, fx.next);
   run.lastEvent = { id: e.id, choice: i };
   run.event = null; enterHangar(run, [], `${e.name}: ${c.text}${got.length ? ' (' + got.join(', ') + ')' : ''}`);
@@ -277,7 +302,7 @@ export function duelSetup(run) {
   const nx = run.next || {}, level = sectorLevel(nx.k ? { ...n, k: (n.k ?? run.jump) + nx.k } : n, run.jump + 1, run.heat || 0);
   if (nx.hiveHp) level.hiveHp = +Math.max(0.3, level.hiveHp * (1 + nx.hiveHp)).toFixed(2);
   const M = motherOf(run);
-  return { level, seed: n.seed, opts: { mother: run.mother || 'prospector', ...(M.alloy ? { alloy: run.alloy || 0 } : {}), ...(M.crane ? { scrap: run.scrap || 0 } : {}), auto: { ...(run.auto || {}) }, formation: run.formation || 'wall', fleet: { ...run.fleet }, crystal: run.crystal, ghost: ghostFor(run, n), bounty: (bountyFor(run, n) || {}).id || '', mods: { ...mergeMods(run.cards, run.ship, [...run.wishMods, ...(MUTATORS[run.mutator] ? [MUTATORS[run.mutator].mods] : []), ...(M.mods ? [M.mods] : []), ...(nx.mods || []), ...(run.crafted || []).map(id => CRAFT[id].mods)]), outFlow: outpostFlow(run), ...((run.ai || {}).sulk > 0 && (run.ship.ai || 0) >= 1 ? { aiSlow: M.sulk || AI.sulk } : {}) } } };
+  return { level, seed: n.seed, opts: { mother: run.mother || 'prospector', ...(M.alloy ? { alloy: run.alloy || 0 } : {}), ...(M.crane ? { scrap: run.scrap || 0 } : {}), auto: { ...(run.auto || {}) }, formation: run.formation || 'wall', fleet: { ...run.fleet }, crystal: run.crystal, ghost: ghostFor(run, n), bounty: (bountyFor(run, n) || {}).id || '', mods: { ...mergeMods(run.cards, run.ship, [...run.wishMods, ...(MUTATORS[run.mutator] ? [MUTATORS[run.mutator].mods] : []), ...(M.mods ? [M.mods] : []), ...(nx.mods || []), ...(run.crafted || []).map(id => CRAFT[id].mods)], run.relics || []), outFlow: outpostFlow(run), ...((run.ai || {}).sulk > 0 && (run.ship.ai || 0) >= 1 ? { aiSlow: M.sulk || AI.sulk } : {}) } } };
 }
 
 // Take the result of a finished duel into the run (call once, when the duel phase is won or lost).
@@ -292,15 +317,17 @@ export function finishDuel(run, s) {
   if (s.phase !== 'won') { run.phase = 'lost'; return run; }
   const fleet = emptyFleet();
   for (const u of s.units) if (u.side === 0 && isFighter(u)) fleet[u.kind]++;
-  run.salvage = (MUTATORS[run.mutator] || {}).noSalvage ? 0 : Math.round((SALVAGE.base + SALVAGE.perJump * (n.k ?? run.jump)) * (n.type === 'elite' ? ELITE.salvage : 1));
+  run.salvage = (MUTATORS[run.mutator] || {}).noSalvage ? 0 : Math.round((SALVAGE.base + SALVAGE.perJump * (n.k ?? run.jump)) * (n.type === 'elite' ? ELITE.salvage : 1) * (runMods(run).salvageMult || 1));
   run.auto = { ...s.player.auto }; run.formation = s.player.formation;
   run.fleet = fleet; run.crystal = s.player.crystal; run.ore = s.player.ore + run.salvage; if (s.player.alloy !== undefined) run.alloy = s.player.alloy; if (s.player.scrap !== undefined) run.scrap = s.player.scrap;
   run.outposts = run.outposts || [];
   if (!n.boss) run.outposts.push({ id: n.id, name: n.name, trait: n.trait, col: n.col, type: 'drill' });
   run.jump++;
   if (n.boss) { run.phase = 'won'; return run; }
-  enterHangar(run, pickOffer(run, n.trait === 'nest' ? TRAITS.nest.cards : 3, n.type === 'elite'), n.type === 'elite' ? 'Elite guard destroyed: the first card is rare or better.' : '');
+  enterHangar(run, pickOffer(run, n.trait === 'nest' ? TRAITS.nest.cards : 3, n.type === 'elite'), n.type === 'elite' ? 'Elite guard destroyed: the first card is rare or better, and a relic waits.' : '');
+  run.offerElite = n.type === 'elite';
   if (b) run.bountyNote = payBounty(run, b, bs);
+  if (n.type === 'elite') run.relicOffer = pickRelics(run);
   run.offerPicked = false;
   return run;
 }
@@ -313,12 +340,19 @@ function payBounty(run, b, bs) {
   run.stats.bounties = (run.stats.bounties || 0) + 1;
   return { kept: true, text: `Bounty kept: ${b.text}. +${[R.ore && R.ore + ' ore', R.crystal && R.crystal + ' crystal', id && cardName(id)].filter(Boolean).join(', ') || 'nothing left to give'}.` };
 }
-export function pickOffer(run, count, elite = false) {
-  const r = makeRng(run.seed * 31 + run.jump * 977);
-  const left = CARDS.filter(c => !run.cards.includes(c.id) && (c.rank || 1) <= (run.rank || 1));
+// A card can be offered while you hold it below the top level and your pilot rank has it.
+export const canTake = (run, c) => cardLevel(run.cards, c.id) < CARD_MAX_LEVEL && (c.rank || 1) <= (run.rank || 1);
+export function pickOffer(run, count, elite = false, salt = 0, skip = []) {
+  const r = makeRng(run.seed * 31 + run.jump * 977 + salt * 7919);
+  let left = CARDS.filter(c => canTake(run, c) && !skip.includes(c.id));
+  if (left.length < count) left = CARDS.filter(c => canTake(run, c));
   const out = [];
+  // a card locked in the last hangar comes first (PER-323)
+  const lk = !salt && run.locked && left.find(c => c.id === run.locked);
+  if (lk) out.push(lk.id);
+  if (!salt) run.locked = '';
   // an elite sector guarantees a rare card (and a chance of a legendary one)
-  if (elite) { const rare = left.filter(c => c.rarity === 'rare'), leg = left.filter(c => c.rarity === 'legendary'); if (rare.length) out.push(r.pick(rare).id); if (leg.length && r.next() < 0.5) out.push(r.pick(leg).id); }
+  if (elite) { const rare = left.filter(c => c.rarity === 'rare' && !out.includes(c.id)), leg = left.filter(c => c.rarity === 'legendary' && !out.includes(c.id)); if (rare.length) out.push(r.pick(rare).id); if (leg.length && r.next() < 0.5 && out.length < count) out.push(r.pick(leg).id); }
   // the first offer shows one of each rarity so the player sees what a rare or legendary is
   const byR = (rar) => left.filter(c => c.rarity === rar && !out.includes(c.id));
   if (!elite) for (const rar of ['common', 'rare', 'legendary']) { const l = byR(rar); if (l.length && out.length < count) out.push(r.pick(l).id); }
@@ -328,11 +362,56 @@ export function pickOffer(run, count, elite = false) {
 
 export function pickCard(run, i) {
   if (run.phase !== 'hangar' || run.offerPicked || !run.offer[i]) return false;
-  run.cards.push(run.offer[i]); run.offerPicked = true; return true;
+  run.cards.push(run.offer[i]); run.offerPicked = true;
+  if (run.locked === run.offer[i]) run.locked = '';
+  return true;
 }
 
+// ---------- reroll, lock and relics (PER-323) ----------
+// Reroll: new cards for ore, before you pick (each reroll in the same hangar costs REROLL.step more).
+export const rerollCost = (run) => REROLL.ore + REROLL.step * (run.rerolls || 0);
+export const canReroll = (run) => run.phase === 'hangar' && !run.shop && !run.offerPicked && run.offer.length > 0 && run.ore >= rerollCost(run);
+export function rerollCards(run) {
+  if (!canReroll(run)) return false;
+  run.ore -= rerollCost(run); run.rerolls = (run.rerolls || 0) + 1;
+  const keep = run.locked;
+  run.offer = pickOffer(run, run.offer.length, !!run.offerElite, run.rerolls, run.offer);
+  run.locked = keep;
+  return true;
+}
+// Lock: one card of this offer comes back first in the next card hangar (free; lock it again to unlock, a new lock replaces the old).
+export function lockCard(run, i) {
+  const id = run.offer[i];
+  if (run.phase !== 'hangar' || run.shop || !id) return false;
+  run.locked = run.locked === id ? '' : id; return true;
+}
+// Relics: an elite sector offers RELIC_OFFER relics you do not hold; take one (or none) while you are in its hangar.
+export function pickRelics(run) {
+  const r = makeRng(run.seed * 43 + run.jump * 311), left = RELICS.filter(x => !(run.relics || []).includes(x.id)), out = [];
+  while (out.length < RELIC_OFFER && left.some(x => !out.includes(x.id))) out.push(r.pick(left.filter(x => !out.includes(x.id))).id);
+  return out;
+}
+export function takeRelic(run, i) {
+  if (i === -1 && run.phase === 'hangar' && (run.relicOffer || []).length) { run.relicOffer = []; return true; } // leave both
+  const id = (run.relicOffer || [])[i];
+  if (run.phase !== 'hangar' || !id) return false;
+  (run.relics ||= []).push(id); run.relicOffer = []; return true;
+}
+function freeRelic(run, r) {
+  const left = RELICS.filter(x => !(run.relics || []).includes(x.id));
+  if (!left.length) return '';
+  const id = r.pick(left).id; (run.relics ||= []).push(id); return id;
+}
+// What a bot or the "Suggested" mark likes in a card: its own worth, plus cards of a family you already hold, plus a set it would finish.
+export function cardScore(run, id) {
+  const c = cardOf(id); if (!c) return 0;
+  const n = familyCount(run.cards)[c.fam] || 0, lv = cardLevel(run.cards, id);
+  return (c.bot || 1) + (lv ? 1 : 2 * n) + (!lv && (n === 1 || n === 2) ? 2 : 0);
+}
+export const bestOffer = (run, offer = run.offer) => offer.reduce((b, id, k) => (cardScore(run, id) > cardScore(run, offer[b]) ? k : b), 0);
+
 // Foundry: a merge that costs a crystal costs SMELTER.mk3 alloy instead (made from ore on the spot when there is none in stock).
-export const runMergeCost = (run, m) => (motherOf(run).alloy && m.crystal ? { crystal: 0, alloy: m.crystal * (motherOf(run).mk3 || SMELTER.mk3) } : { crystal: m.crystal, alloy: 0 });
+export const runMergeCost = (run, m) => (m.crystal && runMods(run).mk3Free ? { crystal: 0, alloy: 0 } : motherOf(run).alloy && m.crystal ? { crystal: 0, alloy: m.crystal * (motherOf(run).mk3 || SMELTER.mk3) } : { crystal: m.crystal, alloy: 0 });
 export function hangarMergeOptions(run) {
   return MERGES.filter(m => { const c = runMergeCost(run, m); return (run.fleet[m.from] || 0) >= (m.n || 2) && run.crystal >= c.crystal && run.ore >= alloyShort(run, c.alloy) * SMELTER.ore; });
 }
@@ -345,7 +424,7 @@ export function hangarMerge(run) {
   return true;
 }
 // The hangar builds the mothership's main ship (Carrier: three Swarmlings for one price of three).
-export const hangarBuildCost = (run) => { const M = motherOf(run); return UNITS[M.main].cost * (M.batch || 1); };
+export const hangarBuildCost = (run) => { const M = motherOf(run); return Math.round(UNITS[M.main].cost * (M.main === 'fighter' ? runMods(run).fighterCost || 1 : 1)) * (M.batch || 1); };
 export function hangarBuild(run) {
   const M = motherOf(run), c = hangarBuildCost(run);
   if (run.phase !== 'hangar' || run.ore < c) return false;
@@ -378,7 +457,7 @@ export function hangarCraft(run, id) {
 }
 export function leaveHangar(run) {
   if (run.phase !== 'hangar' || !run.offerPicked || run.wish) return false;
-  run.phase = 'map'; run.shop = false; run.hangarNote = ''; return true;
+  run.phase = 'map'; run.shop = false; run.hangarNote = ''; run.relicOffer = []; return true;
 }
 
 // Autopilot for the hangar (one click): upgrade parts, merge, build. The card stays the player's choice.
@@ -401,12 +480,9 @@ export function autoCraft(run) {
   while (run.scrap > 0 && hangarCraft(run, 'press'));
 }
 // The card the game would pick for you (shown as "Suggested").
-export function suggestCard(run) {
-  return run.offer.reduce((b, id, k) => (CARD_ORDER.indexOf(id) < CARD_ORDER.indexOf(run.offer[b]) ? k : b), 0);
-}
+export function suggestCard(run) { return bestOffer(run); }
 
 // A player for tests and balance runs: always the same choices.
-const CARD_ORDER = ['chain', 'plate', 'salvage', 'twin', 'charge', 'hull', 'miner', 'cache', 'vein', 'quick', 'glass', 'iron'];
 export function runBotChoose(run, opts = {}) {
   if (run.phase === 'map') { const a = availableNodes(run); return chooseNode(run, (a.find(n => n.type === 'fight' && n.trait === 'rich') || a.find(n => n.type === 'fight') || a[0]).id); }
   if (run.phase === 'event') { const e = currentEvent(run); return eventChoose(run, Math.max(0, e.choices.findIndex(c => eventCanPay(run, c)))); }
@@ -422,8 +498,8 @@ export function runBotChoose(run, opts = {}) {
       answerWish(run, 'no');
     }
     while (hangarMerge(run)); while (hangarBuild(run));
-    const i = run.offer.reduce((b, id, k) => (CARD_ORDER.indexOf(id) < CARD_ORDER.indexOf(run.offer[b]) ? k : b), 0);
-    pickCard(run, i); while (hangarMerge(run)); leaveHangar(run); return true;
+    if ((run.relicOffer || []).length) takeRelic(run, 0);
+    pickCard(run, bestOffer(run)); while (hangarMerge(run)); leaveHangar(run); return true;
   }
   return false;
 }

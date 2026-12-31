@@ -32,7 +32,7 @@ export function createDuel(level = 1, seed, opts = {}) {
     player: {
       ore: Math.max(0, L.start.ore + (mods.ore || 0) + (L.startOre || 0)), crystal: L.start.crystal + (opts.crystal || 0) + (mods.crystal || 0), queue: [],
       order: { x: L.mother.x + 70, y: L.mother.y, targetId: 0, mode: 'move' },
-      overdrive: 0, odLeft: 0, odTotal: OVERDRIVE.time * (mods.odTime || 1), recall: false, formation: FORMATIONS[opts.formation] ? opts.formation : 'wall', autoMode: '', auto: { build: false, merge: false, attack: false, recall: false, ...(opts.auto || {}) }, autoNext: 0, manualUntil: 0, autoAttacking: false, // recall: miners stay home in the repair field
+      overdrive: Math.min(OVERDRIVE.max, OVERDRIVE.max * (mods.odStart || 0)), odLeft: 0, odTotal: OVERDRIVE.time * (mods.odTime || 1), recall: false, formation: FORMATIONS[opts.formation] ? opts.formation : 'wall', autoMode: '', auto: { build: false, merge: false, attack: false, recall: false, ...(opts.auto || {}) }, autoNext: 0, manualUntil: 0, autoAttacking: false, // recall: miners stay home in the repair field
       stats: { built: 0, merged: 0, kills: 0, lost: 0, ore: 0, crystal: 0 },
       ...(M && M.alloy ? { alloy: opts.alloy || 0 } : {}),
       ...(M && M.crane ? { scrap: opts.scrap || 0, craneT: WRECKS.crane } : {}), // Scrapper (PER-341): scrap and the crane's clock
@@ -54,7 +54,7 @@ export function createDuel(level = 1, seed, opts = {}) {
   for (const p of L.mortars || []) add(s, 'mortar', 1, p.x, p.y);
   for (let i = 0; i < L.start.miners + (mods.miners || 0); i++) add(s, 'miner', 0, L.mother.x + 18, L.mother.y - 10 + i * 20);
   const roster = [];
-  for (const k of FIGHTERS) for (let i = 0; i < (k === 'fighter' ? L.start.fighters : 0) + (fleet[k] || 0); i++) roster.push(k);
+  for (const k of FIGHTERS) for (let i = 0; i < (k === 'fighter' ? L.start.fighters + (mods.fighters || 0) : 0) + (fleet[k] || 0); i++) roster.push(k);
   roster.forEach((k, i) => add(s, k, 0, L.mother.x + 30 + (i % 4) * 9, L.mother.y - 30 + Math.floor(i / 4) * 10 + (i % 4) * 4));
   // ghost fleet (PER-295): another player's saved fleet guards the hive as a rival
   const gh = opts.ghost; if (gh) { let gi = 0; for (const k of ['fighter', 'heavy', 'elite']) for (let i = 0; i < Math.min(12, gh[k] || 0); i++, gi++) { const g = add(s, k, 1, L.core.x - 40 - (gi % 3) * 10, L.core.y - 40 + gi * 8); g.ghost = true; } }
@@ -102,6 +102,7 @@ function add(s, kind, side, x, y) {
     face: side === 0 ? 1 : -1, aimT: 0, lock: 0, elite: 0, fx: 0, fy: 0, flash: 0, wave: false, born: s.t, slot: s.rng.next() * Math.PI * 2 };
   if (side === 1 && s.level.hiveHp && kind !== 'core') u.hp = u.maxhp = Math.round(u.maxhp * s.level.hiveHp * (s.bounty && s.bounty.on ? 1 + BOUNTY.hiveHp : 1));
   if (side === 0 && FIGHTERS.includes(kind) && s.mods.fighterHp) u.hp = u.maxhp = Math.round(u.maxhp * s.mods.fighterHp);
+  if (side === 0 && FIGHTERS.includes(kind) && s.mods.shieldStart) u.shield += s.mods.shieldStart; // Ablative shields (PER-323): soaks the first hits, no refill
   s.units.push(u);
   return u;
 }
@@ -213,6 +214,7 @@ export function buildCost(s, kind) {
   const d = UNITS[kind];
   if (!d || !d.cost) return 0;
   const extra = kind === 'miner' ? s.mods.minerCost || 0 : 0; // Foundry: bigger ore tanks, dearer miners
+  if (kind === 'fighter' && s.mods.fighterCost) return Math.round(d.cost * s.mods.fighterCost) * batchOf(s, kind); // Mass production (PER-323)
   if (kind !== 'miner' || !ECON.minerStep) return d.cost * batchOf(s, kind);
   const have = s.units.filter(u => u.side === 0 && u.kind === 'miner').length + s.player.queue.filter(q => q.kind === 'miner').length;
   return d.cost + extra + ECON.minerStep * Math.max(0, have - (ECON.minerFree + (s.mods.miners || 0)));
@@ -232,7 +234,7 @@ function delivered(s, cargo) {
 }
 
 // Foundry (PER-340): a merge that costs a crystal costs alloy instead; missing alloy is smelted from ore on the spot (SMELTER).
-export const mergeCost = (s, m) => (shipOf(s).alloy && m.crystal ? { crystal: 0, alloy: m.crystal * (shipOf(s).mk3 || SMELTER.mk3) } : { crystal: m.crystal, alloy: 0 });
+export const mergeCost = (s, m) => (m.crystal && s.mods.mk3Free ? { crystal: 0, alloy: 0 } : shipOf(s).alloy && m.crystal ? { crystal: 0, alloy: m.crystal * (shipOf(s).mk3 || SMELTER.mk3) } : { crystal: m.crystal, alloy: 0 });
 const alloyOre = (s, need) => Math.max(0, need - (s.player.alloy || 0)) * SMELTER.ore; // ore the Smelter needs to make up `need` alloy
 function smelt(s) {
   const P = s.player, c = SMELTER.batch * SMELTER.ore;
@@ -346,6 +348,7 @@ export function step(s) {
   if (P.odLeft > 0) P.odLeft = Math.max(0, P.odLeft - DT);
   else P.overdrive = Math.min(OVERDRIVE.max, P.overdrive + OVERDRIVE.perSecond * (s.mods.odRate || 1) * DT);
   const od = P.odLeft > 0;
+  if (od && s.mods.odHeal) for (const u of s.units) if (u.side === 0 && !u.dead && FIGHTERS.includes(u.kind) && u.hp < u.maxhp) u.hp = Math.min(u.maxhp, u.hp + s.mods.odHeal * DT); // Nano burst (PER-323)
 
   // hive brain
   if (core) {
@@ -555,8 +558,8 @@ function steer(u, x, y, speed, arrive = 8) {
   u.vy += ((dy / d) * speed * k - u.vy) * 0.12;
 }
 
-export const repairField = (s) => REPAIR[Math.min(REPAIR.length - 1, s.mods.repair || 0)];
-const rangeOf = (s, u, extra = 0) => UNITS[u.kind].range + (u.kind === 'mother' ? (s.mods.motherRange || 0) : 0) + extra;
+export const repairField = (s) => REPAIR[Math.min(REPAIR.length - 1, (s.mods.repair || 0) + (s.mods.repairPlus || 0))];
+const rangeOf = (s, u, extra = 0) => UNITS[u.kind].range * (u.side === 0 && s.mods.fRange && FIGHTERS.includes(u.kind) ? s.mods.fRange : 1) + (u.kind === 'mother' ? (s.mods.motherRange || 0) : 0) + extra;
 
 function fire(s, u, target, od) {
   const d = UNITS[u.kind];
@@ -565,8 +568,9 @@ function fire(s, u, target, od) {
   const m = s.mods, mine = u.side === 0 && FIGHTERS.includes(u.kind);
   u.cd = d.rate * (mine && m.rate ? m.rate : 1); // Overclock (PER-341)
   if (u.kind !== 'mother' && u.kind !== 'spine' && u.kind !== 'mortar') { u.face = target.x >= u.x ? 1 : -1; u.aimT = COMBAT.aimTime; }
-  const F = FORMATIONS[s.player.formation];
-  const dmg = (mine && m.dmg ? d.dmg * m.dmg : d.dmg) * (mine ? F.dmg * ((F.give && F.give[target.kind]) || 1) : 1) * (u.elite ? ELITES[u.elite].dmg : 1) * (u.v ? VARIANTS[u.v].dmg : 1) * (u.kind === 'mother' && m.motherDmg ? m.motherDmg : 1) * (u.kind === 'mother' && u.side === 0 ? shipOf(s).laser ?? 1 : 1) * (u.side === 1 && s.level.hiveDmg ? s.level.hiveDmg : 1);
+  const F = FORMATIONS[s.player.formation], fm = s.player.formation;
+  const formK = mine ? (fm === 'spear' && m.spearDmg ? m.spearDmg : 1) * (fm === 'ring' && m.ringDmg ? m.ringDmg : 1) : 1; // Spear lances, Pack hunters (PER-323)
+  const dmg = formK * (mine && m.dmg ? d.dmg * m.dmg : d.dmg) * (mine ? F.dmg * ((F.give && F.give[target.kind]) || 1) : 1) * (u.elite ? ELITES[u.elite].dmg : 1) * (u.v ? VARIANTS[u.v].dmg : 1) * (u.kind === 'mother' && m.motherDmg ? m.motherDmg : 1) * (u.kind === 'mother' && u.side === 0 ? shipOf(s).laser ?? 1 : 1) * (u.side === 1 && s.level.hiveDmg ? s.level.hiveDmg : 1);
   if (u.kind === 'mother') { // hitscan beam
     hurt(s, target, dmg, u.side, 'mother');
     ev(s, { type: 'beam', x: u.x + 10, y: u.y - 6, tx: target.x, ty: target.y, side: 0 });
@@ -574,7 +578,7 @@ function fire(s, u, target, od) {
   }
   const a = atan2(target.y - u.y, target.x - u.x), sp = 230;
   s.shots.push({ x: u.x, y: u.y, vx: cos(a) * sp, vy: sin(a) * sp, dmg, side: u.side,
-    life: d.range / sp * 1.4, kind: u.kind, chain: (d.chain || 0) + (mine && m.chain ? m.chain : 0) });
+    life: d.range / sp * 1.4, kind: u.kind, chain: (d.chain || 0) + (mine && m.chain ? m.chain : 0) + (mine && fm === 'spear' && m.spearChain ? m.spearChain : 0) });
   ev(s, { type: 'shot', x: u.x, y: u.y, kind: u.kind, side: u.side });
 }
 
@@ -848,6 +852,8 @@ function hurt(s, u, dmg, fromSide, fromKind) {
   if (u.kind === 'core' && s.hive.shieldUp > 0) dmg *= BOSS.shield.taken; // boss shield cycle (phase 2)
   if (u.side === 1 && u.kind === 'drone' && fromSide === 0 && s.level.armor) dmg = Math.max(1, dmg - s.level.armor); // armour: small guns lose to it
   if (u.side === 0 && FIGHTERS.includes(u.kind)) dmg *= FORMATIONS[s.player.formation].taken * ((FORMATIONS[s.player.formation].from || {})[fromKind] || 1); // formation: Wall and Ring are tougher, Spear is not
+  if (u.side === 0 && s.mods.wallTaken && s.player.formation === 'wall' && FIGHTERS.includes(u.kind)) dmg *= s.mods.wallTaken; // Bastion (PER-323)
+  if (u.side === 0 && u.kind === 'mother' && s.mods.lastStand && u.hp < u.maxhp / 3) dmg *= s.mods.lastStand; // Last stand (PER-323)
   // armour (PER-339, the counter triangle): flat damage off every hit, at least 1 stays; artillery (pierce) ignores it
   if (u.side === 0 && FIGHTERS.includes(u.kind) && s.mods.taken) dmg *= s.mods.taken; // Overclock: ships take more damage (PER-341)
   const armor = (UNITS[u.kind].armor || 0) + (u.elite ? ELITES[u.elite].armor || 0 : 0) + (u.side === 0 && s.mods.plating && MARK_KINDS.includes(u.kind) ? s.mods.plating : 0); // Armour plating (PER-341)
@@ -860,6 +866,7 @@ function hurt(s, u, dmg, fromSide, fromKind) {
     u.dead = true; u.killedBy = fromSide;
     if (fromSide === 0) {
       const E = ELITES[u.elite || 0];
+      if (s.mods.killOre && u.side === 1) { s.player.ore += s.mods.killOre; s.player.stats.ore += s.mods.killOre; } // Scrap hunters (PER-323)
       s.player.stats.kills++; s.player.overdrive = Math.min(OVERDRIVE.max, s.player.overdrive + (s.player.odLeft > 0 ? 0 : OVERDRIVE.perKill * (s.mods.odRate || 1) * (E ? E.od : 1)));
       const V = u.v && VARIANTS[u.v];
       if (V) { s.player.overdrive = Math.min(OVERDRIVE.max, s.player.overdrive + (s.player.odLeft > 0 ? 0 : V.od * (s.mods.odRate || 1))); if (V.bounty) { s.player.ore += V.bounty; s.player.stats.ore += V.bounty; ev(s, { type: 'bounty', x: u.x, y: u.y, n: V.bounty, tier: 1 }); } }

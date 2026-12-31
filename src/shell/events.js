@@ -3,7 +3,7 @@
 import { S, A } from './state.js';
 import { CARDS, SHIP_PARTS, AI_WISHES, MARK, OUTPOST, HEAT, MUTATORS, COMBAT_KINDS, SMELTER, CRAFT } from '../sim/data.js';
 import { RANKS, rankOf, heatAvailable } from '../sim/pilot.js';
-import { pickCard, hangarMerge, hangarBuild, hangarMergeOptions, leaveHangar, totalJumps, migrateRun, hangarUpgrade, partCost, hangarAuto, suggestCard, buyCard, cardPrice, currentEvent, eventChoose, eventCanPay, answerWish, wishCost, wishAffordable, outpostNet, outpostFlow, setOutpost, motherOf, hangarBuildCost, hangarSmelt, hangarCraft, hangarCraftBlocked } from '../sim/run.js';
+import { pickCard, hangarMerge, hangarBuild, hangarMergeOptions, leaveHangar, totalJumps, migrateRun, hangarUpgrade, partCost, hangarAuto, suggestCard, buyCard, cardPrice, rerollCards, lockCard, takeRelic, relicOf, currentEvent, eventChoose, eventCanPay, answerWish, wishCost, wishAffordable, outpostNet, outpostFlow, setOutpost, motherOf, hangarBuildCost, hangarSmelt, hangarCraft, hangarCraftBlocked } from '../sim/run.js';
 import { kv } from '../kv.js';
 import { spriteDataUrl } from '../render/sprites.js';
 import { eventArt } from '../ui/eventart.js';
@@ -76,7 +76,7 @@ function syncReward() {
   { const lab = !S.run.offerPicked ? 'Pick a card' : S.run.wish ? 'Answer your AI first' : 'Next sector', b = $('hg-go');
     if (b.dataset.lab !== lab) { b.dataset.lab = lab; b.innerHTML = lab === 'Next sector' ? lab + ' <kbd data-kbd="next"></kbd>' : lab; A.fillCaps(); } }
   $('hg-pick').textContent = S.run.shop ? 'Trade post: buy cards for ore (as many as you can pay)' : !S.run.offer.length ? 'Your fleet is ready' : S.run.offerPicked ? (S.run.wish ? 'Card chosen. Your AI is waiting for an answer.' : 'Card chosen. Your fleet is ready.') : 'Choose one card for the rest of the run';
-  $('map-cards2').innerHTML = A.chips(S.run.cards);
+  $('map-cards2').innerHTML = A.chips(S.run.cards, S.run.relics);
   $('rewards').closest('.sec').classList.toggle('done', !!S.run.offerPicked);
   if (!S.run.shop) for (const b of document.querySelectorAll('[data-r]')) { b.disabled = S.run.offerPicked; b.style.pointerEvents = S.run.offerPicked ? 'none' : ''; if (S.run.offerPicked) b.style.opacity = b.classList.contains('picked') ? 1 : 0.35; }
   else for (const b of document.querySelectorAll('[data-r]')) { const id = S.run.offer[+b.dataset.r], sold = S.run.sold.includes(id); b.classList.toggle('off', !sold && S.run.ore < cardPrice(id)); b.style.opacity = sold ? 0.4 : ''; }
@@ -86,8 +86,20 @@ function chooseReward(i) {
   if (!pickCard(S.run, i)) return;
   sfx.play('card');
   for (const b of document.querySelectorAll('[data-r]')) b.classList.toggle('picked', +b.dataset.r === i);
-  syncReward(); A.hangarStep(3); save();
+  syncReward(); A.renderCardBar(); A.hangarStep(3); save();
   try { const a = JSON.parse(kv.get('deepline.runs') || '[]'); if (a.length) { a[a.length - 1].reward = CARDS.find(c => c.id === S.run.cards[S.run.cards.length - 1]).name; kv.set('deepline.runs', JSON.stringify(a)); } } catch (e) { /* ignore */ }
+}
+// PER-323: reroll the offer for ore, lock a card for the next hangar, take a relic (-1 leaves both)
+function cardReroll() {
+  if (rerollCards(S.run)) { sfx.play('card'); hangarRefresh(); A.renderRewards(); save(); } else { sfx.play('nope'); A.nudge('hg-reroll'); }
+}
+function cardLock(i) {
+  if (lockCard(S.run, i)) { sfx.play('upgrade'); A.renderRewards(); save(); }
+}
+function relicPick(i) {
+  if (i < 0) { if (!takeRelic(S.run, -1)) return; A.toast('You leave the relics behind.'); }
+  else { const id = S.run.relicOffer[i]; if (!takeRelic(S.run, i)) return; sfx.play('upgrade'); A.toast(`Relic taken: ${relicOf(id).name}.`); }
+  A.renderCardBar(); syncReward(); save();
 }
 function hangarAct(what) {
   let ok = what === 'merge' ? hangarMerge(S.run) : what === 'build' ? hangarBuild(S.run) : false;
@@ -105,10 +117,10 @@ function runEnd(won) {
   $(won ? 'won-rank' : 'lost-rank').innerHTML = '<span class="saved">Run saved.</span> ' + (S.run.xpGained ? `Pilot xp +${S.run.xpGained}${S.run.heat ? ` (${HEAT[S.run.heat].name}${S.run.mutator ? ', ' + MUTATORS[S.run.mutator].name : ''})` : ''}. ` : '') + (ru ? `<b>New rank: ${ru.name}.</b> ${ru.unlock}` : `Rank ${rankOf(S.pilot.xp).name}, ${S.pilot.xp} xp.`);
   if (!won) $('lost-tip').textContent = s.merged === 0 ? 'Merge early: one heavy fighter beats two small ones.' : s.lost > 8 ? 'Recall the miners (R) when a swarm comes near them. Press R again to send them back.' : 'Kill the hive harvesters first: fewer drones later.';
   if (won) { const nx = Math.min(HEAT.length - 1, (S.run.heat || 0) + 1), can = nx > (S.run.heat || 0) && nx <= heatAvailable(S.pilot, HEAT.length); $('won-harder').hidden = !can; $('won-harder').textContent = can ? `Again, harder: ${HEAT[nx].name}` : ''; if (can) $('won-hard-text').textContent = HEAT[nx].text; $('won-hard-text').hidden = !can; }
-  if (won) $('won-cards').innerHTML = A.chips(S.run.cards); else $('lost-sub').textContent = `Lost in ${last ? last.name : 'the dark'} · jump ${S.run.jump + 1} of ${totalJumps(S.run)}`;
+  if (won) $('won-cards').innerHTML = A.chips(S.run.cards, S.run.relics); else $('lost-sub').textContent = `Lost in ${last ? last.name : 'the dark'} · jump ${S.run.jump + 1} of ${totalJumps(S.run)}`;
   if (!won) { const snap = S.retrySnap && JSON.parse(S.retrySnap); $('lost-retry').hidden = !(snap && snap.jump === 0); }
   setMode(won ? 'runwon' : 'runlost');
 }
 $('lost-retry').onclick = () => { if (!S.retrySnap) return; S.run = migrateRun(JSON.parse(S.retrySnap)); save(); A.enter(); };
 
-Object.assign(A, { renderEvent, eventPick, hangarRefresh, syncReward, chooseReward, hangarAct, leave, runEnd });
+Object.assign(A, { renderEvent, eventPick, hangarRefresh, syncReward, chooseReward, hangarAct, leave, runEnd, cardReroll, cardLock, relicPick });
