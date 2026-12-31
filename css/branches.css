@@ -1,4 +1,4 @@
-/* Merge branches and evolutions (PER-322): the branch picker beside Merge, the hangar branch cards and the codex. Linked last. */
+/* Merge branches and evolutions (PER-322): the branch picker beside Merge, the hangar branch cards and the codex. Linked before polish.css. */
 .branch-pick { display: inline-flex; gap: 2px; align-items: center; position: fixed; left: var(--bx, 200px); top: var(--by, 600px); pointer-events: auto; padding: 2px 4px 2px 8px; background: var(--plum, #1a1430); outline: 2px solid var(--edge, #2a3550); z-index: 5; }
 .branch-pick:empty { display: none; }
 .branch-pick::before { content: "Mk II"; font: 600 10px var(--H, sans-serif); letter-spacing: .12em; color: var(--dust, #8a90a8); margin-right: 4px; }

@@ -53,7 +53,7 @@ def tap_run(g, size):
         assert not g.page.is_visible('#turn'), 'no turn-sideways banner (PER-317)'
         if h > w:   # PER-317: upright, the hangar (fleet, parts, cards, Next sector) fits on one screen without scrolling
             fits = g.js("(() => { const e = document.querySelector('.hangar'); return [e.scrollHeight, e.clientHeight]; })()")
-            assert fits[0] <= fits[1] + 2, f'hangar scrolls on the phone: {fits} ' + str(g.js("(() => [...document.querySelectorAll('.hangar *')].filter(e => e.offsetHeight > 14 && e.parentElement.closest('.hangar') && e.children.length).slice(0,40).map(e => (e.id || e.className || e.tagName) + ':' + e.offsetHeight))()"))
+            assert fits[0] <= fits[1] + 2, f'hangar scrolls on the phone: {fits}'
         g.page.wait_for_timeout(600)                     # PER-317: fleet, parts and cards are all on this one screen
         g.page.tap('[data-screen=hangar] [data-r] >> nth=0')
         g.page.tap('#hg-go')
