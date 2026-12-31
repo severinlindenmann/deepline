@@ -255,3 +255,13 @@
   #autobox button { background: none !important; padding: 2px 4px; }
   @media (max-width: 380px) { #b-od b { grid-row: 1 / span 2; align-self: center; } }
 
+
+/* PER-357 (QA B1): on a laptop window the bar was wider than the screen (a flex item that will not shrink below its content: Safari at 1366, Brave at 1280).
+   The bar and its groups may shrink; the fleet picture and the long labels are clipped instead of running over their neighbours. */
+@media (min-width: 761px) and (min-height: 521px) {
+  #bottom #actions { min-width: 0; max-width: 100%; }
+  #actions > .grp, #actions > #b-od { min-width: 0; }
+  #g-fighters, #g-miners { overflow: hidden; }
+  #g-fighters .cnt, #g-miners .cnt { min-width: 0; overflow: hidden; justify-self: start; }
+}
+@media (min-width: 761px) and (max-width: 1500px) and (min-height: 521px) { #g-fighters .gt, #g-miners .gt { display: none; } }
