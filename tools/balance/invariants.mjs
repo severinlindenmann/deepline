@@ -21,6 +21,9 @@ export const DUEL_INVARIANTS = [
   { id: 'alloy-convoy', text: 'Alloy is never negative; a convoy is a hive ship and carries ore only until it arrives or dies (PER-340)',
     check: (s) => { if (s.player.alloy !== undefined && (!fin(s.player.alloy) || s.player.alloy < -1e-6)) return `alloy=${s.player.alloy}`;
       for (const u of s.units) if (u.kind === 'convoy' && (u.side !== 1 || !(u.cargo >= 0))) return `convoy#${u.id} side=${u.side} cargo=${u.cargo}`; return ''; } },
+  { id: 'cache', text: 'The outpost cache stays between 0 and its cap, and a Hauler carries at most its load (PER-342)',
+    check: (s) => { if (s.player.cache !== undefined && (!fin(s.player.cache) || s.player.cache < -1e-6 || s.player.cache > 90 + 1e-6)) return `cache=${s.player.cache}`;
+      for (const u of s.units) if (u.kind === 'hauler' && (u.side !== 0 || u.cargo < 0 || u.cargo > 30)) return `hauler#${u.id} side=${u.side} cargo=${u.cargo}`; return ''; } },
   { id: 'dup-id', text: 'Unit ids are unique',
     check: (s) => { const seen = new Set(); for (const u of s.units) { if (seen.has(u.id)) return `id ${u.id} twice`; seen.add(u.id); } return ''; } },
 ];
@@ -28,6 +31,7 @@ export const DUEL_INVARIANTS = [
 export const RUN_INVARIANTS = [
   { id: 'run-nan', text: 'Run numbers are finite and never negative',
     check: (r) => { for (const k of ['ore', 'crystal', 'salvage']) if (!fin(r[k]) || r[k] < 0) return `${k}=${r[k]}`; if (r.alloy !== undefined && (!fin(r.alloy) || r.alloy < 0)) return `alloy=${r.alloy}`;
+      if (r.credits !== undefined && (!fin(r.credits) || r.credits < 0)) return `credits=${r.credits}`; if (!(r.hired >= 0 && r.hired <= 6)) return `hired=${r.hired}`;
       for (const k of ['fighter', 'heavy', 'elite']) if (!fin(r.fleet[k]) || r.fleet[k] < 0) return `fleet.${k}=${r.fleet[k]}`; return ''; } },
   { id: 'run-phase', text: 'Run phase is a known one',
     check: (r) => (['map', 'duel', 'hangar', 'event', 'won', 'lost'].includes(r.phase) ? '' : `phase ${r.phase}`) },

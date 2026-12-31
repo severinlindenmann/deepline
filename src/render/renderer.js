@@ -14,7 +14,7 @@ import { repairField } from '../sim/duel.js';
 const PIPS = { fighter: [1, K.cyan3], heavy: [2, K.cyan2], elite: [3, K.gold2] }; // ship level marks: Mk I, II, III
 
 // ships that turn to their heading (the mothership, the hive core and the spines stay put)
-const TURNS = new Set(['fighter', 'heavy', 'elite', 'miner', 'drone', 'harvester', 'swarmling', 'dart', 'anvil', 'longbow', 'mender', 'raider', 'hook', 'convoy', 'salvager', 'minelayer', 'flare']);
+const TURNS = new Set(['fighter', 'heavy', 'elite', 'miner', 'drone', 'harvester', 'swarmling', 'dart', 'anvil', 'longbow', 'mender', 'raider', 'hook', 'convoy', 'salvager', 'minelayer', 'flare', 'hauler', 'merc']);
 const TAU = Math.PI * 2, wrap = (a) => { a %= TAU; return a > Math.PI ? a - TAU : a < -Math.PI ? a + TAU : a; };
 
 const UNITR = (u) => (UNITS[u.kind] ? UNITS[u.kind].radius : 5) + (u.elite || 0);
@@ -93,6 +93,12 @@ export function makeRenderer(screen) {
       blit(g, img, Math.round(w.x - img.width / 2), Math.round(w.y - img.height / 2));
       g.globalAlpha = 1;
       light.push([w.x, w.y, w.kind === 'old' ? K.gold2 : K.fire3, 3 + (((t * 2 + w.id * 0.37) % 3) < 0.4 ? 4 : 0)]); // embers glow, now and then a spark
+    }
+    // Guild (PER-342): the outpost cache, a stack of crates that grows with its ore
+    if (s.cache) {
+      const n = Math.min(6, Math.ceil(s.player.cache / 15)), img = sprite('crate');
+      for (let i = 0; i < n; i++) blit(g, img, Math.round(s.cache.x - 14 + (i % 3) * 11 - img.width / 2), Math.round(s.cache.y + 4 - Math.floor(i / 3) * 6 - img.height / 2));
+      if (n) light.push([s.cache.x, s.cache.y, K.gold2, 6]);
     }
     // mines: a dark pip that blinks red once armed
     for (const m of s.mines || []) {
