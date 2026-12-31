@@ -91,7 +91,7 @@ function buildMap(seed, mode) {
 
 // heat: 0 normal, 1 to 5 the Heat ladder (true = 1, the old Veteran hive); mutator: the handicap chosen for a harder run (MUTATORS id)
 // mother: the mothership (MOTHERSHIPS id, PER-339); its start kit goes into the fleet, the Mind starts with its AI chip.
-export function newRun(seed, rank = 1, heat = 0, mutator = '', mode = 'full', mother = 'prospector') {
+export function newRun(seed, rank = 1, heat = 0, mutator = '', mode = 'full', mother = 'prospector', lab = null) {
   heat = Math.max(0, Math.min(HEAT.length - 1, heat === true ? 1 : heat | 0));
   if (heat < 1 || !MUTATORS[mutator]) mutator = '';
   if (!MAPS[mode]) mode = 'full';
@@ -99,7 +99,7 @@ export function newRun(seed, rank = 1, heat = 0, mutator = '', mode = 'full', mo
   const M = MOTHERSHIPS[mother], fleet = emptyFleet();
   for (const [k, n] of Object.entries(M.kit || {})) fleet[k] += n;
   return {
-    v: RUN_VERSION, mode, seed, rank, hard: heat > 0, heat, mutator, mother, formation: 'wall', xpGained: 0, phase: 'map', jump: 0, nodeId: '', map: buildMap(seed, mode),
+    v: RUN_VERSION, mode, seed, rank, lab: Array.isArray(lab) ? lab.slice() : null, hard: heat > 0, heat, mutator, mother, formation: 'wall', xpGained: 0, phase: 'map', jump: 0, nodeId: '', map: buildMap(seed, mode),
     fleet, crystal: 0, ...(M.alloy ? { alloy: 0 } : {}), ...(M.crane ? { scrap: M.scrap || 0, crafted: [] } : {}), ore: 0, salvage: 0, ship: { laser: 0, hull: 0, field: 0, ai: M.ai || 0 }, ai: { sulk: 0, granted: 0, refused: 0, deals: 0, asked: [] }, wish: '', wishLeft: 0, wishMods: [], outposts: [], cards: [], relics: [], locked: '', auto: { build: false, merge: false, attack: false, recall: false }, offer: [], offerPicked: true,
     next: null, event: null, shop: false, hangarNote: '', seenEvents: [],
     stats: { duels: 0, kills: 0, lost: 0, merged: 0, time: 0, ore: 0 }, history: [],
@@ -189,7 +189,7 @@ export function chooseNode(run, id) {
   run.history.push({ node: n.id, name: n.name, won: true, t: 0, lost: 0, kills: 0, kind: n.type });
   run.jump++;
   if (n.type === 'event') {
-    const left = EVENTS.filter(e => !(run.seenEvents || []).includes(e.id)), pool = left.length ? left : EVENTS;
+    const open = EVENTS.filter(e => isOpen(run, 'event', e)), left = open.filter(e => !(run.seenEvents || []).includes(e.id)), pool = left.length ? left : open;
     const e = makeRng(run.seed * 61 + n.seed).pick(pool); (run.seenEvents ||= []).push(e.id);
     run.event = e.id; run.phase = 'event'; return true;
   }
@@ -341,7 +341,9 @@ function payBounty(run, b, bs) {
   return { kept: true, text: `Bounty kept: ${b.text}. +${[R.ore && R.ore + ' ore', R.crystal && R.crystal + ' crystal', id && cardName(id)].filter(Boolean).join(', ') || 'nothing left to give'}.` };
 }
 // A card can be offered while you hold it below the top level and your pilot rank has it.
-export const canTake = (run, c) => cardLevel(run.cards, c.id) < CARD_MAX_LEVEL && (c.rank || 1) <= (run.rank || 1);
+// An option is in the pool when your pilot rank has it and, for a lab item (`lab: cores`), the pilot bought it (run.lab; no run.lab = everything open).
+export const isOpen = (run, kind, it) => (it.rank || 1) <= (run.rank || 1) && (!it.lab || !run.lab || run.lab.includes(kind + ':' + it.id));
+export const canTake = (run, c) => cardLevel(run.cards, c.id) < CARD_MAX_LEVEL && isOpen(run, 'card', c);
 export function pickOffer(run, count, elite = false, salt = 0, skip = []) {
   const r = makeRng(run.seed * 31 + run.jump * 977 + salt * 7919);
   let left = CARDS.filter(c => canTake(run, c) && !skip.includes(c.id));
@@ -387,7 +389,7 @@ export function lockCard(run, i) {
 }
 // Relics: an elite sector offers RELIC_OFFER relics you do not hold; take one (or none) while you are in its hangar.
 export function pickRelics(run) {
-  const r = makeRng(run.seed * 43 + run.jump * 311), left = RELICS.filter(x => !(run.relics || []).includes(x.id)), out = [];
+  const r = makeRng(run.seed * 43 + run.jump * 311), left = RELICS.filter(x => !(run.relics || []).includes(x.id) && isOpen(run, 'relic', x)), out = [];
   while (out.length < RELIC_OFFER && left.some(x => !out.includes(x.id))) out.push(r.pick(left.filter(x => !out.includes(x.id))).id);
   return out;
 }
@@ -398,7 +400,7 @@ export function takeRelic(run, i) {
   (run.relics ||= []).push(id); run.relicOffer = []; return true;
 }
 function freeRelic(run, r) {
-  const left = RELICS.filter(x => !(run.relics || []).includes(x.id));
+  const left = RELICS.filter(x => !(run.relics || []).includes(x.id) && isOpen(run, 'relic', x));
   if (!left.length) return '';
   const id = r.pick(left).id; (run.relics ||= []).push(id); return id;
 }

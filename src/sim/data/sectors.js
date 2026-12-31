@@ -58,6 +58,12 @@ export const HEAT = [
   { name: 'Heat 3', text: 'The hive counters a fleet of one ship type with violet drones.', adapt: 0.35 },
   { name: 'Heat 4', text: 'You start every duel with 20 ore less.', ore: -20 },
   { name: 'Heat 5', text: 'Elite drones are 50 % more common and hive ships have 5 % more health.', hiveHp: 1.05, elite: 1.5 },
+  // PER-325: Heat 6 to 10, one more rule each (the ladder is kept: Heat 1 to 5 are unchanged)
+  { name: 'Heat 6', text: 'Swarms grow a little faster from wave to wave.', waveGrow: 0.02 },
+  { name: 'Heat 7', text: 'Hive ships have another 5 % more health.', hiveHp: 1.05 },
+  { name: 'Heat 8', text: 'Hive ships hit 5 % harder.', hiveDmg: 1.05 },
+  { name: 'Heat 9', text: 'Another 20 ore less at the start of every duel (40 in all).', ore: -20 },
+  { name: 'Heat 10', text: 'Elite drones are 25 % more common.', elite: 1.25 },
 ];
 
 // One handicap you choose for a harder run (from Heat 1): it makes the run harder and pays 50 % more pilot xp.

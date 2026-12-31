@@ -8,10 +8,11 @@ const must = (c, m) => { if (!c) throw new Error(m); };
 const near = (a, b) => Math.abs(a - b) < 1e-9;
 
 // 30 cards, 6 in each of the 5 families, each with a level 2 and a bot value; every family has a 2 and a 3 set bonus
-must(CARDS.length === 30, `30 cards, got ${CARDS.length}`);
-must(new Set(CARDS.map(c => c.id)).size === 30, 'card ids are unique');
+// PER-325: plus 2 side-grade cards that open with pilot rank 6 and 8
+must(CARDS.length === 32 && CARDS.filter(c => (c.rank || 1) >= 6).length === 2, `32 cards (2 of them rank cards), got ${CARDS.length}`);
+must(new Set(CARDS.map(c => c.id)).size === CARDS.length, 'card ids are unique');
 for (const f of Object.keys(CARD_FAMILIES)) {
-  must(CARDS.filter(c => c.fam === f).length === 6, `6 ${f} cards`);
+  must(CARDS.filter(c => c.fam === f && (c.rank || 1) < 6).length === 6, `6 ${f} cards`);
   must(CARD_SETS[f][2] && CARD_SETS[f][3], `${f} has a set bonus at 2 and 3`);
 }
 for (const c of CARDS) must(c.up && c.upText && c.bot && c.text, `${c.id} has up, upText, bot and text`);

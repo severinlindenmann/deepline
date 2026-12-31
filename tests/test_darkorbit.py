@@ -238,8 +238,8 @@ def test_ranked_cards_are_side_grades(g):
     g.open('hold=1')
     cards = g.js("import('/src/sim/data.js').then(d => d.CARDS.filter(c => c.rank))")
     for c in cards:
-        up = [k for k, v in c['mods'].items() if (v > 1 if k in ('dmg', 'fighterHp', 'odRate', 'motherHp') else False)]
-        down = [k for k, v in c['mods'].items() if (v < 1 if k in ('fighterHp', 'odTime') else (v > 1 if k == 'fastBuild' else False))]
+        up = [k for k, v in c['mods'].items() if (v > 1 if k in ('dmg', 'fighterHp', 'odRate', 'motherHp', 'fRange', 'ore', 'shipSpeed') else False)]
+        down = [k for k, v in c['mods'].items() if (v < 1 if k in ('fighterHp', 'odTime', 'shipSpeed') else (v > 1 if k == 'fastBuild' else False))]
         assert up and down, f"{c['id']} gives something and costs something"
 
 
