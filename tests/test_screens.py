@@ -43,6 +43,6 @@ def test_bar_labels_stay_inside_their_buttons_on_every_size(g):
         g.page.set_viewport_size({'width': w, 'height': h})
         for st in [None, "document.querySelector('[data-auto=build]').click()", "document.querySelector('#b-auto').click()"]:
             if st: g.js(st)
-            g.page.wait_for_timeout(120)
+            g.page.wait_for_timeout(400)  # PER-357: 120 ms was flaky (b-stance 40>38 at 390x844 on a busy machine): the bar animates its width after a resize
             bad = g.js(js)
             assert not bad, f'{w}x{h} {st}: {bad}'
