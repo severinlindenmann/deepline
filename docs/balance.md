@@ -68,3 +68,9 @@ Four motherships, each with its own ships (data.js `MOTHERSHIPS`, the ships in `
 Armour rule: a hit does `max(1, dmg - armor)`, unless the shooter `pierce`s (Longbow). Spines and the amber and violet elites have armour 1
 (spine hp 200 -> 180 to pay for it); the Anvil has 2. The autopilot builds only the main ship until the fleet power reaches `AUTO.mixAfter`
 (16), then the mothership's `auto` cycle: a first fleet of mixed ships merged worse and lost sector 1 more often (boost 60 -> 43 %).
+
+Full run check (`tools/balance.sh full`, 31 Dec 2026) found games that never ended, all new with PER-339 because the fleets now live longer:
+- At Heat 5 the hive keeps hatching elite drones, and the autopilot never starts an attack while one lives (PER-318). It waited for ever
+  and grew past 400 units. Now it attacks anyway from fleet power `AUTO.elitePower` (40). Autopilot wins come about 40 % sooner.
+- The `phone` persona (no formations) went into Ring to defend and never came out. It now leaves its own Ring to attack.
+- The `defensive` persona (Bulwark) asked for Spear near a mortar; the Bulwark has none, so it stayed in Ring. It now picks Wall.

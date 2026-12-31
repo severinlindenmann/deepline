@@ -43,9 +43,9 @@ export function planBot(o) {
     } else if (m.power >= need || (attacking && m.power >= (o.keepAttack ?? 8))) {
       if (o.forms) {
         // PER-318: Wall against spines and drones, Spear for the Overdrive burst at the open core (each formation has its moment)
-        const f = (s.player.odLeft > 0 && !s.units.some(u => u.kind === 'spine')) || (o.answers && s.units.some(u => u.kind === 'mortar')) ? 'spear' : 'wall';
+        const f = !s.mods.noSpear && ((s.player.odLeft > 0 && !s.units.some(u => u.kind === 'spine')) || (o.answers && s.units.some(u => u.kind === 'mortar'))) ? 'spear' : 'wall'; // the Bulwark has no Spear (PER-339)
         if (s.player.formation !== f) cmds.push({ type: 'formation', key: f });
-      }
+      } else if (s.player.formation === 'ring') cmds.push({ type: 'formation', key: s.player.openForm || 'wall' }); // out of its own Ring to attack (PER-339: else a Ring fleet never left home)
       if (o.stance && !attacking && s.player.stance !== o.stance) cmds.push({ type: 'stance', key: o.stance }); // PER-346: Protective for the way out
       attacking = true;
       const harv = s.units.find(u => u.kind === 'harvester');

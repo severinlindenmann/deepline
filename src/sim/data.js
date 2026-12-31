@@ -360,7 +360,8 @@ export function sectorLevel(node, jump, heat = 0) {
 
 // Autopilot (PER-297): the repeating verbs done by the game, slower and plainer than a person.
 // mixAfter (PER-339): below this fleet power (a full strike fleet) the autopilot builds only the main ship, which merges; then the mothership's build cycle.
-export const AUTO = { mixAfter: 16, every: 1.0, manualHold: 6, minersWanted: 4, attackPower: 16, bossPower: 22, fee: 0.07, keepAttack: 8, homeDrones: 3, dangerRange: 80 };
+// elitePower (PER-339): with this much fleet power the autopilot attacks even while an elite drone lives.
+export const AUTO = { mixAfter: 16, elitePower: 40, every: 1.0, manualHold: 6, minersWanted: 4, attackPower: 16, bossPower: 22, fee: 0.07, keepAttack: 8, homeDrones: 3, dangerRange: 80 };
 
 // AI chip (PER-294, scenes 5 and 6 of the concept). Level 1: mining and targeting. Level 2: defence, Overdrive timing, merge hints, wishes.
 export const AI = {

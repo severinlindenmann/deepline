@@ -25,8 +25,7 @@ export function aiThink(s, api) {
       say(s, 'Swarm at the mothership: fleet home');
     } else if (near === 0 && P.aiDefending) {
       P.aiDefending = false;
-      // back to the open formation only when the fleet should be out (the player's own Ring, or the autopilot at home, stays)
-      if (P.aiFormation && P.aiFormation !== P.formation && (!P.auto.attack || P.autoAttacking)) api.apply(s, { type: 'formation', key: P.aiFormation });
+      if (P.aiFormation && P.aiFormation !== P.formation) api.apply(s, { type: 'formation', key: P.aiFormation });
     }
   }
   // Overdrive timing: fire it when it is full and a crowd is close to the fleet (or the mothership).
