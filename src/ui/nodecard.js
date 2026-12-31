@@ -1,5 +1,5 @@
 // Detail card of a map node (PER-349): name + type tag, one line, then rows. Hover on desktop, tap on touch (main.js). Pure HTML builder.
-import { TRAITS, NODE_TYPES, ELITE, SHOP, DOCK } from '../sim/data.js';
+import { TRAITS, NODE_TYPES, SHOP, DOCK } from '../sim/data.js';
 
 const row = (k, v, cls = '') => `<span class="nr"><em>${k}</em><u class="${cls}">${v}</u></span>`;
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;

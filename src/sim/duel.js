@@ -5,7 +5,7 @@ import { sin, cos, atan2, hypot } from './dmath.js';
 import { autoThink, AUTO_KEYS } from './auto.js';
 import { aiThink } from './ai.js';
 import { setFormation, setStance, stanceTarget, stanceOf, breakOff } from './stance.js';
-import { UNITS, MERGES, AUTO, OVERDRIVE, LEVELS, WORLD, CARDS, COMBAT, REPAIR, REPAIR_DRONE, RALLY, FORMATIONS, FORMATION_KEYS, ELITES, VARIANTS, BOSS, AI, ECON, FIELD_UPGRADES, FIELD_STEP, WAVE_MAX, COMBAT_KINDS, TIER, MOTHERSHIPS, PLUNDER, SMELTER, CONVOY } from './data.js';
+import { UNITS, MERGES, AUTO, OVERDRIVE, LEVELS, WORLD, COMBAT, REPAIR, REPAIR_DRONE, RALLY, FORMATIONS, ELITES, VARIANTS, BOSS, AI, ECON, FIELD_UPGRADES, FIELD_STEP, WAVE_MAX, COMBAT_KINDS, TIER, MOTHERSHIPS, PLUNDER, SMELTER, CONVOY } from './data.js';
 
 export const DT = 1 / 60;
 const FIGHTERS = COMBAT_KINDS; // every own ship that fights (fighter line and the faction roster, PER-339)

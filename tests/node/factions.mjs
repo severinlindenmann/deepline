@@ -1,7 +1,7 @@
 // Factions part 1 (PER-339): the armour rule, the four new ships, the Swarmling and the four motherships, in node.
-import { createDuel, command, step, summary, hash, mergeOptions, buildCost, canBuild } from '../../src/sim/duel.js';
+import { createDuel, command, step, hash, mergeOptions, buildCost, canBuild } from '../../src/sim/duel.js';
 import { LEVELS, UNITS, MOTHERSHIPS, MOTHERSHIP_KEYS, MERGES } from '../../src/sim/data.js';
-import { newRun, migrateRun, duelSetup, availableNodes, chooseNode, finishDuel, wishCost, hangarBuild, hangarBuildCost, RUN_VERSION } from '../../src/sim/run.js';
+import { newRun, migrateRun, duelSetup, availableNodes, chooseNode, wishCost, hangarBuild, hangarBuildCost, RUN_VERSION } from '../../src/sim/run.js';
 
 const L1 = LEVELS[1];
 const must = (c, m) => { if (!c) throw new Error(m); };

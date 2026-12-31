@@ -37,13 +37,15 @@ Six files, loaded in this order by `index.html`; a later file overrides an earli
 A rule for a new screen goes in the newest file it belongs to, or a new file linked last. `tools/bundle.py` inlines them for the one-file build. Moving or merging rules: prove it with `tools/same_look.py` (computed style of every element on 10 screens x 3 sizes must stay identical).
 
 ## Tests and gates (cheapest first)
+0. `sh tools/lint.sh` : Biome with bug-catching rules only (undeclared names, unused imports, unreachable code, duplicate keys; no style, no formatter), under a second. `--fix` removes unused imports. Installs pinned Biome into `tmp/tools` once.
 All of them in one command: `sh tools/check.sh [browsers]`. Size and token numbers: `python3 tools/health.py`.
 1. `sh tools/balance.sh smoke` : about 630 whole runs on all cores, 15 s (0.2 s if nothing changed); required after any change in `src/sim/`.
 2. `uv run --with playwright python tools/dl.py e2e [-k name]` : browser tests in headless Brave; use `-k` while working, whole suite before the PR.
-3. `sh tools/nodetest.sh` : node tests of the sim, no browser (`tests/node/*.mjs`), parallel, 2.5 s. `golden.mjs` replays 4 whole-run duels + 1 autopilot duel and checks the digest pinned as `GOLDEN` in `tests/test_lockstep.py`; it must stay equal in every refactor (change it only when the rules change on purpose).
+3. `sh tools/nodetest.sh` : node tests of the sim, no browser (`tests/node/*.mjs`), parallel, 2.5 s. `rules.mjs` checks the project rules (sim pure, layers, no shell cycles). `golden.mjs` replays 4 whole-run duels + 1 autopilot duel and checks the digest pinned as `GOLDEN` in `tests/test_lockstep.py`; it must stay equal in every refactor (change it only when the rules change on purpose).
 4. Whole browser suite: `uv run --with playwright python tools/dl.py e2e --jobs 4` runs it in 4 parallel browsers, shards balanced by the test times of the last run (`tmp/e2e-times.json`): about 50 s instead of about 180 s one after the other (125 tests, 31 Dec, busy machine).
 
 ## Habits that keep tickets cheap
+- Numbers: `python3 tools/magic_numbers.py [file]` lists numbers in sim code that are not in `src/sim/data/` (410 on 31 Dec 2026). When your ticket changes such a line, move its number into a data table (golden trace and balance baseline must stay identical); never move them all at once.
 - Read `tools/api.py` output and this page first; open only the file you change.
 - Do not read `index.html` or a css file whole: `grep -n` the id or class in `index.html css/`, then read that range.
 - Shell code rules (PER-347): a module variable that another part writes lives in `S` (`S.mode`, `S.run`); a function another part calls is registered with `Object.assign(A, { ... })` at the end of its file and called as `A.name()`. Never import one shell part from another (only `state.js` and `core.js`): `tools/bundle.py` cannot bundle import cycles.

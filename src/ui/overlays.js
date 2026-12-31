@@ -1,7 +1,7 @@
 // In-run overlays (PER-333): the star map (G) and the inventory (I), opened during a duel.
 // Drawing only: reads the run, the duel and the data; the one thing the player changes (a mid-round upgrade) goes
 // through command(sim, {type:'field', id}) in main.js. No emoji: little pixel icons and plain words.
-import { TRAITS, ACT, NODE_TYPES, SHIP_PARTS, CARDS, AI_WISHES, FIELD_UPGRADES, MARK, OUTPOST, ELITES, VARIANTS, MUTATORS, HEAT, FIELD_STEP, sectorLevel } from '../sim/data.js';
+import { TRAITS, NODE_TYPES, SHIP_PARTS, CARDS, AI_WISHES, FIELD_UPGRADES, MARK, OUTPOST, ELITES, VARIANTS, MUTATORS, FIELD_STEP, sectorLevel } from '../sim/data.js';
 import { outpostNet, outpostFlow, pressure, totalJumps, partCost } from '../sim/run.js';
 import { fieldCost, fieldBlocked } from '../sim/duel.js';
 import { spriteDataUrl } from '../render/sprites.js';
