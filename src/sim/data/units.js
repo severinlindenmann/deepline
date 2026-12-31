@@ -78,7 +78,7 @@ export const MOTHERSHIPS = {
   // Part 3 (PER-341). wrecks: ships that die leave wrecks (WRECKS). crane: the mothership lifts wrecks within this many px by itself.
   //  scrap: scrap at the start of the run. alloy + mk3: Mk III merges cost `mk3` alloy instead of a crystal; the Scrap press (CRAFT.press) makes alloy from scrap.
   scrapper: { name: 'Scrapper', rule: 'Salvage: every ship that dies leaves a wreck. The crane and Salvagers turn wrecks into scrap; scrap crafts alloy, armour, overclock and rebuilds.', weak: 'It lives on fights: no wrecks, no scrap. Miners carry less.', look: 'mother_scrapper', rank: 5,
-    hp: 400, alloy: true, mk3: 3, crane: 70, scrap: 3, ships: ['fighter', 'salvager', 'anvil', 'longbow', 'minelayer'], main: 'fighter', kit: { salvager: 1 }, mods: { wrecks: 1, minerCargo: 0.8 },
+    hp: 400, alloy: true, mk3: 3, crane: 70, scrap: 3, ships: ['fighter', 'salvager', 'anvil', 'longbow', 'minelayer'], main: 'fighter', kit: { salvager: 1 }, mods: { wrecks: 1, minerCargo: 0.9 },
     auto: ['fighter', 'fighter', 'salvager', 'fighter', 'longbow', 'fighter', 'minelayer', 'fighter', 'anvil'] },
 };
 
