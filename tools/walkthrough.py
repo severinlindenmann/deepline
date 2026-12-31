@@ -12,7 +12,7 @@ problems = []
 def run(tag, w, h, touch):
     with sync_playwright() as p:
         b = dl.browser(p)
-        ctx = b.new_context(viewport={'width': w, 'height': h}, has_touch=touch)
+        ctx = b.new_context(viewport={'width': w, 'height': h}, has_touch=touch, is_mobile=touch)
         pg = ctx.new_page(); g = dl.Game(pg, base, tag); g.open('hold=1&bot=smart&seed=3')
         n = [0]
         def snap(name, check=True):
