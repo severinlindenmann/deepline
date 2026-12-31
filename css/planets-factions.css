@@ -1,0 +1,43 @@
+/* PER-349 planet detail card, PER-339 mothership choice and own ships.
+   Loaded in this order by index.html; a later file overrides an earlier one, so the order matters (ARCHITECTURE.md). */
+  /* ===================== PER-349: planet detail card (hover on desktop, tap on touch; second tap jumps) ===================== */
+  .mcol .node small.ncard, .mcol.now .node small.ncard { display: none !important; } /* only the source of the card; it is shown in #node-sheet (PER-349) */
+  .ncard .nh { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 6px; }
+  .ncard .nh strong { font: 700 22px/1.1 var(--H); color: var(--cream); } .ncard .ntag { font: 600 13px/18px var(--H); font-style: normal; padding: 0 8px; border-radius: 3px; background: var(--ink); color: var(--gold); white-space: nowrap; }
+  .ncard .nt { display: block; margin-bottom: 8px; color: var(--parch); }
+  .ncard .nr { display: grid; grid-template-columns: 112px 1fr; gap: 6px; padding: 2px 0; } .ncard .nr em { font-style: normal; color: var(--dust); } .ncard .nr u { text-decoration: none; color: var(--cream); font-weight: 700; display: inline-flex; align-items: center; gap: 6px; }
+  .ncard .nr u.bad { color: var(--hive); } .ncard .nr u.good { color: #7fe0a8; } .ncard .nr u.gold { color: var(--gold); } .ncard .ic { width: 14px; height: 14px; flex: none; display: inline-block; } .ncard .ic.rock { background: #9a8680; clip-path: polygon(12% 35%, 35% 8%, 70% 8%, 92% 35%, 92% 68%, 65% 92%, 32% 92%, 8% 68%); } .ncard .ic.crys { background: var(--gold); clip-path: polygon(50% 0, 90% 30%, 90% 65%, 50% 100%, 10% 65%, 10% 30%); }
+  .mcol:has(.node:hover) { position: relative; z-index: 8; }
+  .ncard .ngo { display: none; margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--edge); color: var(--gold); font: 600 14px/1.2 var(--H); }
+  #node-sheet { position: fixed; left: 8px; right: 8px; bottom: 8px; max-width: 560px; margin: 0 auto; z-index: 60; padding: 10px 12px; font: 500 14px/1.3 var(--B); color: var(--parch); pointer-events: none;
+    background: var(--plum); outline: 2px solid var(--gold); outline-offset: -2px; clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px); }
+  #node-sheet[hidden] { display: none; } #node-sheet .ngo { display: block; }
+  #node-sheet.float { right: auto; bottom: auto; width: 300px; margin: 0; padding: 14px 16px 12px; font-size: 15px; } #node-sheet.float .ngo { display: none; }
+  #node-sheet.float .nh strong { font-size: 22px; } #node-sheet.float .nr { grid-template-columns: 112px 1fr; padding: 2px 0; }
+  .node.peek .pl { outline: 3px solid var(--gold); outline-offset: 3px; border-radius: 50%; }
+  #node-sheet .nh strong { font-size: 19px; } #node-sheet .nr { grid-template-columns: 100px 1fr; padding: 1px 0; }
+  @media (max-height: 520px) { #node-sheet { bottom: 4px; font-size: 12px; padding: 5px 10px; } #node-sheet .nh { margin-bottom: 2px; } #node-sheet .nh strong { font-size: 16px; } #node-sheet .nt { margin-bottom: 3px; } #node-sheet .nr { padding: 0; } #node-sheet .nr em, #node-sheet .nr u { font-size: 12px; } #node-sheet .ngo { margin-top: 3px; padding-top: 3px; font-size: 12px; } }
+
+  /* mothership choice (PER-339) */
+  .card-main.wide.ships { width: min(1060px, 100%); }
+  .ms-note { color: var(--dust); margin: 4px 0 14px; }
+  #ms-list { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; text-align: left; }
+  .ms { all: unset; cursor: pointer; display: flex; flex-direction: column; gap: 6px; padding: 10px 12px 8px; background: #0c1124; border: 2px solid var(--line2); min-height: 200px; }
+  .ms:hover, .ms:focus-visible { transform: translateY(-2px); background: #121a34; }
+  .ms.last { border-color: var(--gold); }
+  .ms.locked { opacity: .55; filter: grayscale(.7); } .ms.locked .tag { color: var(--dust); }
+  #alloy { color: #9fd3ff; } #alloy-box[hidden] { display: none !important; }
+  .smelt { all: unset; cursor: pointer; box-sizing: border-box; align-self: center; margin-left: auto; padding: 8px 12px; border: 2px solid #9fd3ff; color: #9fd3ff; font: 600 13px var(--B); background: #0c1124; } .smelt:hover, .smelt:focus-visible { background: #16264a; } .smelt.off { opacity: .45; }
+  .ms .art { display: grid; place-items: center; height: 54px; }
+  .ms .art img { image-rendering: pixelated; max-width: 100%; }
+  .ms b { font-size: 17px; } .ms .msrule { font-size: 13px; color: #d8d2f0; } .ms .weak { font-size: 12.5px; color: #ff8fb0; }
+  .ms .roster { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: auto; font-size: 11.5px; color: var(--dust); }
+  .ms .roster img { image-rendering: pixelated; height: 22px; }
+  .ms .tag { font-size: 11.5px; color: var(--gold); min-height: 14px; }
+  @media (max-width: 860px) { #ms-list { grid-template-columns: repeat(2, 1fr); } .ms { min-height: 0; } }
+  /* PER-339: the mothership's own ships, small buttons next to Merge: picture, count, key; cost in the tooltip and below */
+  #roster { display: contents; }
+  .cnt .rs { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: flex-end; gap: 3px; white-space: nowrap; padding: 2px 4px 1px; border: 1px solid var(--edge); border-radius: 3px; }
+  .cnt .rs img { image-rendering: pixelated; } .cnt .rs kbd { font-size: 9px; line-height: 1; padding: 1px 3px; min-width: 0; margin-left: 1px; }
+  @media (max-width: 900px), (max-height: 500px) { .cnt .rs { min-height: 30px; min-width: 34px; align-items: center; padding: 2px 5px; } } /* a thumb needs 30 px */
+  .cnt .rs:hover { border-color: var(--line2, #6a5a9a); } .cnt .rs.off { opacity: .45; } .cnt .rs.nope { animation: nope .3s; }
