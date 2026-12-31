@@ -267,8 +267,8 @@ def e2e_remote(a):
         cmd = ['bash', ep, 'run', '--name', f'dl-e2e-{eng}-{i}', '--ref', f'Deepline e2e {eng} shard {i}/{a.remote}', '--', 'env', 'DL_LIMIT_ACTIVE=1', f'DL_ENGINE={eng}', 'DL_PLAN=' + json.dumps(plan),
                'uv', 'run', '--quiet', '--with', pw, 'python', 'tools/dl.py', 'e2e', '--shard', f'{i}/{a.remote}', '-v'] + (['-k', a.k] if a.k else []) + (['--bundle'] if a.bundle else [])
         env = dict(os.environ)
-        if eng == 'firefox' and os.environ.get('DL_FIREFOX_SKIP', 'extra-power-battlepad.nb.severin.io'):  # PER-377: Firefox is installed on alcmb0004 only (1 Jan 2027: asked Management to add it on battlepad); extra-power skips the names in PICK_SKIP
-            env['PICK_SKIP'] = os.environ.get('DL_FIREFOX_SKIP', 'extra-power-battlepad.nb.severin.io')
+        if eng == 'firefox' and os.environ.get('DL_FIREFOX_SKIP'):  # a Mac without Firefox can be left out (extra-power skips the names in PICK_SKIP); both have it since MGMT-318
+            env['PICK_SKIP'] = os.environ['DL_FIREFOX_SKIP']
         for attempt in range(3):  # a Mac may switch off or restart mid-run (battlepad did, 1 Jan 2027): a shard that dies without its summary line runs again, and extra-power picks a Mac that answers
             r = subprocess.run(cmd, capture_output=True, text=True, cwd=str(ROOT), env=env)
             out = r.stdout + r.stderr
