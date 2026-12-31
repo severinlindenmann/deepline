@@ -199,6 +199,8 @@ def remote_command(base, cmd):
             if w == '--jobs': skip = True; continue
             out.append(w)
         return out + ['--remote', str(REMOTE_SHARDS)], True  # True = the command itself starts the remote runs
+    pw = os.environ.get('DL_REMOTE_PLAYWRIGHT', 'playwright==1.64.1')  # the Macs have the browsers of this version only
+    cmd = [pw if w == 'playwright' and k and cmd[k - 1] == '--with' else w for k, w in enumerate(cmd)]
     return ['bash', EXTRA_POWER, 'run', '--name', f'deepline-{base}', '--', 'env', 'DL_LIMIT_ACTIVE=1', f'DL_WORKERS={EXTRA_WORKERS}', f'DL_PROFILE={base}', *cmd], False
 
 

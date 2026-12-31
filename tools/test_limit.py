@@ -77,6 +77,8 @@ cmd, self_run = limit.remote_command('e2e', ['uv', 'run', 'python', 'tools/dl.py
 check('e2e command becomes remote shards (jobs dropped)', self_run and '--jobs' not in cmd and cmd[-2:] == ['--remote', str(limit.REMOTE_SHARDS)], cmd)
 cmd, self_run = limit.remote_command('full', ['node', 'x.js'])
 check('other commands are sent to the Mac as they are', not self_run and 'run' in cmd and cmd[-2:] == ['node', 'x.js'], cmd)
+cmd, _ = limit.remote_command('qa', ['uv', 'run', '--with', 'playwright', 'python', 'tools/qa.py'])
+check('remote commands pin the Playwright version of the Macs', 'playwright==1.64.1' in cmd and 'playwright' not in cmd[cmd.index('--with') + 1:cmd.index('--with') + 2], cmd)
 r = lim('e2e', '--', 'sh', '-c', 'echo P=$DL_PROFILE', env={k: v for k, v in dict(ENV, DL_EXTRA_POWER='/nonexistent').items() if k != 'EXTRA_POWER'})
 check('e2e falls back to the local profile when extra-power is missing', 'P=e2e' in r.stdout, r.stdout + r.stderr)
 print(f'{ok} checks passed'); sys.exit(1 if check.bad else 0)
