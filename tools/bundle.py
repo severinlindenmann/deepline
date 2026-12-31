@@ -6,6 +6,7 @@ import base64, pathlib, re, sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC = ROOT / 'src'
 IMP = re.compile(r"^import\s*\{([^}]*)\}\s*from\s*'([^']+)';\s*$", re.M)
+SIDE = re.compile(r"^import\s*'([^']+)';\s*$", re.M)  # import './x.js'; (run it for its effects, PER-347)
 EXP = re.compile(r"^export\s+(?:async\s+)?(function\*?|const|let|class)\s+([A-Za-z_$][\w$]*)", re.M)
 
 order, seen = [], set()
@@ -16,8 +17,9 @@ def visit(path):
     if path in seen:
         return
     seen.add(path)
-    for _, spec in IMP.findall(path.read_text()):
-        visit(path.parent / spec)
+    text = path.read_text()
+    for m in sorted([*IMP.finditer(text), *SIDE.finditer(text)], key=lambda m: m.start()):  # in source order, like the browser
+        visit(path.parent / m.group(m.lastindex))
     order.append(path)
 
 
@@ -28,6 +30,13 @@ def key(p):
 def convert(path):
     code = path.read_text()
     names = [n for _, n in EXP.findall(code)]
+    for m in re.finditer(r'^export\s+(?:const|let)\s+[^\n]*', code, re.M):  # export const a = 1, b = 2: every name, not only the first (PER-347)
+        top = m.group(0)
+        while True:  # drop brackets and strings, so only top-level commas are left
+            t = re.sub(r'\([^()]*\)|\{[^{}]*\}|\[[^\[\]]*\]|'"'"'[^'"'"'\n]*'"'"'|"[^"\n]*"|`[^`]*`', '', top)
+            if t == top: break
+            top = t
+        names += [n for n in re.findall(r',\s*([A-Za-z_$][\w$]*)\s*=', top) if n not in names]
     code = EXP.sub(lambda m: m.group(0).replace('export ', '', 1), code)
 
     def imp(m):
@@ -42,6 +51,7 @@ def convert(path):
         return f"const {{ {', '.join(parts)} }} = __m['{dep}'];"
 
     code = IMP.sub(imp, code)
+    code = SIDE.sub('', code)  # its module already ran, in order
     if re.search(r'^\s*(import|export)\b', code, re.M):
         sys.exit(f'bundle: unsupported import/export form in {path}')
     return f"__m['{key(path)}'] = (() => {{\n{code}\nreturn {{ {', '.join(names)} }};\n}})();\n"

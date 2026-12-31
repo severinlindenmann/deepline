@@ -1,0 +1,98 @@
+// HUD: top and bottom bar, build queue, toasts, hive hints; run log (telemetry).
+// Part of the game shell, split out of main.js (PER-347): shared state is S, functions other parts call are in A (src/shell/state.js).
+import { S, A } from './state.js';
+import { buildCost, summary, mergeOptions, shipOf } from '../sim/duel.js';
+import { TELEGRAPH, OVERDRIVE, TRAITS, FORMATIONS, SMELTER } from '../sim/data.js';
+import { kv } from '../kv.js';
+import { currentObjective, OBJECTIVES, touchText } from '../ui/tutorial.js';
+import { Q, $, put, sfx, TOUCH } from './core.js';
+// ---------- HUD ----------
+function hud(force) {
+  if (!force && S.wall - S.ui.lastHud < 0.08) return; // summary() is not free: only build it when the HUD is redrawn (about 12 times a second)
+  const m = summary(S.sim);
+  S.ui.lastHud = S.wall;
+  put('ore', m.ore, 'textContent'); put('ore-flow', m.outFlow ? `+${m.outFlow.toFixed(1)}/s from outposts` : '', 'textContent'); put('crystal', m.crystal, 'textContent');
+  $('alloy-box').hidden = m.alloy === null; if (m.alloy !== null) put('alloy', m.alloy, 'textContent');
+  put('fleet', `${m.fighters} · ${m.heavies} · ${m.elites}`, 'textContent');
+  put('fl-n-fighter', m.fighters, 'textContent'); put('fl-n-heavy', m.heavies, 'textContent'); put('fl-n-elite', m.elites, 'textContent');
+  put('miners', m.miners, 'textContent');
+  if (S.ui.minersPrev > m.miners && S.mode === 'play') toast('A miner was lost, so less ore. Build another (B)', 'warn');
+  S.ui.minersPrev = m.miners;
+  const mom = S.sim.units.find(u => u.kind === 'mother'), core = S.sim.units.find(u => u.kind === 'core');
+  $('mother-bar').style.width = (mom ? mom.hp / mom.maxhp * 100 : 0) + '%';
+  $('core-bar').style.width = (core ? core.hp / core.maxhp * 100 : 0) + '%';
+  const nm = S.sim.level.name || 'Hive outpost';
+  put('obj-name', S.run ? nm : 'Deepline', 'textContent'); put('mother-n', (mom ? Math.round(mom.hp / mom.maxhp * 100) : 0) + ' %', 'textContent');
+  const bossTag = !m.boss ? '' : m.enraged ? ' · last stand' : m.bossPhase === 2 ? (m.shieldUp > 0 ? ' · phase 2 · SHIELD UP' : ` · phase 2 · shield in ${Math.ceil(m.shieldIn)} s`) : ' · phase 1' + (m.regrowing ? ` · ${m.regrowing} spine${m.regrowing > 1 ? 's' : ''} regrowing` : '');
+  put('core-label', (m.boss ? nm + bossTag : 'Hive outpost') + (m.spines ? ` · ${m.spines} ${m.mortars ? 'guns' : m.spines > 1 ? 'spines' : 'spine'}${m.boss ? '' : ' guard the core'}` : ' · core open'), 'textContent');
+  const drones = S.sim.units.filter(u => u.kind === 'drone' && u.wave).length;
+  if (m.convoys > (S.ui.convoySeen || 0)) { const cv = S.sim.units.find(u => u.kind === 'convoy'); toast(`Hive convoy with ${cv ? cv.cargo : '?'} ore and escorts: kill it before it reaches the core` + (S.sim.mods.plunder ? ' (plunder it!)' : ''), 'warn'); }
+  S.ui.convoySeen = m.convoys;
+  if (m.waves > S.ui.waveSeen) {
+    S.ui.waveSeen = m.waves; const am = S.sim.units.filter(u => u.elite === 1 && u.wave).length, vi = S.sim.units.filter(u => u.elite === 2 && u.wave).length;
+    toast(`Swarm of ${Math.round(S.sim.hive.waveSize / S.sim.level.hive.waveGrow)} drones incoming` + (am || vi ? ` · ${[am && am + ' amber', vi && vi + ' violet'].filter(Boolean).join(', ')} elite` : ''), 'warn');
+  }
+  sfx.setMood(m.boss ? 'boss' : drones > 0 ? 'fight' : 'play');
+  if (m.waves > 0 && drones === 0 && !S.ui.waveClearedAt) S.ui.waveClearedAt = m.t;
+  put('wave', drones ? `${drones} drones attacking` : m.nextWave <= TELEGRAPH.lead && !m.enraged ? `swarm of ${m.nextWaveSize} in ${Math.ceil(m.nextWave)} s` : `next swarm in ${Math.ceil(m.nextWave)} s`, 'textContent');
+  $('wave').classList.toggle('hot', drones > 0 || m.nextWave < TELEGRAPH.lead);
+  put('recall-what', m.recall ? 'Miners to work' : 'Recall miners', 'textContent'); put('recall-sub', m.recall ? 'miners are home' : 'home, repair field', 'textContent');
+  $('b-recall').classList.toggle('active', m.recall);
+  for (const b of document.querySelectorAll('[data-auto]')) b.classList.toggle('on', !!m.auto[b.dataset.auto]);
+  A.autoState(m);
+  A.paintRoster(m);
+  { const mc = buildCost(S.sim, 'miner'); $('b-miner').classList.toggle('off', m.ore < mc); put('miner-cost', mc + ' ore', 'textContent'); }
+  const mo = mergeOptions(S.sim);
+  $('b-merge').classList.toggle('off', !mo.length);
+  put('merge-what', mo.length ? (mo[mo.length - 1].to === 'elite' ? (shipOf(S.sim).alloy ? `to Mk III, ${SMELTER.mk3} alloy` : 'to Mk III, 1 crystal') : mo[mo.length - 1].to === 'fighter' ? '3 Swarmlings to Mk I' : 'to Mk II') : shipOf(S.sim).main === 'swarmling' ? 'need 3 Swarmlings' : 'need 2 alike', 'textContent');
+  const odPct = m.odLeft > 0 ? m.odLeft / m.odTotal * 100 : m.overdrive;
+  $('od-ring').style.setProperty('--p', Math.round(odPct));
+  const odLeftToFull = Math.ceil((OVERDRIVE.max - m.overdrive) / (OVERDRIVE.perSecond * (S.sim.mods.odRate || 1)));
+  put('od-sub', m.odLeft > 0 ? `${m.odLeft.toFixed(0)} s left` : m.overdrive >= 100 ? 'ready: 2x fire' : `full in ${odLeftToFull} s`, 'textContent');
+  $('b-od').classList.toggle('run', m.odLeft > 0);
+  for (const b of document.querySelectorAll('[data-form]')) b.classList.toggle('on', b.dataset.form === m.formation);
+  put('fm-text', FORMATIONS[m.formation].text, 'textContent');
+  A.paintStance(m.stance);
+  $('b-od').classList.toggle('ready', m.overdrive >= 100 && m.odLeft <= 0);
+  $('b-od').classList.toggle('active', m.odLeft > 0);
+  $('b-od').classList.toggle('off', m.overdrive < 100 && m.odLeft <= 0);
+  syncQueue();
+  const tut = S.run && S.run.jump === 0 && !Q.get('bot');
+  const o = tut || !S.run ? currentObjective(m, S.ui) : null;
+  const html = o ? (TOUCH ? touchText(o.text) : o.text) : tut ? 'Outpost clear.' : sectorText(m);
+  if (html !== S.ui.shownObjective) { S.ui.shownObjective = html; $('obj-text').innerHTML = html; $('objective').classList.remove('pop'); void $('objective').offsetWidth; $('objective').classList.add('pop'); }
+  put('obj-list', OBJECTIVES.filter(x => S.ui.seen.has(x.id)).map(x => `<li class="${S.ui.done.has(x.id) ? 'done' : x === o ? 'now' : ''}"></li>`).join(''));
+  put('clock', fmt(m.t), 'textContent');
+  return m;
+}
+// build queue: keep the same boxes and only move their fill
+function syncQueue() {
+  const box = $('queue'), q = S.sim.player.queue;
+  const kinds = q.map(x => x.kind).join(',');
+  if (box.dataset.k !== kinds) { box.dataset.k = kinds; box.innerHTML = q.map(x => `<i class="${x.kind}"></i>`).join(''); }
+  const first = box.firstElementChild;
+  if (first && q[0]) first.style.setProperty('--p', Math.round((1 - q[0].left / q[0].total) * 100) + '%');
+}
+function sectorText(m) {
+  const L = S.sim.level;
+  if (L.boss) return m.enraged ? 'Last stand: bigger swarms, faster spawns, no more shield or regrowth. Use <b>Overdrive</b> now and finish it.' : m.bossPhase === 2 ? 'Phase 2: the core raises a <b>shield</b> in cycles (watch the ring and the timer). Click the <b>Aegis guard</b> to focus it; save Overdrive for when the shield is down.' : 'The hive heart. Break the <b>spines</b> and the <b>mortars</b>, then the core. Spines grow back, so press on. Below two thirds it shields; at a quarter it makes its last stand.';
+  return `${(TRAITS[L.trait] || {}).text || ''} Break the <b>spines</b>, then the core.` + (L.hive.elite && (L.hive.elite.amber || L.hive.elite.violet) ? ' <b>Amber</b> and <b>violet</b> drones are elites: tougher, and they pay ore when they fall.' : '')
+    + (L.hive.variants && L.hive.variants.aegis ? ' <b>Grey Aegis</b>: shield regrows, click it to focus.' : '') + (L.hive.variants && L.hive.variants.splitter ? ' <b>Green Splitters</b> burst: use Ring.' : '')
+    + (L.hive.raid ? ' <b>Raiders</b> hunt miners: Recall (R).' : '') + (L.mortars && L.mortars.length ? ' <b>Mortars</b> outrange you: use Spear.' : '');
+}
+// Short toasts for the new hive moves (PER-319): what it is and the answer.
+const HINTS = {
+  raid: (e) => `${e.n > 1 ? e.n + ' raiders' : 'A raider'} hunting your miners: Recall them (R) under the mothership's guns`,
+  phase: (e) => e.n === 2 ? 'Phase 2: the heart raises a shield in cycles. Hit the guard and the drones while it is up' : 'Last stand: no more shield, no more regrowth. Overdrive and finish it',
+  shield: (e) => e.on ? 'Core shield up: shots barely hurt it. Clear the guards and drones' : 'Shield down: hit the core now',
+  regrow: () => 'A spine grew back',
+};
+const fmt = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+S.toastT = 0;
+function toast(text, kind = '') { const el = $('toast'); el.textContent = text; el.className = 'show ' + kind; S.toastT = S.wall + 2.6; }
+
+// run log (telemetry, kept in this browser only): read it with window.__dl.runs()
+function logRun(r) { try { const a = JSON.parse(kv.get('deepline.runs') || '[]'); a.push(r); kv.set('deepline.runs', JSON.stringify(a.slice(-200))); } catch (e) { /* private mode */ } }
+function countCmds(log) { const c = {}; for (const x of log) { const k = x.type + (x.kind ? ':' + x.kind : ''); c[k] = (c[k] || 0) + 1; } return c; }
+
+Object.assign(A, { hud, HINTS, fmt, toast, logRun, countCmds });
