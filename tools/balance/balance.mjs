@@ -197,6 +197,6 @@ async function repro() {
   console.log(JSON.stringify(rec, null, 1));
 }
 
-const MODES = { selftest: async () => { await import('./selftest.mjs'); }, smoke: () => gate('smoke'), full: () => gate('full'), compare: () => gate(opt('mode', 'smoke')), sens, search, tune, repro, 'update-baseline': async () => { argv.push('--update-baseline'); await gate(opt('mode', 'smoke')); } };
+const MODES = { selftest: async () => { await import('./selftest.mjs'); }, smoke: () => gate('smoke'), full: () => gate('full'), plan: () => gate(opt('mode', 'smoke')), compare: () => gate(opt('mode', 'smoke')), sens, search, tune, repro, 'update-baseline': async () => { argv.push('--update-baseline'); await gate(opt('mode', 'smoke')); } };
 if (!MODES[mode]) { console.error('modes: ' + Object.keys(MODES).join(' | ')); process.exit(2); }
 await MODES[mode]();

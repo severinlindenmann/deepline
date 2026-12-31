@@ -6,7 +6,7 @@ import { autoThink, AUTO_KEYS } from './auto.js';
 import { aiThink } from './ai.js';
 import { setFormation, setStance, stanceTarget, stanceOf, breakOff } from './stance.js';
 import { mkOf, branchOf, branchFits, pickMerge, branchStep, wardTaken, branchSplit, arcJumps } from './branch.js';
-import { UNITS, MERGES, AUTO, OVERDRIVE, LEVELS, WORLD, COMBAT, REPAIR, REPAIR_DRONE, RALLY, FORMATIONS, ELITES, VARIANTS, BOSS, AI, ECON, FIELD_UPGRADES, FIELD_STEP, WAVE_MAX, COMBAT_KINDS, TIER, MOTHERSHIPS, PLUNDER, SMELTER, CONVOY, BOUNTY, WRECKS, MINES, CRAFT, HAUL, BRANCHES } from './data.js';
+import { MODULE_FX, UNITS, MERGES, AUTO, OVERDRIVE, LEVELS, WORLD, COMBAT, REPAIR, REPAIR_DRONE, RALLY, FORMATIONS, ELITES, VARIANTS, BOSS, AI, ECON, FIELD_UPGRADES, FIELD_STEP, WAVE_MAX, COMBAT_KINDS, TIER, MOTHERSHIPS, PLUNDER, SMELTER, CONVOY, BOUNTY, WRECKS, MINES, CRAFT, HAUL, BRANCHES } from './data.js';
 
 export const DT = 1 / 60;
 const FIGHTERS = COMBAT_KINDS; // every own ship that fights (fighter line and the faction roster, PER-339)
@@ -233,7 +233,8 @@ export function incomeShare(s) {
 // What a miner's load is worth in ore (PER-318: the autopilot is a helper with a price: while any part of it is on, the miners deliver
 // a few percent less, kept as a running total so small loads do not round the price away).
 function delivered(s, cargo) {
-  const P = s.player; let g = Math.round(cargo * incomeShare(s));
+  const P = s.player; let g = Math.round(cargo * incomeShare(s) * (1 + (s.mods.refine || 0)));
+  if (s.mods.refine && P.odLeft <= 0) P.overdrive = Math.min(OVERDRIVE.max, P.overdrive + MODULE_FX.refine.od * (s.mods.odRate || 1)); // Ore refinery (PER-324)
   if (AUTO.fee && AUTO_KEYS.some(k => P.auto[k])) { P.feeAcc = (P.feeAcc || 0) + g * AUTO.fee; const k = Math.floor(P.feeAcc); P.feeAcc -= k; g -= k; }
   return g;
 }
@@ -355,6 +356,7 @@ export function step(s) {
     }
   }
   if (s.mines) mines(s);
+  if (mother && (s.mods.flak || s.mods.cloak || s.mods.tractor)) moduleStep(s, mother);
   branchStep(s, DT, BR_API); // PER-322: aura ships mend, spawn ships build
   // overdrive
   if (P.odLeft > 0) P.odLeft = Math.max(0, P.odLeft - DT);
@@ -416,6 +418,38 @@ export function step(s) {
   }
   moveShots(s);
   cleanup(s);
+}
+
+// Mothership modules with their own behaviour (PER-324): Flak turret, Cloak and Tractor beam. Clocks start the first time they are needed, so a ship without them keeps its fingerprint.
+function moduleStep(s, mother) {
+  const P = s.player, F = MODULE_FX;
+  if (s.mods.flak) { // shoots down enemy shots that come close to the mothership
+    P.flakT = (P.flakT ?? 0) - DT;
+    if (P.flakT <= 0) {
+      let n = 0;
+      for (const sh of s.shots) if (n < F.flak.n && sh.side === 1 && sh.life > 0 && hypot(sh.x - mother.x, sh.y - mother.y) < F.flak.range) {
+        sh.life = -1; n++; P.stats.flak = (P.stats.flak || 0) + 1;
+        ev(s, { type: 'beam', x: mother.x - 6, y: mother.y - 8, tx: sh.x, ty: sh.y, side: 0, turret: true, flak: true });
+      }
+      P.flakT = n ? F.flak.every : 0.1;
+    }
+  }
+  if (s.mods.cloak) { // once per fight, below half hull, the mothership cannot be hurt for a few seconds
+    if (P.cloakLeft > 0) P.cloakLeft -= DT;
+    else if (!P.cloakUsed && mother.hp < mother.maxhp * F.cloak.at) { P.cloakUsed = 1; P.cloakLeft = F.cloak.time; ev(s, { type: 'cloak', x: mother.x, y: mother.y }); }
+  }
+  if (s.mods.tractor) { // drags the toughest drone close and holds it, so the laser can burn it
+    P.tractT = (P.tractT ?? F.tractor.every * 0.5) - DT;
+    if (P.tractT <= 0) {
+      let best = null;
+      for (const o of s.units) if (o.side === 1 && !o.dead && o.kind === 'drone' && hypot(o.x - mother.x, o.y - mother.y) < F.tractor.range && !(o.pinT > s.t) && (!best || o.maxhp > best.maxhp)) best = o;
+      if (best) {
+        ev(s, { type: 'beam', x: mother.x + 6, y: mother.y + 6, tx: best.x, ty: best.y, side: 0, turret: true, tractor: true });
+        best.x += (mother.x + 26 - best.x) * F.tractor.pull; best.y += (mother.y - best.y) * F.tractor.pull; best.vx = best.vy = 0; best.pinT = s.t + F.tractor.hold;
+        P.tractT = F.tractor.every; P.stats.tractor = (P.stats.tractor || 0) + 1;
+      } else P.tractT = 0.5;
+    }
+  }
 }
 
 // Elite drones: amber and violet, chosen when the drone is made (a number from the seeded generator only when the level has any).
@@ -882,6 +916,7 @@ function separate(s) {
 }
 
 function hurt(s, u, dmg, fromSide, fromKind) {
+  if (u.kind === 'mother' && u.side === 0 && s.player.cloakLeft > 0) return; // Cloak (PER-324): nothing hurts it
   if (u.kind === 'core' && s.level.coreShield && s.units.some(o => o.kind === 'spine' || o.kind === 'mortar')) dmg *= s.level.coreShield; // spines guard the core
   if (u.kind === 'core' && s.hive.shieldUp > 0) dmg *= BOSS.shield.taken; // boss shield cycle (phase 2)
   if (u.side === 1 && u.kind === 'drone' && fromSide === 0 && s.level.armor) dmg = Math.max(1, dmg - s.level.armor); // armour: small guns lose to it

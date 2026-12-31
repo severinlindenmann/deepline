@@ -154,11 +154,11 @@ def test_no_repair_drones_below_field_level_3(g):
     assert g.state()['rdrones'] == 0
 
 
-def test_hangar_sells_the_third_field_level(g):
+def test_hangar_fits_the_repair_drones_module(g):
     g.open('dev=1&at=hangar3&fleet=strong&hold=1&seed=2')
-    g.js("(() => { const r = window.__dl.run(); r.ship.field = 2; r.ore = 500; })()")
+    g.js("(() => { const r = window.__dl.run(); r.modules = []; r.ore = 500; })()")
     assert g.js('window.__dl.upgrade("field")') and g.js('window.__dl.run()')['ship']['field'] == 3
-    assert 'Two repair drones' in g.page.inner_text('[data-part=field]')
+    assert 'two drones' in g.page.inner_text('[data-part=field]')
 
 
 # ---------- elite drones ----------

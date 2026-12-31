@@ -217,7 +217,7 @@ def test_old_v6_save_is_migrated(g):
     g.page.click('#continue')
     assert g.js('window.__dl.mode()') == 'map'
     r = g.js('window.__dl.run()')
-    assert r['v'] == 8 and r['mother'] == 'prospector' and r['mode'] == 'classic' and r['cards'] == ['plate'] and r['fleet']['heavy'] == 1
+    assert r['v'] == 9 and r['mother'] == 'prospector' and r['mode'] == 'classic' and r['cards'] == ['plate'] and r['fleet']['heavy'] == 1
     assert g.page.locator('.mcol').count() == 4
     assert g.page.locator('.mcol.now .node:not([disabled])').count() == 2, 'the old map still offers two sectors'
     g.page.click('.mcol.now .node:not([disabled]) >> nth=0')

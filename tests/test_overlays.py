@@ -22,7 +22,7 @@ def test_map_and_inventory_open_pause_and_close_with_the_same_key(g):
     assert g.js('window.__dl.overlay()') == '' and not g.page.is_visible('#ov')
     g.key('i')
     assert g.js('window.__dl.overlay()') == 'inv' and g.page.is_visible('#ov .ov-head h2:text("Inventory")')
-    assert g.page.locator('#ov [data-field]').count() == 5 and g.page.locator('#ov .slot').count() == 4
+    assert g.page.locator('#ov [data-field]').count() == 5 and g.page.locator('#ov .slot').count() == 3
     g.key('g')                                  # the other overlay replaces it
     assert g.js('window.__dl.overlay()') == 'map'
     g.key('Escape')

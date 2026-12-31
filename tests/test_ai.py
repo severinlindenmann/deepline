@@ -7,15 +7,14 @@ def run_js(g, code):
     return g.js(f'(async () => {{ {code} }})()')
 
 
-def test_chip_is_a_hangar_part_with_two_levels(g):
+def test_chip_is_a_hangar_module(g):
     g.open('play=1&hold=1&dev=1&at=hangar&fleet=none')
     assert g.page.locator('[data-part=ai]').count() == 1
-    assert 'No AI chip' in g.page.inner_text('[data-part=ai]')
+    assert 'AI chip' in g.page.inner_text('[data-part=ai]')
     g.js('window.__dl.run().ore = 400')
-    assert g.js("window.__dl.upgrade('ai')") is True and g.js('window.__dl.run().ship.ai') == 1
-    assert g.js('window.__dl.run().wish') == '', 'level 1 asks no wishes'
     assert g.js("window.__dl.upgrade('ai')") is True and g.js('window.__dl.run().ship.ai') == 2
-    assert g.js('window.__dl.run().wish') != '', 'level 2 starts the wishes at once'
+    assert g.js("window.__dl.upgrade('ai')") is False, 'a module is fitted once'
+    assert g.js('window.__dl.run().wish') != '', 'the chip starts the wishes at once'
 
 
 def test_level_1_miners_work_faster_and_flee_a_swarm(g):
@@ -72,7 +71,7 @@ def test_wishes_yes_no_deal_and_six_in_one_run(g):
     // a whole run: two hangars with level 2 = 6 different wishes
     const run2 = r.newRun(9); run2.ship.ai = 2; const asked = [];
     for (let h = 0; h < 2; h++) { run2.phase = 'hangar'; run2.wishGiven = false; run2.jump = h + 2; run2.ore = 900; run2.crystal = 9; r.grantWishes(run2); while (run2.wish) { asked.push(run2.wish); r.answerWish(run2, 'yes'); } }
-    out.asked = asked; out.mods = r.mergeMods([], run2.ship, run2.wishMods);
+    out.asked = asked; out.mods = r.mergeMods([], ['ai'], run2.wishMods);
     return out;'''
     o = run_js(g, q)
     assert o['n'] >= 6 and o['yes'] and o['paid'] and o['mods1'] == 1 and o['deal'] and o['mods2'] == 2, o
@@ -100,4 +99,4 @@ def test_wish_screen_in_hangar_blocks_leaving_until_answered(g):
 def test_old_save_without_ai_is_migrated(g):
     q = '''const r = await import('/src/sim/run.js'); const o = r.newRun(1); delete o.ai; delete o.wishMods; delete o.wish; delete o.wishLeft; o.v = 3;
     const m = r.migrateRun(o); return { v: m.v, ai: !!m.ai, mods: Array.isArray(m.wishMods) };'''
-    assert run_js(g, q) == {'v': 8, 'ai': True, 'mods': True}
+    assert run_js(g, q) == {'v': 9, 'ai': True, 'mods': True}

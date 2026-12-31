@@ -5,6 +5,7 @@ No AI tokens: scripts do the work, you read a 25-line summary. Design and decisi
 
 ```
 sh tools/balance.sh smoke              # about 630 runs, 15 s: run it before every release
+sh tools/balance.sh plan --mode modules   # any plan of docs/balance/targets.json (here: the 10 mothership modules, PER-324), on extra power
 sh tools/balance.sh full               # every persona x scenario x 40 seeds, minutes: before a big release (run in the background)
 sh tools/balance.sh smoke --update-baseline   # a change moved numbers on purpose: save them (commit docs/balance/baseline.json)
 sh tools/balance.sh sens [--persona smart --seeds 1-40 --pct 10 --only CURVE]   # which numbers matter (each +-10 %)

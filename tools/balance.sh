@@ -17,7 +17,7 @@ case "$1" in
   smoke|"") case "$flag" in extra) P=extra-smoke ;; local) P="smoke --local" ;; *) P=smoke ;; esac ;;
   repro) P="smoke --local" ;;
   selftest) P=test ;;  # seconds, no slot
-  full|search|tune|sens) case " $* " in *" --update-baseline "*) P=full ;; *) P=extra ;; esac ;;
+  full|search|tune|sens|plan) case " $* " in *" --update-baseline "*) P=full ;; *) P=extra ;; esac ;;
   *) P=full ;;
 esac
 exec python3 tools/limit.py $P -- uv run --quiet --with nodejs-wheel-binaries python tools/balance/launch.py "$@"

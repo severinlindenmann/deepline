@@ -1,8 +1,9 @@
 // In-run overlays (PER-333): the star map (G) and the inventory (I), opened during a duel.
 // Drawing only: reads the run, the duel and the data; the one thing the player changes (a mid-round upgrade) goes
 // through command(sim, {type:'field', id}) in main.js. No emoji: little pixel icons and plain words.
-import { TRAITS, NODE_TYPES, SHIP_PARTS, CARDS, AI_WISHES, FIELD_UPGRADES, MARK, OUTPOST, ELITES, VARIANTS, MUTATORS, FIELD_STEP, sectorLevel } from '../sim/data.js';
-import { outpostNet, outpostFlow, pressure, totalJumps, partCost } from '../sim/run.js';
+import { TRAITS, NODE_TYPES, CARDS, AI_WISHES, FIELD_UPGRADES, MARK, OUTPOST, ELITES, VARIANTS, MUTATORS, FIELD_STEP, sectorLevel } from '../sim/data.js';
+import { outpostNet, outpostFlow, pressure, totalJumps } from '../sim/run.js';
+import { moduleSlots } from './modules.js';
 import { fieldCost, fieldBlocked } from '../sim/duel.js';
 import { spriteDataUrl } from '../render/sprites.js';
 import { planetUrl, cardArt } from './look.js';
@@ -96,13 +97,7 @@ export function versusMapHtml(m, st, units, me) {
 }
 
 // ---------- the inventory ----------
-// One list of module slots, so the modules of PER-324 plug in here once: today the four mothership parts fill the slots.
-export function moduleSlots(run) {
-  return Object.entries(SHIP_PARTS).map(([id, P]) => {
-    const l = (run.ship || {})[id] || 0, c = partCost(run, id);
-    return { id, name: P.name, level: l, top: P.mods.length - 1, text: P.text[l], next: c === null ? '' : P.text[l + 1] };
-  });
-}
+// The module slots come from ui/modules.js (PER-324).
 export function relics(run) {
   const out = (run.wishMods || []).map((m) => AI_WISHES.find((w) => JSON.stringify(w.yes) === JSON.stringify(m) || JSON.stringify(w.deal) === JSON.stringify(m))).filter(Boolean)
     .map((w) => ({ name: w.name, text: w.yesText }));
@@ -117,7 +112,7 @@ export function inventoryHtml(run, sim, m) {
     `<div class="mk"><img src="${spriteDataUrl('miner', 3)}" alt=""><b>${m.miners}</b><span>miners</span></div>`;
   const cards = run.cards.length ? run.cards.map((id) => { const c = CARDS.find((x) => x.id === id); return `<div class="ic ${c.rarity}" title="${esc(c.text)}">${cardArt(id)}<b>${esc(c.name)}</b><small>${esc(c.text)}</small></div>`; }).join('') : '<p class="note">No cards yet. You pick one after every sector.</p>';
   const rel = relics(run);
-  const mods = slots.map((s) => `<div class="slot"><small>${esc(s.name)}</small><span class="pips">${Array.from({ length: s.top + 1 }, (_, i) => `<i class="${i <= s.level ? 'on' : ''}"></i>`).join('')}</span><b>${esc(s.text)}</b></div>`).join('');
+  const mods = slots.map((s, i) => `<div class="slot ${s.id ? '' : 'empty'}"><small>Slot ${i + 1}</small><b>${esc(s.name)}</b><span>${esc(s.text)}</span></div>`).join('');
   const ups = FIELD_UPGRADES.map((u, i) => {
     const why = fieldBlocked(sim, u.id), cost = fieldCost(sim, u.id), poor = !why && m.ore < cost;
     return `<button class="up ${why ? 'done' : poor ? 'poor' : ''}" data-field="${u.id}" ${why ? 'disabled' : ''}><kbd>${cap('upg' + (i + 1))}</kbd><b>${esc(u.name)}</b><span>${esc(u.text)}</span>` +

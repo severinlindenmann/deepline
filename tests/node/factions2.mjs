@@ -106,8 +106,8 @@ for (const [mother, expect] of [['prospector', CONVOY.bounty], ['corsair', 60]])
   const s = createDuel(d.level, d.seed, d.opts); s.player.alloy = 7; s.phase = 'won'; s.units = s.units.filter(u => u.kind !== 'core'); finishDuel(r, s); must(r.alloy === 7, 'alloy is carried out of the duel');
   r.phase = 'hangar'; r.ore = 200; r.alloy = 0; const ore0 = r.ore;
   must(hangarSmelt(r) && r.alloy === SMELTER.batch && r.ore === ore0 - SMELTER.batch * SMELTER.ore, 'hangar Smelter');
-  const c = partCost(r, 'hull'); must(c < 60 && c > 0, 'a part costs less than its ore price through alloy (' + c + ')');
-  const o = r.ore, a = r.alloy; must(hangarUpgrade(r, 'hull') && r.ship.hull === 1 && (r.alloy + 0) >= 0 && r.ore === o - c, 'the part is bought: alloy first, the rest smelted');
+  const c = partCost(r, 'hull'); must(c < 80 && c > 0, 'a part costs less than its ore price through alloy (' + c + ')');
+  const o = r.ore, a = r.alloy; must(hangarUpgrade(r, 'hull') && r.ship.hull === 2 && r.modules.includes('hull') && (r.alloy + 0) >= 0 && r.ore === o - c, 'the part is bought: alloy first, the rest smelted');
   r.fleet.heavy = 2; r.crystal = 0; r.ore = 500; r.alloy = 0; const mc = runMergeCost(r, { crystal: 1 }); must(mc.alloy === SMELTER.mk3 && mc.crystal === 0, 'run merge cost in alloy');
   must(hangarMergeOptions(r).length > 0 && hangarMerge(r) && r.fleet.elite === 1 && r.alloy === 0 && r.ore === 500 - SMELTER.mk3 * SMELTER.ore, 'hangar Mk III from alloy'); }
 

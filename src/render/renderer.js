@@ -249,6 +249,8 @@ export function makeRenderer(screen) {
         g.beginPath(); g.ellipse(Math.round(u.x), Math.round(u.y), 36, 26, 0, 0, Math.PI * 2); g.stroke(); g.globalAlpha = 1;
         if (f > 0) light.push([u.x, u.y - 20, K.cyan2, 8]);
       }
+      // Cloak (PER-324): the mothership flickers violet while nothing can hurt it
+      if (u.kind === 'mother' && s.player && s.player.cloakLeft > 0) { g.strokeStyle = K.violet2; g.globalAlpha = 0.35 + 0.25 * Math.sin(t * 14); g.beginPath(); g.ellipse(Math.round(u.x), Math.round(u.y), 32, 22, 0, 0, Math.PI * 2); g.stroke(); g.globalAlpha = 1; light.push([u.x, u.y - 14, K.violet2, 8]); }
       // Hook (PER-340): a gold cable to what it holds; a held spine goes dark
       if (u.latch && u.side === 0) { const e = byId.get(u.latch); if (e) { g.strokeStyle = K.gold2; g.globalAlpha = 0.8; g.beginPath(); g.moveTo(Math.round(u.x) + 0.5, Math.round(u.y) + 0.5); g.lineTo(Math.round(e.x) + 0.5, Math.round(e.y) + 0.5); g.stroke(); g.globalAlpha = 1; } }
       // a hive supply ship: a gold ring and its ore load shown above it so you see what to take

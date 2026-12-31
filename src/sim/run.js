@@ -1,11 +1,11 @@
 // One run (an act): galaxy map, 3 duels, hangar and a card after each, then the boss. Pure: plain data in, plain data out,
 // so it can be saved as JSON after each sector. Randomness only from seeded generators, never Math.random.
 import { makeRng } from './rng.js';
-import { UNITS, MERGES, CARDS, CARD_SETS, CARD_MAX_LEVEL, REROLL, RELICS, RELIC_OFFER, TRAITS, MUTATORS, HEAT, ACT, MAPS, NODE_WEIGHTS, UNKNOWN_ODDS, WRECKFIELDS, ELITE, SHOP, DOCK, EVENTS, BOUNTIES, BOUNTY, SECTOR_NAMES, BOSS_NAME, SHIP_PARTS, SALVAGE, sectorLevel, AI, AI_WISHES, OUTPOST, MOTHERSHIPS, COMBAT_KINDS, SMELTER, CRAFT, MARKET, BRANCHES } from './data.js';
+import { UNITS, MERGES, CARDS, CARD_SETS, CARD_MAX_LEVEL, REROLL, RELICS, RELIC_OFFER, TRAITS, MUTATORS, HEAT, ACT, MAPS, NODE_WEIGHTS, UNKNOWN_ODDS, WRECKFIELDS, ELITE, SHOP, DOCK, EVENTS, BOUNTIES, BOUNTY, SECTOR_NAMES, BOSS_NAME, MODULES, MODULE_SLOTS, SALVAGE, sectorLevel, AI, AI_WISHES, OUTPOST, MOTHERSHIPS, COMBAT_KINDS, SMELTER, CRAFT, MARKET, BRANCHES } from './data.js';
 import { isFighter } from './duel.js';
 import { evoMap, evolveFleet, found, mkOf, branchFits } from './branch.js';
 
-export const RUN_VERSION = 8;
+export const RUN_VERSION = 9;
 // Older saves are brought up to date instead of being thrown away.
 export function migrateRun(r) {
   if (!r || typeof r !== 'object') return null;
@@ -21,7 +21,21 @@ export function migrateRun(r) {
     r.v = 7;
   }
   if (r.v === 7) { r.mother = 'prospector'; r.fleet = { ...emptyFleet(), ...(r.fleet || {}) }; r.v = 8; } // PER-339: motherships and the bigger roster
+  if (r.v === 8) { r.modules = modulesFromShip(r); syncShip(r); r.v = 9; } // PER-324: the four part lines become module slots
   return r.v === RUN_VERSION ? r : null;
+}
+// PER-324: an old save kept part levels (laser, hull, ai, field). Every part with a level becomes its module, the most upgraded first, at most MODULE_SLOTS.
+// A part the mothership brings by itself (the Mind's chip) is not a module.
+export function modulesFromShip(r) {
+  const own = MOTHERSHIPS[r.mother] || MOTHERSHIPS.prospector, ship = r.ship || {};
+  const top = { laser: 2, hull: 2, ai: 2, field: 3 };
+  return ['laser', 'hull', 'ai', 'field'].filter(k => (ship[k] || 0) > (k === 'ai' ? own.ai || 0 : 0)).sort((a, b) => ship[b] / top[b] - ship[a] / top[a]).slice(0, MODULE_SLOTS);
+}
+// run.ship: the part levels the modules stand for (evolutions and the AI wishes read them): a module sets its part to the top level.
+export function syncShip(run) {
+  const M = MOTHERSHIPS[run.mother] || MOTHERSHIPS.prospector, ship = { laser: 0, hull: 0, field: 0, ai: M.ai || 0 };
+  for (const id of run.modules || []) for (const [k, l] of Object.entries((MODULES[id] || {}).ship || {})) ship[k] = Math.max(ship[k], l);
+  run.ship = ship; return ship;
 }
 const FLEET_KINDS = COMBAT_KINDS;
 export const emptyFleet = () => Object.fromEntries(COMBAT_KINDS.map(k => [k, 0]));
@@ -105,7 +119,7 @@ export function newRun(seed, rank = 1, heat = 0, mutator = '', mode = 'full', mo
   for (const [k, n] of Object.entries(M.kit || {})) fleet[k] += n;
   return {
     v: RUN_VERSION, mode, seed, rank, lab: Array.isArray(lab) ? lab.slice() : null, hard: heat > 0, heat, mutator, mother, formation: 'wall', xpGained: 0, phase: 'map', jump: 0, nodeId: '', map: buildMap(seed, mode),
-    fleet, crystal: 0, ...(M.alloy ? { alloy: 0 } : {}), ...(M.crane ? { scrap: M.scrap || 0, crafted: [] } : {}), ...(M.market ? { credits: M.credits || 0 } : {}), hired: 0, ore: 0, salvage: 0, ship: { laser: 0, hull: 0, field: 0, ai: M.ai || 0 }, ai: { sulk: 0, granted: 0, refused: 0, deals: 0, asked: [] }, wish: '', wishLeft: 0, wishMods: [], outposts: Array.from({ length: M.posts || 0 }, (_, i) => ({ id: `post${i}`, name: 'Guild post', trait: 'quiet', col: -1, type: 'drill' })), cards: [], relics: [], locked: '', auto: { build: false, merge: false, attack: false, recall: false }, offer: [], offerPicked: true,
+    fleet, crystal: 0, ...(M.alloy ? { alloy: 0 } : {}), ...(M.crane ? { scrap: M.scrap || 0, crafted: [] } : {}), ...(M.market ? { credits: M.credits || 0 } : {}), hired: 0, ore: 0, salvage: 0, modules: [], ship: { laser: 0, hull: 0, field: 0, ai: M.ai || 0 }, ai: { sulk: 0, granted: 0, refused: 0, deals: 0, asked: [] }, wish: '', wishLeft: 0, wishMods: [], outposts: Array.from({ length: M.posts || 0 }, (_, i) => ({ id: `post${i}`, name: 'Guild post', trait: 'quiet', col: -1, type: 'drill' })), cards: [], relics: [], locked: '', auto: { build: false, merge: false, attack: false, recall: false }, offer: [], offerPicked: true,
     next: null, event: null, shop: false, hangarNote: '', seenEvents: [],
     stats: { duels: 0, kills: 0, lost: 0, merged: 0, time: 0, ore: 0 }, history: [],
   };
@@ -146,7 +160,7 @@ export function activeSets(cards) {
   for (const [fam, n] of Object.entries(familyCount(cards))) for (const k of [2, 3]) if (n >= k && CARD_SETS[fam] && CARD_SETS[fam][k]) out.push({ fam, n: k, ...CARD_SETS[fam][k] });
   return out;
 }
-export function mergeMods(cardIds, ship = {}, extras = [], relics = []) {
+export function mergeMods(cardIds, modules = [], extras = [], relics = []) {
   const m = {};
   const addMods = (mods) => {
     for (const [k, v] of Object.entries(mods)) {
@@ -161,28 +175,49 @@ export function mergeMods(cardIds, ship = {}, extras = [], relics = []) {
   for (const st of activeSets(cardIds)) addMods(st.mods);
   for (const id of relics || []) { const r = relicOf(id); if (r) addMods(r.mods); }
   for (const x of extras || []) addMods(x);
-  for (const [part, lvl] of Object.entries(ship || {})) if (SHIP_PARTS[part]) addMods(SHIP_PARTS[part].mods[lvl] || {});
+  if (Array.isArray(modules)) for (const id of modules) if (MODULES[id]) addMods(MODULES[id].mods); // PER-324
   return m;
 }
 // The run's own card and relic mods (used by the hangar: Mass production, Crystal forge, Salvage refinery).
 export const runMods = (run) => mergeMods(run.cards || [], {}, [], run.relics || []);
 
-// Mothership parts in the hangar: what the next level costs (null = at the top).
-// Foundry (PER-340): a part is paid in alloy (SMELTER.part x the ore price); alloy in stock is used first, the Smelter makes up the rest from ore.
-const oreCost = (run, part) => { const P = SHIP_PARTS[part], l = (run.ship || {})[part] || 0; return P && l < P.cost.length ? Math.round(P.cost[l] * (run.shop ? SHOP.partDiscount : 1)) : null; };
+// Mothership modules in the hangar (PER-324): what fitting one costs (null = it cannot be fitted).
+// Foundry (PER-340): a module is paid in alloy (SMELTER.part x the ore price); alloy in stock is used first, the Smelter makes up the rest from ore.
+const PART_ID = { laser: 'laser', hull: 'hull', ai: 'ai', field: 'field' };
+const oreCost = (run, id) => { const P = MODULES[id]; return P ? Math.round(P.cost * (run.shop ? SHOP.partDiscount : 1)) : null; };
 export const alloyShort = (run, need) => Math.max(0, need - (run.alloy || 0));
-export const partCost = (run, part) => { if (part === 'laser' && motherOf(run).laser === 0) return null; // the Carrier has no laser to upgrade
-  if (part === 'field' && (motherOf(run).mods || {}).noRepair) return null; // the Corsair has no repair field
-  const c = oreCost(run, part); if (c === null) return null;
+// Why a module cannot be fitted on this mothership ('' = it can): the Carrier has no gun, the Corsair no repair field, the Mind its chip already.
+export function moduleBlocked(run, id) {
+  const M = motherOf(run);
+  if (!MODULES[id]) return 'unknown';
+  if ((run.modules || []).includes(id)) return 'fitted';
+  if (id === 'laser' && M.laser === 0) return 'no gun to upgrade';
+  if (id === 'field' && (M.mods || {}).noRepair) return 'no repair field';
+  if (id === 'ai' && (M.ai || 0) >= 2) return 'chip already built in';
+  return '';
+}
+export const slotsFree = (run) => MODULE_SLOTS - (run.modules || []).length;
+export const partCost = (run, id) => { id = PART_ID[id] || id; if (moduleBlocked(run, id)) return null;
+  const c = oreCost(run, id); if (c === null) return null;
   return motherOf(run).alloy ? alloyShort(run, Math.ceil(c * SMELTER.part)) * SMELTER.ore : c; }; // what it costs in ore now
-export function hangarUpgrade(run, part) {
-  const c = partCost(run, part);
+// Fit a module into a free slot (`swap`: when all slots are full, the module `swap` is taken out for it).
+export function hangarUpgrade(run, id, swap = '') {
+  id = PART_ID[id] || id;
+  const c = partCost(run, id);
   if (run.phase !== 'hangar' || c === null || run.ore < c) return false;
-  if (motherOf(run).alloy) { const need = Math.ceil(oreCost(run, part) * SMELTER.part), short = alloyShort(run, need); run.alloy = (run.alloy || 0) + short - need; }
-  run.ore -= c; run.ship[part] = (run.ship[part] || 0) + 1;
-  if (part === 'ai') grantWishes(run); // the chip reaches level 2 in this hangar: the AI starts asking at once
-  evolveFleet(run); // a part can complete a recipe (PER-322)
+  if (!run.modules) run.modules = [];
+  if (run.modules.length >= MODULE_SLOTS && !(swap && run.modules.includes(swap))) return false;
+  if (motherOf(run).alloy) { const need = Math.ceil(oreCost(run, id) * SMELTER.part), short = alloyShort(run, need); run.alloy = (run.alloy || 0) + short - need; }
+  if (run.modules.length >= MODULE_SLOTS) run.modules = run.modules.filter(x => x !== swap);
+  run.ore -= c; run.modules.push(id); syncShip(run);
+  if (id === 'ai') grantWishes(run); // the chip is built in this hangar: the AI starts asking at once
+  evolveFleet(run); // a module can complete a recipe (PER-322)
   return true;
+}
+// Take a module out for good (no refund) to free its slot.
+export function hangarRemove(run, id) {
+  if (run.phase !== 'hangar' || !(run.modules || []).includes(id)) return false;
+  run.modules = run.modules.filter(x => x !== id); syncShip(run); return true;
 }
 
 export function chooseNode(run, id) {
@@ -233,13 +268,13 @@ export function buyCrystal(run) {
   run.ore -= SHOP.crystal; run.crystal++; run.crystalBought = (run.crystalBought || 0) + 1; return true;
 }
 export const currentEvent = (run) => EVENTS.find(e => e.id === run.event);
-// A choice can be taken when you can pay what it costs (ore, crystal, ships), has a card to give up and a part level to gain.
+// A choice can be taken when you can pay what it costs (ore, crystal, ships), has a card to give up and a free module slot to fill.
 export function eventCanPay(run, c) {
   const fx = c.fx || {};
   if (run.ore + (fx.ore || 0) < 0 || run.crystal + (fx.crystal || 0) < 0) return false;
   const sh = shipFx(run, fx); if (Object.entries(sh).some(([k, n]) => (run.fleet[k] || 0) + n < 0)) return false;
   if (fx.cardLose && run.cards.length < fx.cardLose) return false;
-  if (fx.part && partCost({ ...run, shop: false }, fx.part) === null) return false;
+  if (fx.module && (moduleBlocked(run, fx.module) || slotsFree(run) < 1)) return false; // a free module needs a free slot (PER-324)
   return true;
 }
 const cardName = (id) => (CARDS.find(x => x.id === id) || {}).name || id;
@@ -262,7 +297,7 @@ export function eventChoose(run, i) {
   for (const [k, n] of Object.entries(shipFx(run, fx))) run.fleet[k] = (run.fleet[k] || 0) + n;
   if (fx.cardLose) for (let n = 0; n < fx.cardLose; n++) { const id = run.cards.pop(); if (id) got.push(`lost ${cardName(id)}`); }
   if (fx.card) { const id = freeCard(run, fx.card, r); got.push(id ? `new card: ${cardName(id)}` : 'no card left to take'); }
-  if (fx.part) run.ship[fx.part] = (run.ship[fx.part] || 0) + 1;
+  if (fx.module) { (run.modules ||= []).push(fx.module); syncShip(run); got.push(`module fitted: ${MODULES[fx.module].name}`); }
   if (fx.relic) { const id = freeRelic(run, r); got.push(id ? `new relic: ${relicOf(id).name}` : 'no relic left to take'); }
   evolveFleet(run); // a new card, part or Mk III can complete a recipe (PER-322)
   if (fx.next) addNext(run, fx.next);
@@ -325,7 +360,7 @@ export function duelSetup(run) {
   const nx = run.next || {}, level = sectorLevel(nx.k ? { ...n, k: (n.k ?? run.jump) + nx.k } : n, run.jump + 1, run.heat || 0);
   if (nx.hiveHp) level.hiveHp = +Math.max(0.3, level.hiveHp * (1 + nx.hiveHp)).toFixed(2);
   const M = motherOf(run);
-  return { level, seed: n.seed, opts: { mother: run.mother || 'prospector', ...(M.alloy ? { alloy: run.alloy || 0 } : {}), ...(M.crane ? { scrap: run.scrap || 0 } : {}), hired: run.hired || 0, auto: { ...(run.auto || {}) }, formation: run.formation || 'wall', branch: runBranch(run), evo: evoMap(run.cards, run.ship), fleet: { ...run.fleet }, crystal: run.crystal, ghost: ghostFor(run, n), bounty: (bountyFor(run, n) || {}).id || '', mods: { ...mergeMods(run.cards, run.ship, [...run.wishMods, ...(MUTATORS[run.mutator] ? [MUTATORS[run.mutator].mods] : []), ...(M.mods ? [M.mods] : []), ...(nx.mods || []), ...(run.crafted || []).map(id => CRAFT[id].mods)], run.relics || []), outFlow: outpostFlow(run), ...((run.ai || {}).sulk > 0 && (run.ship.ai || 0) >= 1 ? { aiSlow: M.sulk || AI.sulk } : {}) } } };
+  return { level, seed: n.seed, opts: { mother: run.mother || 'prospector', ...(M.alloy ? { alloy: run.alloy || 0 } : {}), ...(M.crane ? { scrap: run.scrap || 0 } : {}), hired: run.hired || 0, auto: { ...(run.auto || {}) }, formation: run.formation || 'wall', branch: runBranch(run), evo: evoMap(run.cards, run.ship), fleet: { ...run.fleet }, crystal: run.crystal, ghost: ghostFor(run, n), bounty: (bountyFor(run, n) || {}).id || '', mods: { ...mergeMods(run.cards, run.modules || [], [...(M.ai ? [{ ai: M.ai }] : []), ...run.wishMods, ...(MUTATORS[run.mutator] ? [MUTATORS[run.mutator].mods] : []), ...(M.mods ? [M.mods] : []), ...(nx.mods || []), ...(run.crafted || []).map(id => CRAFT[id].mods)], run.relics || []), outFlow: outpostFlow(run), ...((run.ai || {}).sulk > 0 && (run.ship.ai || 0) >= 1 ? { aiSlow: M.sulk || AI.sulk } : {}) } } };
 }
 
 // Take the result of a finished duel into the run (call once, when the duel phase is won or lost).

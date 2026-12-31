@@ -66,20 +66,21 @@ def test_ship_levels_are_shown_as_mk(g):
     assert 'Mk III' in g.page.inner_text('#fleet-mk')
 
 
-def test_mothership_parts_upgrade_with_ore_and_change_the_duel(g):
+def test_mothership_module_is_fitted_with_ore_and_changes_the_duel(g):
     g.open('dev=1&at=hangar&fleet=none&seed=2&hold=1')
     r = g.js('window.__dl.run()')
-    ore0, hull0 = r['ore'], r['ship']['hull']
+    ore0 = r['ore']
+    assert r['modules'] == [] and g.page.locator('.mslot').count() == 3
     g.page.click('[data-part=hull]')
     r = g.js('window.__dl.run()')
-    assert r['ship']['hull'] == hull0 + 1 and r['ore'] < ore0, r
-    assert g.page.locator('[data-part=hull] .pips i.on').count() == 2
+    assert r['modules'] == ['hull'] and r['ship']['hull'] == 2 and r['ore'] < ore0, r
+    assert g.page.locator('[data-part=hull].max').count() == 1 and g.page.locator('.mslot:not(.empty)').count() == 1
     g.shot('hangar-parts')
     g.key('3'); g.key('1'); g.page.click('#hg-go')
     g.page.click('.mcol.now .node:not([disabled]) >> nth=0')
     assert g.js('window.__dl.mode()') == 'play'
     hp = next(u['hp'] for u in g.js('window.__dl.units()') if u['kind'] == 'mother')
-    assert hp >= 420 * 1.25 - 1, f'hull upgrade gives the mothership more hit points: {hp}'
+    assert hp >= 420 * 1.5 - 1, f'hull upgrade gives the mothership more hit points: {hp}'
 
 
 def test_won_sector_gives_salvage_ore_for_the_hangar(g):
