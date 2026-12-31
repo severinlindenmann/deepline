@@ -3,11 +3,15 @@
 import { S, A } from './state.js';
 import { CARDS, SHIP_PARTS, AI_WISHES, MARK, OUTPOST, HEAT, MUTATORS, COMBAT_KINDS, SMELTER, CRAFT, MARKET } from '../sim/data.js';
 import { RANKS, rankOf, heatAvailable } from '../sim/pilot.js';
+import { runBranch, setBranch } from '../sim/run.js';
+import { foundIn } from '../sim/branch.js';
 import { pickCard, hangarMerge, hangarBuild, hangarMergeOptions, leaveHangar, totalJumps, migrateRun, hangarUpgrade, partCost, hangarAuto, suggestCard, buyCard, cardPrice, rerollCards, lockCard, takeRelic, relicOf, currentEvent, eventChoose, eventCanPay, answerWish, wishCost, wishAffordable, outpostNet, outpostFlow, setOutpost, motherOf, hangarBuildCost, hangarSmelt, hangarCraft, hangarCraftBlocked, marketPrice, hangarSell, hangarHire, hangarBuyShip, squadCost, shipCredits } from '../sim/run.js';
 import { kv } from '../kv.js';
 import { spriteDataUrl } from '../render/sprites.js';
 import { eventArt } from '../ui/eventart.js';
 import { hangarShip, fleetPicture } from '../ui/look.js';
+import { hangarBranchHtml, codexHtml } from '../ui/branches.js';
+import { evoMap, mkOf } from '../sim/branch.js';
 import { $, put, sfx, save, setMode } from './core.js';
 import { capNote } from '../ui/keys.js';
 import { countUp } from '../ui/countup.js';
@@ -16,7 +20,7 @@ function renderEvent() {
   const e = currentEvent(S.run);
   $('ev-sub').textContent = `Event · jump ${S.run.jump} of ${totalJumps(S.run)}`; $('ev-title').textContent = e.name; $('ev-text').textContent = e.text; $('ev-art').src = eventArt(e.id); $('ev-art').alt = e.name;
   $('ev-choices').innerHTML = e.choices.map((c, i) => `<button class="act ev-choice ${eventCanPay(S.run, c) ? '' : 'off'}" data-ev="${i}"><b>${c.label}</b><small>${c.text}</small><kbd>${i + 1}</kbd></button>`).join('');
-  $('ev-have').textContent = `You have ${S.run.ore} ore, ${S.run.crystal} crystal, ${S.run.fleet.fighter} Mk I, ${S.run.fleet.heavy} Mk II and ${S.run.fleet.elite || 0} Mk III.`;
+  $('ev-have').textContent = `You have ${S.run.ore} ore, ${S.run.crystal} crystal, ${S.run.fleet.fighter} Mk I, ${Object.entries(S.run.fleet).reduce((n, [k, v]) => n + (mkOf(k) === 2 ? v : 0), 0)} Mk II and ${Object.entries(S.run.fleet).reduce((n, [k, v]) => n + (mkOf(k) === 3 ? v : 0), 0)} Mk III.`;
   for (const b of document.querySelectorAll('[data-ev]')) b.onclick = () => eventPick(+b.dataset.ev);
 }
 function eventPick(i) {
@@ -26,7 +30,7 @@ for (const b of document.querySelectorAll('[data-hgstep]')) b.onclick = () => A.
 $('hg-next').onclick = () => A.hangarStep(+document.querySelector('.hangar').dataset.step + 1);
 function hangarRefresh() {
   const f = S.run.fleet, mo = hangarMergeOptions(S.run);
-  $('hg-fleet').innerHTML = COMBAT_KINDS.filter(k => ['fighter', 'heavy', 'elite'].includes(k) || f[k] > 0 || motherOf(S.run).ships.includes(k)).map(k => `<div class="mk ${k}"><img src="${spriteDataUrl(k, 3)}" alt=""><b>${f[k] || 0}</b><span>${MARK[k] || A.NAMES[k]}</span></div>`).join('');
+  $('hg-fleet').innerHTML = COMBAT_KINDS.filter(k => k === 'fighter' || f[k] > 0 || motherOf(S.run).ships.includes(k)).map(k => `<div class="mk ${k}" title="${MARK[k] || A.NAMES[k]}"><img src="${spriteDataUrl(k, 3)}" alt=""><b>${f[k] || 0}</b><span>${MARK[k] || A.NAMES[k]}</span></div>`).join('');
   $('hg-res').innerHTML = `<div><b style="color:var(--ore)">${S.run.ore} ore</b><span>pays for ships and upgrades</span></div><div><b style="color:var(--gold)">${S.run.crystal} crystal</b><span>${motherOf(S.run).alloy ? 'for Hooks and other specials' : 'needed to merge into Mk III'}</span></div>`
     + (motherOf(S.run).alloy ? `<div><b style="color:#9fd3ff">${S.run.alloy || 0} alloy</b><span>Mk III costs ${motherOf(S.run).mk3 || SMELTER.mk3}, parts are paid in alloy</span></div><button class="smelt" id="hg-smelt" title="The Smelter: ${SMELTER.ore} ore make 1 alloy">Smelter: ${SMELTER.batch * SMELTER.ore} ore to ${SMELTER.batch} alloy</button>` : '');
   if ($('hg-smelt')) { $('hg-smelt').classList.toggle('off', S.run.ore < SMELTER.batch * SMELTER.ore); $('hg-smelt').onclick = () => { if (hangarSmelt(S.run)) { sfx.play('upgrade'); hangarRefresh(); save(); } else { sfx.play('nope'); A.nudge('hg-smelt'); } }; }
@@ -61,7 +65,18 @@ function hangarRefresh() {
   $('hg-net').innerHTML = net.map(o => `<div class="ob"><span>${o.name}<small> ${o.links} link${o.links === 1 ? '' : 's'} · ${o.flow.toFixed(1)}/s</small></span>` + ['drill', 'relay'].map(t => `<button class="${o.type === t ? 'on' : ''}" data-ob="${o.id}:${t}" title="${OUTPOST[t].text}">${OUTPOST[t].name}</button>`).join('') + '</div>').join('');
   for (const b of document.querySelectorAll('[data-ob]')) b.onclick = () => { const [id, t] = b.dataset.ob.split(':'); if (setOutpost(S.run, id, t)) { sfx.play('upgrade'); hangarRefresh(); save(); } };
   $('hg-merge').classList.toggle('off', !mo.length);
-  $('hg-merge-what').textContent = mo.length ? (mo[mo.length - 1].to === 'elite' ? (motherOf(S.run).alloy ? `2 Mk II and ${motherOf(S.run).mk3 || SMELTER.mk3} alloy into a Mk III` : '2 Mk II and 1 crystal into a Mk III') : mo[mo.length - 1].to === 'fighter' ? '3 Swarmlings into a Mk I' : '2 Mk I into a Mk II') : 'need 2 of a kind';
+  { // PER-322: what Merge makes now (the chosen Mk II branch, a Mk III or its evolution), the three branch cards and the codex
+    const last = mo[mo.length - 1], evo = evoMap(S.run.cards, S.run.ship), to = last ? evo[last.to] || last.to : '';
+    const cost = last && last.crystal ? (motherOf(S.run).alloy ? ` and ${motherOf(S.run).mk3 || SMELTER.mk3} alloy` : ' and 1 crystal') : '';
+    $('hg-merge-what').textContent = last ? (last.to === 'fighter' ? '3 Swarmlings into a Mk I' : `${last.n || 2} ${MARK[last.from] || last.from}${cost} into a ${MARK[to] || to}`) : 'need 2 of a kind';
+    const br = runBranch(S.run), codex = [...new Set([...foundIn(S.pilot.codex), ...(S.run.found || [])])];
+    $('hg-branch').innerHTML = hangarBranchHtml(br, hangarMergeOptions(S.run, br).some(m => m.branch), codex);
+    $('hg-codex').innerHTML = codexHtml(codex, evo);
+    for (const b of document.querySelectorAll('[data-hgbranch]')) b.onclick = () => {
+      const k = b.dataset.hgbranch, now = hangarMergeOptions(S.run, k).some(m => m.branch === k);
+      if (now ? hangarMerge(S.run, k) : setBranch(S.run, k)) { sfx.play(now ? 'merge' : 'upgrade'); hangarRefresh(); save(); } else { sfx.play('nope'); A.nudge(null, b); }
+    };
+  }
   const bc = hangarBuildCost(S.run); put('hg-build-name', A.NAMES[motherOf(S.run).main], 'textContent');
   $('hg-ore').textContent = `${bc} ore`;
   $('hg-build').classList.toggle('off', S.run.ore < bc);

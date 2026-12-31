@@ -2,7 +2,7 @@
 // Part of the game shell, split out of main.js (PER-347): shared state is S, functions other parts call are in A (src/shell/state.js).
 import { S, A } from './state.js';
 import { summary } from '../sim/duel.js';
-import { TRAITS, NODE_TYPES, SHOP, OUTPOST, HEAT, MOTHERSHIPS, MOTHERSHIP_KEYS, COMBAT_KINDS } from '../sim/data.js';
+import { TRAITS, NODE_TYPES, SHOP, OUTPOST, HEAT, MOTHERSHIPS, MOTHERSHIP_KEYS, COMBAT_KINDS, BRANCH_MARK } from '../sim/data.js';
 import { RANKS, rankOf, sectorXp, lostXp, addXp, heatWon, coresFor } from '../sim/pilot.js';
 import { bountyFor } from '../sim/run.js';
 import { nextText } from '../ui/bounty.js';
@@ -30,7 +30,7 @@ function sendGhost() {
 }
 // A new run first asks for the mothership (PER-339), unless the address names one (?mother=bulwark) or the game starts at once (?play=1).
 S.shipMode = 'full';
-const NAMES = { fighter: 'Fighter', swarmling: 'Swarm x3', dart: 'Dart', anvil: 'Anvil', longbow: 'Longbow', mender: 'Mender', raider: 'Raider', hook: 'Hook', salvager: 'Salvager', minelayer: 'Minelayer', flare: 'Flare', hauler: 'Hauler', merc: 'Mercenary', heavy: 'Mk II', elite: 'Mk III', miner: 'Miner' };
+const NAMES = { fighter: 'Fighter', swarmling: 'Swarm x3', dart: 'Dart', anvil: 'Anvil', longbow: 'Longbow', mender: 'Mender', raider: 'Raider', hook: 'Hook', salvager: 'Salvager', minelayer: 'Minelayer', flare: 'Flare', hauler: 'Hauler', merc: 'Mercenary', heavy: 'Mk II', elite: 'Mk III', miner: 'Miner', ...BRANCH_MARK };
 // Motherships past the first four open with pilot rank (MOTHERSHIPS.rank). A named mothership in the address (?mother=, tests) and dev mode skip the lock.
 const rankNow = () => rankOf(S.pilot.xp).rank;
 const shipOpen = (id) => !(MOTHERSHIPS[id].rank > rankNow()) || Q.get('dev') === '1' || !!Q.get('mother') || S.dev;

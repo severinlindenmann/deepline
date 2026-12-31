@@ -1,4 +1,5 @@
 // Game shell entry: the fixed-step loop, boot and the test hooks (window.__dl). The other parts are in src/shell/ (ARCHITECTURE.md).
+import { evolveText } from './ui/branches.js';
 import { S, A } from './shell/state.js';
 import { step, command, summary, hash, spawnHive, DT } from './sim/duel.js';
 import { CARDS, sectorLevel } from './sim/data.js';
@@ -50,7 +51,9 @@ function frame(now) {
       if (S.bot) for (const c of S.bot(S.sim)) { const ok = command(S.sim, c); if (ok && c.type === 'order') S.ui.orders++; if (ok && c.type === 'overdrive') S.ui.overdrives++; }
       step(S.sim);
     }
-    for (const e of S.sim.events) { S.fx.onEvent(e, S.sim); if (S.mode === 'play') { sfx.onEvent(e); if (e.type === 'ai') A.toast('AI: ' + e.text); if (e.type === 'rescue') A.toast('No miners left: the hangar builds one for free'); if (A.HINTS[e.type]) A.toast(A.HINTS[e.type](e), 'warn'); } }
+    let evo = ''; // PER-322: an evolution's toast comes last, so a hint in the same frame does not hide it
+    for (const e of S.sim.events) { S.fx.onEvent(e, S.sim); if (S.mode === 'play') { sfx.onEvent(e); if (e.type === 'ai') A.toast('AI: ' + e.text); if (e.type === 'evolve') evo = evolveText(e.kind); if (e.type === 'rescue') A.toast('No miners left: the hangar builds one for free'); if (A.HINTS[e.type]) A.toast(A.HINTS[e.type](e), 'warn'); } }
+    if (evo && S.mode === 'play') A.toast(evo);
     S.sim.events.length = 0;
     { const st = S.fx.takeStop(); if (st && S.mode === 'play') S.freeze = Math.max(S.freeze, st); }
     S.fx.update(held ? dt * 0.12 : dt); t1 = performance.now();
@@ -104,6 +107,7 @@ async function boot() {
     perfLog: (clear) => { const l = perf.log; if (clear) perf.log = []; return l; },
     perf: () => ({ frames: perf.frames, simMs: +(perf.sim / Math.max(1, perf.frames)).toFixed(2), hudMs: +(perf.hud / Math.max(1, perf.frames)).toFixed(2), drawMs: +(perf.draw / Math.max(1, perf.frames)).toFixed(2), avgMs: +(perf.ms / Math.max(1, perf.frames)).toFixed(2), worstMs: +perf.worst.toFixed(1) }),
     runs: () => JSON.parse(kv.get('deepline.runs') || '[]'),
+    branch: () => S.sim && { branch: S.sim.player.branch, evo: { ...S.sim.evo } }, // PER-322: the chosen Mk II branch and the run's recipes in this duel
     objective: () => $('obj-text').textContent, damage: (kind, frac) => { for (const u of S.sim.units) if (u.kind === kind) u.hp = Math.max(1, kind === 'spine' && frac >= 1 ? 0 : u.hp - u.maxhp * frac); S.sim.units = S.sim.units.filter(u => u.hp > 0); },
     spawnHive: (vk, n = 1) => { for (let i = 0; i < n; i++) spawnHive(S.sim, vk); },
     units: () => S.sim.units.map(u => ({ id: u.id, kind: u.kind, v: u.v, side: u.side, x: Math.round(u.x), y: Math.round(u.y), hp: Math.round(u.hp), maxhp: u.maxhp, elite: u.elite, lock: u.lock })),

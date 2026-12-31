@@ -1,9 +1,9 @@
 // Input: act() for every player action, keys, touch, mouse, button wiring.
 // Part of the game shell, split out of main.js (PER-347): shared state is S, functions other parts call are in A (src/shell/state.js).
 import { S, A } from './state.js';
-import { buildCost, command, shipOf } from '../sim/duel.js';
+import { buildCost, command, shipOf, mergeOptions } from '../sim/duel.js';
 import { stanceOf } from '../sim/stance.js';
-import { UNITS, FORMATIONS, FORMATION_KEYS, STANCES, STANCE_KEYS, HEAT, MUTATORS, FIELD_UPGRADES, MOTHERSHIP_KEYS } from '../sim/data.js';
+import { BRANCHES, UNITS, FORMATIONS, FORMATION_KEYS, STANCES, STANCE_KEYS, HEAT, MUTATORS, FIELD_UPGRADES, MOTHERSHIP_KEYS } from '../sim/data.js';
 import { heatAvailable } from '../sim/pilot.js';
 import { chooseNode, availableNodes } from '../sim/run.js';
 import { devPresets } from '../ui/dev.js';
@@ -105,6 +105,13 @@ $('roster').addEventListener('click', (e) => { const b = e.target.closest('[data
 $('b-miner').onclick = () => act({ type: 'build', kind: 'miner' });
 $('b-merge').onclick = () => act({ type: 'merge' });
 $('b-rebuild').onclick = () => act({ type: 'craft', id: 'rebuild' }); // Scrapper (PER-341)
+// PER-322: a branch button merges two Mk I into that Mk II now, or (nothing to merge) makes it the branch of the next merges
+$('b-branch').onclick = (e) => {
+  const b = e.target.closest('[data-branch]'); if (!b || S.mode !== 'play') return;
+  const k = b.dataset.branch, now = mergeOptions(S.sim, k).some(m => m.branch === k);
+  if (now) act({ type: 'merge', branch: k });
+  else if (act({ type: 'branch', branch: k }) || S.sim.player.branch === k) A.toast(`Next merges: ${BRANCHES[k].name}. ${BRANCHES[k].text}`);
+};
 $('b-recall').onclick = () => act({ type: 'retreat' });
 $('b-od').onclick = () => act({ type: 'overdrive' });
 $('b-auto').onclick = () => { if (act({ type: 'auto', key: 'all' })) sfx.play('card'); };

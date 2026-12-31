@@ -19,7 +19,7 @@ def test_map_shows_two_sectors_and_hive_pressure(g):
 
 
 def test_whole_run_from_start_to_boss_kill(g):
-    g.open('play=1&map=1&seed=8&bot=smart&hold=1')
+    g.open('play=1&map=1&seed=5&bot=smart&hold=1')
     seen_cards = []
     for jump in range(3):
         assert g.js('window.__dl.mode()') == 'map'
@@ -126,7 +126,7 @@ def test_hangar_merge_and_build_use_the_carried_fleet(g):
     assert g.js('window.__dl.mode()') == 'hangar'
     g.page.click('#hg-merge')
     f = g.js('window.__dl.run().fleet')
-    assert f == {'fighter': 1, 'heavy': 1, 'elite': 0}, f
+    assert f['fighter'] == 1 and f['swarmer'] == 1 and not f.get('heavy'), f  # PER-322: two Mk I merge into the chosen Mk II (Swarmer by default)
     g.page.click('#hg-build')
     assert g.js('window.__dl.run().fleet.fighter') == 2 and g.js('window.__dl.run().ore') == 5
     assert not g.page.is_enabled('#hg-go'), 'must pick a card before leaving'

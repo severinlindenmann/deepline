@@ -22,6 +22,7 @@ def test_every_choice_changes_the_run_as_its_text_says(g):
     # each choice of each event, taken on a fresh run with plenty to pay: the run changes, and in the way the fx says
     g.open(FULL)
     rows = g.js(f"""async () => {{ const R = await {RUN}, D = await {DATA}, out = [];
+      const B = await import('/src/sim/branch.js'), mk = (f, n) => Object.entries(f).reduce((s, [k, v]) => s + (B.mkOf(k) === n ? v : 0), 0); // PER-322: a Mk II / Mk III of any branch
       for (const e of D.EVENTS) e.choices.forEach((c, i) => {{
         const r = R.newRun(5, 3, 0, '', 'full'); r.ore = 300; r.crystal = 3; r.fleet.fighter = 6; r.fleet.heavy = 2; r.fleet.elite = 1; r.cards = ['twin', 'hull'];
         r.phase = 'event'; r.event = e.id; r.jump = 2;
@@ -30,7 +31,7 @@ def test_every_choice_changes_the_run_as_its_text_says(g):
         const after = {{ ore: r.ore, crystal: r.crystal, fleet: r.fleet, cards: r.cards, ship: r.ship, next: r.next }};
         out.push({{ id: e.id, i, ok, empty: !Object.keys(fx).length, changed: JSON.stringify(after) !== before, phase: r.phase, note: r.hangarNote,
           ore: after.ore - 300 === (fx.ore || 0), crystal: after.crystal - 3 === (fx.crystal || 0),
-          ships: ['fighter', 'heavy', 'elite'].every(k => after.fleet[k] - {{ fighter: 6, heavy: 2, elite: 1 }}[k] === (fx[k] || 0)),
+          ships: after.fleet.fighter - 6 === (fx.fighter || 0) && mk(after.fleet, 2) - 2 === (fx.heavy || 0) && mk(after.fleet, 3) - 1 === (fx.elite || 0),
           cards: after.cards.length - 2 === (fx.card ? 1 : 0) - (fx.cardLose || 0),
           part: !fx.part || after.ship[fx.part] === 1,
           next: !fx.next || ((after.next.hiveHp || 0) === (fx.next.hiveHp || 0) && (after.next.k || 0) === (fx.next.k || 0) && after.next.mods.length === (fx.next.mods ? 1 : 0)) }});

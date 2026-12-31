@@ -1,8 +1,9 @@
 // One run (an act): galaxy map, 3 duels, hangar and a card after each, then the boss. Pure: plain data in, plain data out,
 // so it can be saved as JSON after each sector. Randomness only from seeded generators, never Math.random.
 import { makeRng } from './rng.js';
-import { UNITS, MERGES, CARDS, CARD_SETS, CARD_MAX_LEVEL, REROLL, RELICS, RELIC_OFFER, TRAITS, MUTATORS, HEAT, ACT, MAPS, NODE_WEIGHTS, UNKNOWN_ODDS, WRECKFIELDS, ELITE, SHOP, DOCK, EVENTS, BOUNTIES, BOUNTY, SECTOR_NAMES, BOSS_NAME, SHIP_PARTS, SALVAGE, sectorLevel, AI, AI_WISHES, OUTPOST, MOTHERSHIPS, COMBAT_KINDS, SMELTER, CRAFT, MARKET } from './data.js';
+import { UNITS, MERGES, CARDS, CARD_SETS, CARD_MAX_LEVEL, REROLL, RELICS, RELIC_OFFER, TRAITS, MUTATORS, HEAT, ACT, MAPS, NODE_WEIGHTS, UNKNOWN_ODDS, WRECKFIELDS, ELITE, SHOP, DOCK, EVENTS, BOUNTIES, BOUNTY, SECTOR_NAMES, BOSS_NAME, SHIP_PARTS, SALVAGE, sectorLevel, AI, AI_WISHES, OUTPOST, MOTHERSHIPS, COMBAT_KINDS, SMELTER, CRAFT, MARKET, BRANCHES } from './data.js';
 import { isFighter } from './duel.js';
+import { evoMap, evolveFleet, found, mkOf, branchFits } from './branch.js';
 
 export const RUN_VERSION = 8;
 // Older saves are brought up to date instead of being thrown away.
@@ -180,6 +181,7 @@ export function hangarUpgrade(run, part) {
   if (motherOf(run).alloy) { const need = Math.ceil(oreCost(run, part) * SMELTER.part), short = alloyShort(run, need); run.alloy = (run.alloy || 0) + short - need; }
   run.ore -= c; run.ship[part] = (run.ship[part] || 0) + 1;
   if (part === 'ai') grantWishes(run); // the chip reaches level 2 in this hangar: the AI starts asking at once
+  evolveFleet(run); // a part can complete a recipe (PER-322)
   return true;
 }
 
@@ -224,7 +226,7 @@ export const cardPrice = (id) => { const c = CARDS.find(x => x.id === id); retur
 export function buyCard(run, i) {
   const id = run.shop && run.offer[i];
   if (!id || (run.sold || []).includes(id) || run.ore < cardPrice(id) || cardLevel(run.cards, id) >= CARD_MAX_LEVEL) return false;
-  run.ore -= cardPrice(id); run.cards.push(id); run.sold.push(id); return true;
+  run.ore -= cardPrice(id); run.cards.push(id); run.sold.push(id); evolveFleet(run); return true;
 }
 export function buyCrystal(run) {
   if (!run.shop || (run.crystalBought || 0) >= SHOP.crystalMax || run.ore < SHOP.crystal) return false;
@@ -235,7 +237,7 @@ export const currentEvent = (run) => EVENTS.find(e => e.id === run.event);
 export function eventCanPay(run, c) {
   const fx = c.fx || {};
   if (run.ore + (fx.ore || 0) < 0 || run.crystal + (fx.crystal || 0) < 0) return false;
-  if (COMBAT_KINDS.some(k => fx[k] && (run.fleet[k] || 0) + fx[k] < 0)) return false;
+  const sh = shipFx(run, fx); if (Object.entries(sh).some(([k, n]) => (run.fleet[k] || 0) + n < 0)) return false;
   if (fx.cardLose && run.cards.length < fx.cardLose) return false;
   if (fx.part && partCost({ ...run, shop: false }, fx.part) === null) return false;
   return true;
@@ -257,11 +259,12 @@ export function eventChoose(run, i) {
   if (run.phase !== 'event' || !c || !eventCanPay(run, c)) return false;
   const fx = c.fx || {}, r = makeRng(run.seed * 73 + run.jump * 19 + i), got = [];
   run.ore += fx.ore || 0; run.crystal += fx.crystal || 0;
-  for (const k of COMBAT_KINDS) if (fx[k]) run.fleet[k] = (run.fleet[k] || 0) + fx[k];
+  for (const [k, n] of Object.entries(shipFx(run, fx))) run.fleet[k] = (run.fleet[k] || 0) + n;
   if (fx.cardLose) for (let n = 0; n < fx.cardLose; n++) { const id = run.cards.pop(); if (id) got.push(`lost ${cardName(id)}`); }
   if (fx.card) { const id = freeCard(run, fx.card, r); got.push(id ? `new card: ${cardName(id)}` : 'no card left to take'); }
   if (fx.part) run.ship[fx.part] = (run.ship[fx.part] || 0) + 1;
   if (fx.relic) { const id = freeRelic(run, r); got.push(id ? `new relic: ${relicOf(id).name}` : 'no relic left to take'); }
+  evolveFleet(run); // a new card, part or Mk III can complete a recipe (PER-322)
   if (fx.next) addNext(run, fx.next);
   run.lastEvent = { id: e.id, choice: i };
   run.event = null; enterHangar(run, [], `${e.name}: ${c.text}${got.length ? ' (' + got.join(', ') + ')' : ''}`);
@@ -293,11 +296,27 @@ export function bountyState(s, b) {
 }
 export const bountyRewardText = (b) => [b.reward.ore && `${b.reward.ore} ore`, b.reward.crystal && `${b.reward.crystal} crystal`, b.reward.card && `a ${b.reward.card} card`].filter(Boolean).join(' + ');
 
+// An event's ship effects as fleet kinds (PER-322): a Mk II (heavy) or Mk III (elite) it gives is of the chosen branch;
+// one it takes is the chosen branch's if the run has it, else any Mk II / Mk III the run has (evolutions count as Mk III).
+function shipFx(run, fx) {
+  const o = {}, B = BRANCHES[runBranch(run)] || BRANCHES.swarmer;
+  for (const k of COMBAT_KINDS) {
+    const n = fx[k]; if (!n) continue;
+    const mk = k === 'heavy' ? 2 : k === 'elite' ? 3 : 0;
+    if (!mk) { o[k] = (o[k] || 0) + n; continue; }
+    let to = mk === 2 ? B.mk2 : B.mk3;
+    if (n < 0 && (run.fleet[to] || 0) + n < 0) to = Object.keys(run.fleet).find(x => mkOf(x) === mk && (run.fleet[x] || 0) >= -n) || to;
+    o[to] = (o[to] || 0) + n;
+  }
+  return o;
+}
+// A fleet with branch ships counted as plain Mk I / Mk II / Mk III (ghosts, the live 1v1 keep the old three kinds).
+export function foldFleet(f) { const o = { fighter: 0, heavy: 0, elite: 0 }; for (const [k, n] of Object.entries(f || {})) { const mk = mkOf(k); if (mk) o[['fighter', 'heavy', 'elite'][mk - 1]] += n | 0; } return o; }
 // Ghost fleet (PER-295): another player's saved fleet, fetched when the run starts (run.ghost = {name, rank, fleet}).
 // It guards the hive in the second duel of the act.
 export const GHOST_COLUMN = 2;
 export const ghostFor = (run, n) => (run.ghost && n && n.col === GHOST_COLUMN && !n.boss ? run.ghost.fleet : null);
-export const cleanGhost = (g) => (g && g.fleet && ['fighter', 'heavy', 'elite'].some(k => g.fleet[k] > 0)
+export const cleanGhost = (g) => (g && g.fleet && (g = { ...g, fleet: foldFleet(g.fleet) }) && ['fighter', 'heavy', 'elite'].some(k => g.fleet[k] > 0)
   ? { name: String(g.name || 'Unknown pilot').replace(/[^A-Za-z0-9 .'-]/g, '').slice(0, 20).trim() || 'Unknown pilot', rank: g.rank | 0, won: !!g.won, fleet: { fighter: Math.max(0, Math.min(12, g.fleet.fighter | 0)), heavy: Math.max(0, Math.min(12, g.fleet.heavy | 0)), elite: Math.max(0, Math.min(12, g.fleet.elite | 0)) } } : null);
 
 // What the duel needs from the run.
@@ -306,7 +325,7 @@ export function duelSetup(run) {
   const nx = run.next || {}, level = sectorLevel(nx.k ? { ...n, k: (n.k ?? run.jump) + nx.k } : n, run.jump + 1, run.heat || 0);
   if (nx.hiveHp) level.hiveHp = +Math.max(0.3, level.hiveHp * (1 + nx.hiveHp)).toFixed(2);
   const M = motherOf(run);
-  return { level, seed: n.seed, opts: { mother: run.mother || 'prospector', ...(M.alloy ? { alloy: run.alloy || 0 } : {}), ...(M.crane ? { scrap: run.scrap || 0 } : {}), hired: run.hired || 0, auto: { ...(run.auto || {}) }, formation: run.formation || 'wall', fleet: { ...run.fleet }, crystal: run.crystal, ghost: ghostFor(run, n), bounty: (bountyFor(run, n) || {}).id || '', mods: { ...mergeMods(run.cards, run.ship, [...run.wishMods, ...(MUTATORS[run.mutator] ? [MUTATORS[run.mutator].mods] : []), ...(M.mods ? [M.mods] : []), ...(nx.mods || []), ...(run.crafted || []).map(id => CRAFT[id].mods)], run.relics || []), outFlow: outpostFlow(run), ...((run.ai || {}).sulk > 0 && (run.ship.ai || 0) >= 1 ? { aiSlow: M.sulk || AI.sulk } : {}) } } };
+  return { level, seed: n.seed, opts: { mother: run.mother || 'prospector', ...(M.alloy ? { alloy: run.alloy || 0 } : {}), ...(M.crane ? { scrap: run.scrap || 0 } : {}), hired: run.hired || 0, auto: { ...(run.auto || {}) }, formation: run.formation || 'wall', branch: runBranch(run), evo: evoMap(run.cards, run.ship), fleet: { ...run.fleet }, crystal: run.crystal, ghost: ghostFor(run, n), bounty: (bountyFor(run, n) || {}).id || '', mods: { ...mergeMods(run.cards, run.ship, [...run.wishMods, ...(MUTATORS[run.mutator] ? [MUTATORS[run.mutator].mods] : []), ...(M.mods ? [M.mods] : []), ...(nx.mods || []), ...(run.crafted || []).map(id => CRAFT[id].mods)], run.relics || []), outFlow: outpostFlow(run), ...((run.ai || {}).sulk > 0 && (run.ship.ai || 0) >= 1 ? { aiSlow: M.sulk || AI.sulk } : {}) } } };
 }
 
 // Take the result of a finished duel into the run (call once, when the duel phase is won or lost).
@@ -321,9 +340,10 @@ export function finishDuel(run, s) {
   if (run.ai && run.ai.sulk > 0) run.ai.sulk--;
   if (s.phase !== 'won') { run.phase = 'lost'; return run; }
   const fleet = emptyFleet();
-  for (const u of s.units) if (u.side === 0 && isFighter(u) && !UNITS[u.kind].hired) fleet[u.kind]++;
+  for (const u of s.units) if (u.side === 0 && isFighter(u) && !UNITS[u.kind].hired && !u.temp) fleet[u.kind]++; // temp: split pieces and Matron ships, this fight only (PER-322)
   run.salvage = (MUTATORS[run.mutator] || {}).noSalvage ? 0 : Math.round((SALVAGE.base + SALVAGE.perJump * (n.k ?? run.jump)) * (n.type === 'elite' ? ELITE.salvage : 1) * (runMods(run).salvageMult || 1));
-  run.auto = { ...s.player.auto }; run.formation = s.player.formation;
+  run.auto = { ...s.player.auto }; run.formation = s.player.formation; run.branch = s.player.branch || run.branch;
+  found(run, s.player.stats.evolved || []);
   run.fleet = fleet; run.crystal = s.player.crystal; run.ore = s.player.ore + run.salvage; if (s.player.alloy !== undefined) run.alloy = s.player.alloy; if (s.player.scrap !== undefined) run.scrap = s.player.scrap;
   run.outposts = run.outposts || [];
   if (!n.boss) run.outposts.push({ id: n.id, name: n.name, trait: n.trait, col: n.col, type: 'drill' });
@@ -371,6 +391,7 @@ export function pickCard(run, i) {
   if (run.phase !== 'hangar' || run.offerPicked || !run.offer[i]) return false;
   run.cards.push(run.offer[i]); run.offerPicked = true;
   if (run.locked === run.offer[i]) run.locked = '';
+  evolveFleet(run); // the card can complete a recipe (PER-322)
   return true;
 }
 
@@ -419,15 +440,23 @@ export const bestOffer = (run, offer = run.offer) => offer.reduce((b, id, k) => 
 
 // Foundry: a merge that costs a crystal costs SMELTER.mk3 alloy instead (made from ore on the spot when there is none in stock).
 export const runMergeCost = (run, m) => (m.crystal && runMods(run).mk3Free ? { crystal: 0, alloy: 0 } : motherOf(run).alloy && m.crystal ? { crystal: 0, alloy: m.crystal * (motherOf(run).mk3 || SMELTER.mk3) } : { crystal: m.crystal, alloy: 0 });
-export function hangarMergeOptions(run) {
-  return MERGES.filter(m => { const c = runMergeCost(run, m); return (run.fleet[m.from] || 0) >= (m.n || 2) && run.crystal >= c.crystal && run.ore >= alloyShort(run, c.alloy) * SMELTER.ore; });
+// The Mk II branch two Mk I merge into (PER-322); the player picks it in the hangar or at a merge in the duel.
+export const runBranch = (run) => (BRANCHES[run.branch] ? run.branch : 'swarmer');
+export function setBranch(run, b) { if (!BRANCHES[b]) return false; run.branch = b; return true; }
+export function hangarMergeOptions(run, branch) {
+  const br = branch || runBranch(run);
+  return MERGES.filter(m => { if (!branchFits(m, br)) return false; const c = runMergeCost(run, m); return (run.fleet[m.from] || 0) >= (m.n || 2) && run.crystal >= c.crystal && run.ore >= alloyShort(run, c.alloy) * SMELTER.ore; });
 }
-export function hangarMerge(run) {
-  const o = hangarMergeOptions(run);
-  if (run.phase !== 'hangar' || !o.length) return false;
-  const m = o[o.length - 1], c = runMergeCost(run, m);
+// With `branch`: merge two Mk I into that Mk II now (it becomes the chosen branch). Without: the highest merge that is possible.
+export function hangarMerge(run, branch) {
+  if (branch && !BRANCHES[branch]) return false;
+  const o = hangarMergeOptions(run, branch), m = branch ? o.find(x => x.branch === branch) : o[o.length - 1];
+  if (run.phase !== 'hangar' || !m) return false;
+  if (branch) run.branch = branch;
+  const c = runMergeCost(run, m);
   if (c.alloy) { const short = alloyShort(run, c.alloy); run.ore -= short * SMELTER.ore; run.alloy = (run.alloy || 0) + short - c.alloy; }
   run.fleet[m.from] -= m.n || 2; run.fleet[m.to] = (run.fleet[m.to] || 0) + 1; run.crystal -= c.crystal; run.stats.merged++;
+  evolveFleet(run);
   return true;
 }
 // The hangar builds the mothership's main ship (Carrier: three Swarmlings for one price of three).

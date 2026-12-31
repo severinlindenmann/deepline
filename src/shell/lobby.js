@@ -71,6 +71,7 @@ function vsHud() {
   const mo = vsMergeOptions(S.vs.s, S.vs.me);
   $('b-merge').classList.toggle('off', !mo.length);
   put('merge-what', mo.length ? (mo[mo.length - 1].to === 'elite' ? 'to Mk III, 1 crystal' : 'to Mk II') : 'need 2 alike', 'textContent');
+  if ($('b-branch') && $('b-branch').firstChild) { $('b-branch').innerHTML = ''; if (S.ui) S.ui.branchKey = ''; } // PER-322: the live 1v1 has no branches
   const odPct = m.odLeft > 0 ? m.odLeft / m.odTotal * 100 : m.overdrive;
   $('od-ring').style.setProperty('--p', Math.round(odPct));
   put('od-sub', m.odLeft > 0 ? `${m.odLeft.toFixed(0)} s left` : m.overdrive >= 100 ? 'ready: 2x fire' : 'charging, or kills', 'textContent');

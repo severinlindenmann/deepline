@@ -1,0 +1,47 @@
+/* Merge branches and evolutions (PER-322): the branch picker beside Merge, the hangar branch cards and the codex. Linked before polish.css. */
+.branch-pick { display: inline-flex; gap: 2px; align-items: center; position: fixed; left: var(--bx, 200px); top: var(--by, 600px); pointer-events: auto; padding: 2px 4px 2px 8px; background: var(--plum, #1a1430); outline: 2px solid var(--edge, #2a3550); z-index: 5; }
+.branch-pick:empty { display: none; }
+.branch-pick::before { content: "Mk II"; font: 600 10px var(--H, sans-serif); letter-spacing: .12em; color: var(--dust, #8a90a8); margin-right: 4px; }
+
+.branch-pick .br { display: inline-flex; align-items: center; justify-content: center; height: 32px; min-width: 40px; padding: 0 5px; background: none; border: 0; border-bottom: 2px solid var(--edge, #2a3550); color: var(--dim); font: 600 11px var(--mono, monospace); cursor: pointer; }
+.branch-pick .br img { image-rendering: pixelated; height: auto; width: auto; max-height: 22px; opacity: .6; }
+.branch-pick .br span { display: none; } /* icons only in the bar: the Merge button says the name */
+.branch-pick .br.on { color: var(--cyan); border-bottom-color: var(--cyan); }
+.branch-pick .br.on img { opacity: 1; }
+.branch-pick .br.can:not(.on) { color: var(--text); }
+.branch-pick .br.can:hover { background: rgba(255,243,208,.06); color: var(--gold); border-bottom-color: var(--gold); }
+
+.hg-branch { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 6px 0 8px; }
+.hg-acts #hg-branch { grid-column: 1 / -1; } /* inside the action grid: its own full row, except on upright phones */
+.hg-branch .hb { display: grid; justify-items: center; text-align: center; gap: 2px; padding: 6px 4px; background: rgba(12,18,34,.7); border: 1px solid var(--line2, #2a3550); color: var(--text); cursor: pointer; min-width: 0; }
+.hg-branch .hb img { image-rendering: pixelated; height: 30px; }
+.hg-branch .hb b { font-size: 13px; } .hg-branch .hb small { color: var(--dim); font-size: 11px; line-height: 1.2; }
+.hg-branch .hb em { font-style: normal; color: var(--cyan); font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.hg-branch .hb.nomerge em { color: var(--dim); } .hg-branch .hb.on.nomerge em { color: var(--cyan); }
+.hg-branch .hb .evos { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 6px; font-size: 10px; color: var(--dim); } .hg-branch .hb .evos i { font-style: normal; } .hg-branch .hb .evos i.got { color: var(--gold); }
+.hg-branch .hb.on { border-color: var(--cyan); box-shadow: inset 0 0 0 1px var(--cyan); }
+.hg-branch .hb:hover { border-color: var(--gold); }
+#hg-fleet { flex-wrap: wrap; }
+
+.hg-codex { margin: 14px 0 4px; } /* under the cards, one row of 6 (PER-322) */
+.hg-codex .cx-head { display: flex; gap: 10px; align-items: baseline; margin-bottom: 6px; } .hg-codex .cx-head b { color: var(--gold); letter-spacing: .06em; text-transform: uppercase; font-size: 12px; } .hg-codex .cx-head span { color: var(--dim); font-size: 12px; }
+.hg-codex .cx-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; }
+.hg-codex .cx small { font-size: 10px; line-height: 1.2; } .hg-codex .cx em { display: none; }
+@media (max-width: 700px) { .hg-codex .cx-grid { grid-template-columns: repeat(3, 1fr); } }
+.hg-codex .cx { display: grid; justify-items: center; text-align: center; gap: 2px; padding: 6px 4px; border: 1px dashed var(--line2, #2a3550); color: var(--dim); font-size: 11px; }
+.hg-codex .cx img { image-rendering: pixelated; height: 30px; } .hg-codex .cx img.sil { filter: brightness(0) invert(.25); }
+.hg-codex .cx b { font-size: 12px; color: var(--dim); } .hg-codex .cx.got { border-style: solid; border-color: rgba(255,216,74,.45); } .hg-codex .cx.got b { color: var(--gold); }
+.hg-codex .cx em { font-style: normal; color: var(--text); } .hg-codex .cx u { text-decoration: none; color: var(--cyan); }
+.hg-codex .cx.live { box-shadow: inset 0 0 0 1px var(--cyan); }
+
+/* Phone upright (PER-322): the hangar stays one screen; the branch cards become three icon buttons beside Merge and Build, no codex. */
+@media (max-width: 560px) {
+  .hg-acts { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; } /* Merge | Build | the three branches as icons, one row */
+  .hg-acts #hg-branch { grid-column: auto; display: flex; gap: 3px; margin: 0; }
+  .hg-acts #hg-merge, .hg-acts #hg-build { grid-template-columns: 18px 1fr auto; column-gap: 5px; padding: 4px 6px; } .hg-acts #hg-merge img, .hg-acts #hg-build img { width: 18px; } .hg-acts #hg-merge b, .hg-acts #hg-build b { font-size: 14px; white-space: nowrap; }
+  .hg-branch .hb { display: flex; align-items: center; justify-content: center; padding: 2px; min-width: 34px; min-height: 38px; }
+  .hg-branch .hb img { height: 22px; width: 30px; object-fit: contain; }
+  .hg-branch .hb b, .hg-branch .hb small, .hg-branch .hb .evos, .hg-branch .hb em { display: none; } /* the name is the tooltip; the Merge button names the branch */
+  .hg-codex { display: none; } /* the codex is in the desktop hangar; upright phones have no room */
+  #hg-fleet { flex-wrap: nowrap; } #hg-fleet > * { flex: 1 1 0; min-width: 0; overflow: hidden; } #hg-fleet > * > span { display: none; } /* one row, as before branches: icon and count, the name is the tooltip */
+}

@@ -1,8 +1,8 @@
 // Pilot file page (PER-325): ranks with their unlocks, ship paint, lab (spend data cores) and codex (everything seen). HTML builders only.
-import { UNITS, CARDS, RELICS, EVENTS, MOTHERSHIPS, PAINTS } from '../sim/data.js';
+import { UNITS, CARDS, RELICS, EVENTS, MOTHERSHIPS, PAINTS, BRANCH_MARK } from '../sim/data.js';
 import { RANKS, rankOf } from '../sim/pilot.js';
 
-export const SHIP_NAMES = { miner: 'Miner', fighter: 'Fighter', heavy: 'Mk II', elite: 'Mk III', swarmling: 'Swarmling', dart: 'Dart', anvil: 'Anvil', longbow: 'Longbow', mender: 'Mender', raider: 'Raider', hook: 'Hook', salvager: 'Salvager', minelayer: 'Minelayer', flare: 'Flare' };
+export const SHIP_NAMES = { miner: 'Miner', fighter: 'Fighter', heavy: 'Mk II', elite: 'Mk III', swarmling: 'Swarmling', dart: 'Dart', anvil: 'Anvil', longbow: 'Longbow', mender: 'Mender', raider: 'Raider', hook: 'Hook', salvager: 'Salvager', minelayer: 'Minelayer', flare: 'Flare', ...BRANCH_MARK }; // PER-322: the merge branches and their evolutions
 export const ENEMY_NAMES = { drone: 'Drone', harvester: 'Harvester', spine: 'Spine', mortar: 'Mortar', convoy: 'Supply ship', core: 'Hive core' };
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 

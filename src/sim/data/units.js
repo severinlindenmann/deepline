@@ -1,5 +1,7 @@
 // Ships: world size, every unit, merges, tiers, motherships and their faction rules. Part of the game's numbers (src/sim/data.js re-exports every file here).
 
+import { BRANCH_UNITS, BRANCH_TIER } from './branches.js';
+
 export const WORLD = { w: 640, h: 360 };
 
 export const UNITS = {
@@ -37,22 +39,30 @@ export const UNITS = {
   drone:     { hp: 12,  speed: 72, radius: 3,  range: 30, dmg: 3,  rate: 0.5, cost: 12 },
   harvester: { hp: 34,  speed: 34, radius: 5,  cargo: 8, mineTime: 2.0 },
   convoy:    { hp: 110, speed: 13, radius: 6,  cargo: 60 },   // hive supply ship (PER-340): carries ore to the core, escorted by drones
+  ...BRANCH_UNITS,   // Mk II branches, their Mk III and the evolutions (PER-322, branches.js)
 };
 
 // merge: two of `from` make one `to`; `crystal` is the extra cost
 // `n`: how many of `from` (default 2). The last possible merge in the list is the one a merge order does.
+// branch (PER-322): two Mk I merge into the Mk II branch you chose; a Mk II of a branch merges into its own Mk III.
+// The old Mk II (heavy) and Mk III (elite) stay for old saves, ghosts and the live 1v1.
 export const MERGES = [
   { from: 'swarmling', to: 'fighter', crystal: 0, n: 3 },
-  { from: 'fighter', to: 'heavy', crystal: 0 },
+  { from: 'fighter', to: 'lancer',  crystal: 0, branch: 'lancer' },
+  { from: 'fighter', to: 'bulwark', crystal: 0, branch: 'bulwark' },
+  { from: 'fighter', to: 'swarmer', crystal: 0, branch: 'swarmer' },
   { from: 'heavy',   to: 'elite', crystal: 1 },
+  { from: 'lancer',  to: 'lancer3',  crystal: 1 },
+  { from: 'bulwark', to: 'bulwark3', crystal: 1 },
+  { from: 'swarmer', to: 'swarmer3', crystal: 1 },
 ];
 
 // Every own ship that fights (the fleet), and what each counts for in fleet power (autopilot and bots attack at a power).
-export const COMBAT_KINDS = ['fighter', 'heavy', 'elite', 'swarmling', 'dart', 'anvil', 'longbow', 'mender', 'raider', 'hook', 'salvager', 'minelayer', 'hauler', 'merc'];
+export const COMBAT_KINDS = ['fighter', 'heavy', 'elite', 'swarmling', 'dart', 'anvil', 'longbow', 'mender', 'raider', 'hook', 'salvager', 'minelayer', 'hauler', 'merc', ...Object.keys(BRANCH_UNITS)];
 // Ships built for one duel only: never carried to the next sector, never part of the fleet (PER-341: the Flare).
 export const SHORT_KINDS = ['flare'];
 
-export const TIER = { fighter: 1, heavy: 3, elite: 8, swarmling: 0.34, dart: 0.6, anvil: 2.5, longbow: 1.5, mender: 0.3, raider: 0.8, hook: 0.8, salvager: 0, minelayer: 0.4, hauler: 0.1, merc: 1 };
+export const TIER = { fighter: 1, heavy: 3, elite: 8, swarmling: 0.34, dart: 0.6, anvil: 2.5, longbow: 1.5, mender: 0.3, raider: 0.8, hook: 0.8, salvager: 0, minelayer: 0.4, hauler: 0.1, merc: 1, ...BRANCH_TIER };
 
 // Motherships (PER-339): chosen at the start of a run. Each has one rule, one weakness, a start kit and its own short build list.
 //  hp: hull (instead of UNITS.mother.hp). laser: x on the mothership laser (0 = no gun). ships: what it can build besides miners; main: the ship

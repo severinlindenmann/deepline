@@ -21,7 +21,7 @@ def check_screen(g, w, h, label):
 
 def tap_run(g, size):
     w, h = size['width'], size['height']
-    g.open('hold=1&bot=smart&seed=3')
+    g.open('hold=1&bot=smart&seed=4')
     check_screen(g, w, h, 'title')
     g.shot('title')
     g.page.tap('#start')

@@ -1,4 +1,5 @@
 // Upgrades and economy pieces: ship parts, mid-round upgrades, outposts, salvage, marks, Overdrive. Part of the game's numbers (src/sim/data.js re-exports every file here).
+import { BRANCH_MARK } from './branches.js';
 
 // Mothership parts, upgraded in the hangar with ore. Level 0 is the start. `cost[i]` buys level i+1.
 export const SHIP_PARTS = {
@@ -33,6 +34,6 @@ export const OUTPOST = {
 export const SALVAGE = { base: 60, perJump: 30 };
 
 // Ship levels as the player reads them.
-export const MARK = { fighter: 'Mk I', heavy: 'Mk II', elite: 'Mk III' };
+export const MARK = { fighter: 'Mk I', heavy: 'Mk II', elite: 'Mk III', ...BRANCH_MARK };
 
 export const OVERDRIVE = { max: 100, perKill: 7, perSecond: 1.2, time: 6, speed: 1.6, rate: 2 };

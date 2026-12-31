@@ -4,7 +4,7 @@ import { cap } from './keys.js';
 export const OBJECTIVES = [
   { id: 'build', text: 'Build two fighters. {fighter}. The small <b>miners</b> mine the rocks and bring the ore. Keep them alive.',
     done: (m) => m.fighters + m.heavies * 2 + m.elites * 4 >= 2 },
-  { id: 'merge', text: 'Two of the same kind merge into one stronger ship. {merge}.',
+  { id: 'merge', text: 'Two Mk I merge into one stronger Mk II. {merge}, or pick its kind beside Merge: <b>Lancer</b> (long range), <b>Bulwark</b> (tank) or <b>Swarmer</b> (splits when destroyed).',
     done: (m) => m.heavies + m.elites >= 1 },
   { id: 'grow', text: 'One ship alone dies. Build until you have <b>4 or more ships</b>, then send them together. Keep them near the mothership while a swarm comes.',
     done: (m) => m.fighters + m.heavies * 2 + m.elites * 4 >= 4 },
@@ -12,7 +12,7 @@ export const OBJECTIVES = [
     show: (m) => m.fighters + m.heavies * 2 + m.elites * 4 >= 4, done: (m, ui) => ui.orders >= 1 },
   { id: 'swarm', text: 'A swarm is coming for your mothership. {stance3} (Defensive stance) to keep the fleet at home, or meet it out there.',
     show: (m) => m.waves >= 1, done: (m, ui) => ui.waveClearedAt > 0 },
-  { id: 'crystal', text: 'Gold crystal lets two heavy fighters merge into an <b>elite</b> with a shield and chain shots.',
+  { id: 'crystal', text: 'Gold crystal lets two Mk II of one kind merge into a <b>Mk III</b> with a shield. With the matching card or part it evolves into a named ship.',
     show: (m) => m.crystal >= 1, done: (m) => m.elites >= 1 },
   { id: 'overdrive', text: 'Overdrive is full. {od}: faster ships, double fire rate for 6 seconds.',
     show: (m) => m.overdrive >= 100, done: (m, ui) => ui.overdrives >= 1 },

@@ -25,7 +25,8 @@ From the research (`pro-gamedev-research-2026-12-28.md` on PER-289):
 - Prospector mothership (laser turret) on the left, hive outpost on the right: core plus 2 spines plus 3 harvesters.
 - 22 ore rocks and 3 crystal rocks in the middle (crystal is risky to fetch).
 - Hive spawns defenders every 5.5 s, sends swarms from 0:40 every 24 s, each 30 % bigger.
-- Merges: 2 fighters → heavy; 2 heavies + 1 crystal → elite (shield, chain shot).
+- Merges (PER-322): 2 Mk I → a Mk II of the chosen branch: Lancer (long range, pierces armour), Bulwark (tank, draws fire) or Swarmer (splits when destroyed; the default). The picker beside Merge (duel) and the three branch cards (hangar) choose it. 2 Mk II of a branch + 1 crystal → its Mk III.
+- Evolutions: a Mk III plus a matching card or mothership part becomes a named ship at once (duel or hangar): Arc Lancer (Chain lasers card), Rail Lancer (Mining laser turret part), Warden (Reinforced hull card or hull part), Citadel (repair field level 2), Swarm Matron (Twin hangar card), Hornet Queen (Heavy rounds card). Found ones go into the pilot's codex (hangar). The live 1v1 keeps the old fighter → heavy → elite.
 - Overdrive fills over time and by kills: 6 s of 1.6x speed, 2x fire rate.
 - Objectives teach one thing at a time; the end screen gives 3 stars (win, under 4 minutes, 3 or fewer lost) and a 1-of-3 reward card.
 - Balance (`tools/dl.py sim`): smart bot wins about 18 of 20 in about 80 s; doing nothing loses at about 110 s; fighter rush without merging loses 20 of 20.

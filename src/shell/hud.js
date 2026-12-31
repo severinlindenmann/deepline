@@ -2,7 +2,9 @@
 // Part of the game shell, split out of main.js (PER-347): shared state is S, functions other parts call are in A (src/shell/state.js).
 import { S, A } from './state.js';
 import { buildCost, summary, mergeOptions, shipOf, craftBlocked } from '../sim/duel.js';
-import { TELEGRAPH, OVERDRIVE, TRAITS, FORMATIONS, SMELTER } from '../sim/data.js';
+import { TELEGRAPH, OVERDRIVE, TRAITS, FORMATIONS, SMELTER, MARK } from '../sim/data.js';
+import { branchOf } from '../sim/branch.js';
+import { branchPickHtml } from '../ui/branches.js';
 import { kv } from '../kv.js';
 import { BOUNTIES } from '../sim/data.js';
 import { bountyState } from '../sim/run.js';
@@ -48,9 +50,17 @@ function hud(force) {
   A.autoState(m);
   A.paintRoster(m);
   { const mc = buildCost(S.sim, 'miner'); $('b-miner').classList.toggle('off', m.ore < mc); put('miner-cost', mc + ' ore', 'textContent'); }
-  const mo = mergeOptions(S.sim);
+  const mo = mergeOptions(S.sim), br = branchOf(S.sim), last = mo[mo.length - 1];
   $('b-merge').classList.toggle('off', !mo.length);
-  put('merge-what', mo.length ? (mo[mo.length - 1].to === 'elite' ? (shipOf(S.sim).alloy ? `to Mk III, ${shipOf(S.sim).mk3 || SMELTER.mk3} alloy` : 'to Mk III, 1 crystal') : mo[mo.length - 1].to === 'fighter' ? '3 Swarmlings to Mk I' : 'to Mk II') : shipOf(S.sim).main === 'swarmling' ? 'need 3 Swarmlings' : 'need 2 alike', 'textContent');
+  // PER-322: the Merge button says what it makes (the chosen Mk II branch, a Mk III, or its evolution); the three branch buttons beside it
+  const to = last ? S.sim.evo[last.to] || last.to : '', cost = last && last.crystal ? (shipOf(S.sim).alloy ? `, ${shipOf(S.sim).mk3 || SMELTER.mk3} alloy` : ', 1 crystal') : '';
+  put('merge-what', last ? (last.to === 'fighter' ? '3 Swarmlings to Mk I' : `to ${MARK[to] || to}${cost}`) : shipOf(S.sim).main === 'swarmling' ? 'need 3 Swarmlings' : 'need 2 alike', 'textContent');
+  const can = mergeOptions(S.sim, br).some(m => m.branch), key = br + (can ? '+' : '-');
+  if ($('b-branch') && S.ui.branchKey !== key) {
+    S.ui.branchKey = key; $('b-branch').innerHTML = branchPickHtml(br, can);
+    const mb = $('b-merge').getBoundingClientRect(), ab = $('actions').getBoundingClientRect(), z = parseFloat(getComputedStyle(document.body).zoom) || 1; // float above the Merge button (the bar clips what is outside it)
+    $('b-branch').style.setProperty('--bx', Math.round(mb.left / z) + 'px'); $('b-branch').style.setProperty('--by', Math.round(ab.top / z - 40) + 'px');
+  }
   const odPct = m.odLeft > 0 ? m.odLeft / m.odTotal * 100 : m.overdrive;
   $('od-ring').style.setProperty('--p', Math.round(odPct));
   const odLeftToFull = Math.ceil((OVERDRIVE.max - m.overdrive) / (OVERDRIVE.perSecond * (S.sim.mods.odRate || 1)));

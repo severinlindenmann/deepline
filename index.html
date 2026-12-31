@@ -15,6 +15,7 @@
 <link rel="stylesheet" href="css/cards.css">
 <link rel="stylesheet" href="css/pilotfile.css">
 <link rel="stylesheet" href="css/hall.css">
+<link rel="stylesheet" href="css/branches.css">
 <link rel="stylesheet" href="css/polish.css">
 </head>
 <body data-mode="title">
@@ -45,6 +46,7 @@
   <p>In a duel: K win, L lose, O +200 ore, U full Overdrive. ` or Shift+D hides this. Dev runs are never saved.</p>
 </div>
 <div id="devtag">DEV · K win · L lose · O ore · U overdrive</div>
+<div class="hud branch-pick" id="b-branch"></div>
 <div class="hud" id="bottom">
   <div class="panel" id="actions">
     <div class="grp" id="g-fighters"><div class="gt">Fighters</div>
@@ -148,7 +150,9 @@
           <button class="act" id="hg-merge"><img id="i-hg-merge" alt=""><b>Merge</b><small id="hg-merge-what">need 2 of a kind</small><kbd data-kbd="hgmerge"></kbd></button>
           <button class="act" id="hg-build"><img id="i-hg-build" alt=""><b id="hg-build-name">Fighter</b><small id="hg-ore">25 ore</small><kbd data-kbd="hgbuild"></kbd></button>
           <button class="act" id="hg-auto"><img id="i-hg-auto" alt=""><b>Auto hangar</b><small>parts, merge, build, card</small><kbd data-kbd="hgauto"></kbd></button>
+          <div id="hg-branch" class="hg-branch"></div>
         </div>
+        <p class="hg-explain">Two Mk I merge into the Mk II you choose. Two Mk II of one kind and a crystal make its Mk III; with the matching card or part it evolves.</p>
       </section>
       <section class="sec"><div class="sec-t"><i>2</i>Mothership parts <em>pay with ore</em></div>
         <div id="hg-ship"></div><div id="hg-parts"></div>
@@ -165,6 +169,7 @@
       <div id="rewards"></div>
       <div id="hg-cardbar"></div>
       <div id="map-cards2" class="chips"></div>
+      <div id="hg-codex" class="hg-codex"></div>
     </section>
     <div class="foot"><button class="go" id="hg-next">Next <kbd data-kbd="next"></kbd></button><button class="go" id="hg-go" disabled>Next sector <kbd data-kbd="next"></kbd></button></div>
   </div>

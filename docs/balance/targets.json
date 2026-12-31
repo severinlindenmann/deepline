@@ -73,6 +73,31 @@
      "standard"
     ],
     "seeds": "1-30"
+   },
+   {
+    "personas": [
+     "lancer",
+     "bulwark",
+     "swarmer"
+    ],
+    "scenarios": [
+     "standard"
+    ],
+    "seeds": "1-30"
+   },
+   {
+    "personas": [
+     "evoArc",
+     "evoRail",
+     "evoWarden",
+     "evoCitadel",
+     "evoMatron",
+     "evoHornet"
+    ],
+    "scenarios": [
+     "standard"
+    ],
+    "seeds": "1-15"
    }
   ],
   "full": [
@@ -124,6 +149,49 @@
      "standard"
     ],
     "seeds": "1-100"
+   }
+  ],
+  "branches": [
+   {
+    "personas": [
+     "smart",
+     "boost",
+     "idle",
+     "passive",
+     "rush",
+     "lancer",
+     "bulwark",
+     "swarmer"
+    ],
+    "scenarios": [
+     "standard"
+    ],
+    "seeds": "1-40"
+   }
+  ],
+  "evolutions": [
+   {
+    "personas": [
+     "lancer",
+     "bulwark",
+     "swarmer",
+     "evoArc",
+     "evoRail",
+     "evoWarden",
+     "evoCitadel",
+     "evoMatron",
+     "evoHornet",
+     "noArc",
+     "noRail",
+     "noWarden",
+     "noCitadel",
+     "noMatron",
+     "noHornet"
+    ],
+    "scenarios": [
+     "standard"
+    ],
+    "seeds": "1-40"
    }
   ]
  },
