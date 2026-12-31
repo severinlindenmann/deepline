@@ -27,6 +27,7 @@ The player acts only through `command(state, cmd)`; seed + command log replays a
 | live 1v1 | `src/sim/versus.js`, `src/ui/versus.js`, server in `publish/deepline` |
 
 ## Tests and gates (cheapest first)
+All of them in one command: `sh tools/check.sh [browsers]`. Size and token numbers: `python3 tools/health.py`.
 1. `sh tools/balance.sh smoke` : about 630 whole runs on all cores, 15 s (0.2 s if nothing changed); required after any change in `src/sim/`.
 2. `uv run --with playwright python tools/dl.py e2e [-k name]` : browser tests in headless Brave; use `-k` while working, whole suite before the PR.
 3. `sh tools/nodetest.sh` : node tests of the sim, no browser (`tests/node/*.mjs`), parallel, 2.5 s. `golden.mjs` replays 4 whole-run duels + 1 autopilot duel and checks the digest pinned as `GOLDEN` in `tests/test_lockstep.py`; it must stay equal in every refactor (change it only when the rules change on purpose).
