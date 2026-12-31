@@ -1,5 +1,5 @@
 // Difficulty: levels, the curve per sector, economy, Heat, handicaps, and sectorLevel() that builds one sector. Part of the game's numbers (src/sim/data.js re-exports every file here).
-import { CONVOY } from './units.js';
+import { CONVOY, WRECKS } from './units.js';
 import { HIVE_MIX, MORTAR_SPOTS } from './combat.js';
 import { TRAITS } from './cards.js';
 import { ELITE, ACT } from './map.js';
@@ -97,7 +97,7 @@ export function sectorLevel(node, jump, heat = 0) {
   if (va || vs) hive.variants = { aegis: +(va * HIVE_MIX.aegis).toFixed(3), splitter: +(vs * HIVE_MIX.splitter).toFixed(3) };
   if (node.boss) hive.raid = { first: 40, every: Math.round(36 / HIVE_MIX.raid), n: 2 };
   else if (k >= 0.7 && HIVE_MIX.raid > 0) hive.raid = { first: Math.round(58 - 5 * k), every: Math.round((52 - 6 * (k - 0.7)) / HIVE_MIX.raid), n: k >= 2.2 ? 2 : 1 };
-  hive.garrison = Math.round(C('garrison')); hive.defCap = Math.round(C('defCap'));
+  hive.garrison = Math.round(C('garrison')) + (t.garrison || 0); hive.defCap = Math.round(C('defCap'));
   const spines = [...base.spines];
   const extra = [{ x: 556, y: 180 }, { x: 520, y: 96 }, { x: 520, y: 264 }, { x: 500, y: 180 }];
   const nExtra = (t.spines || 0) + (k >= 1 ? 1 : 0) + (k >= 2 ? 1 : 0) + (node.boss ? 1 : 0) + (isElite ? ELITE.spines : 0) + (!node.boss && k >= 3 ? 1 : 0);
@@ -112,5 +112,6 @@ export function sectorLevel(node, jump, heat = 0) {
     adaptViolet: ECON.adaptViolet + H('adapt', (a, v) => a + v, 0), startOre: H('ore', (a, v) => a + v, 0),
     field: { ...base.field, ...t.field }, trait: node.trait,
     ...(node.boss ? { convoy: { ...CONVOY.tribute, repeat: true } } : t.convoy ? { convoy: t.convoy } : {}),
+    ...(t.wrecks ? { wrecks: WRECKS.field } : {}), // Wreckfield (PER-341): old wrecks lie in the field
   };
 }

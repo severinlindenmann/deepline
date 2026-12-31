@@ -1,7 +1,7 @@
 // One run (an act): galaxy map, 3 duels, hangar and a card after each, then the boss. Pure: plain data in, plain data out,
 // so it can be saved as JSON after each sector. Randomness only from seeded generators, never Math.random.
 import { makeRng } from './rng.js';
-import { UNITS, MERGES, CARDS, TRAITS, MUTATORS, HEAT, ACT, MAPS, NODE_WEIGHTS, UNKNOWN_ODDS, ELITE, SHOP, DOCK, EVENTS, SECTOR_NAMES, BOSS_NAME, SHIP_PARTS, SALVAGE, sectorLevel, AI, AI_WISHES, OUTPOST, MOTHERSHIPS, COMBAT_KINDS, SMELTER } from './data.js';
+import { UNITS, MERGES, CARDS, TRAITS, MUTATORS, HEAT, ACT, MAPS, NODE_WEIGHTS, UNKNOWN_ODDS, WRECKFIELDS, ELITE, SHOP, DOCK, EVENTS, SECTOR_NAMES, BOSS_NAME, SHIP_PARTS, SALVAGE, sectorLevel, AI, AI_WISHES, OUTPOST, MOTHERSHIPS, COMBAT_KINDS, SMELTER, CRAFT } from './data.js';
 import { isFighter } from './duel.js';
 
 export const RUN_VERSION = 8;
@@ -56,7 +56,7 @@ function linkColumns(r, A, B) {
 function buildMap(seed, mode) {
   const M = MAPS[mode] || MAPS.full;
   if (mode === 'classic') {
-    const r = makeRng(seed * 7919 + 13), names = [...SECTOR_NAMES], traits = Object.keys(TRAITS).filter(t => t !== 'convoy'), cols = []; // the old act has no convoys
+    const r = makeRng(seed * 7919 + 13), names = [...SECTOR_NAMES], traits = Object.keys(TRAITS).filter(t => t !== 'convoy' && t !== 'wreckfield'), cols = []; // the old act has no convoys or wreckfields
     for (let c = 1; c <= ACT.duels; c++) {
       const pool = [...traits], col = [];
       for (let i = 0; i < ACT.perColumn; i++) {
@@ -70,7 +70,7 @@ function buildMap(seed, mode) {
     cols.forEach((col, c) => col.forEach(n => { n.links = (cols[c + 1] || []).map(m => m.id); }));
     return cols;
   }
-  const r = makeRng(seed * 7919 + 29), names = [...SECTOR_NAMES], traits = Object.keys(TRAITS), cols = [];
+  const r = makeRng(seed * 7919 + 29), names = [...SECTOR_NAMES], traits = Object.keys(TRAITS).filter(t => t !== 'wreckfield'), cols = [];
   for (let c = 0; c < M.fightCols; c++) {
     const n = r.int(M.size[0], M.size[1]), types = nodeTypes(r, c, n, M), col = [];
     for (let i = 0; i < n; i++) {
@@ -84,6 +84,8 @@ function buildMap(seed, mode) {
   cols.push([{ id: `c${M.fightCols + 1}n0`, col: M.fightCols + 1, idx: 0, name: BOSS_NAME, trait: null, type: 'boss', boss: true, k: M.bossK, coreMul: M.coreMul, seed: seed * 101 + 99 }]);
   for (let c = 0; c + 1 < cols.length; c++) linkColumns(r, cols[c], cols[c + 1]);
   cols[cols.length - 1][0].links = [];
+  const w = makeRng(seed * 7919 + 71); // Wreckfields on their own generator (PER-341)
+  for (const col of cols) { const f = col.filter(n => n.type === 'fight'); if (f.length && w.next() < WRECKFIELDS.perColumn) f[w.int(0, f.length - 1)].trait = 'wreckfield'; }
   return cols;
 }
 
@@ -98,7 +100,7 @@ export function newRun(seed, rank = 1, heat = 0, mutator = '', mode = 'full', mo
   for (const [k, n] of Object.entries(M.kit || {})) fleet[k] += n;
   return {
     v: RUN_VERSION, mode, seed, rank, hard: heat > 0, heat, mutator, mother, formation: 'wall', xpGained: 0, phase: 'map', jump: 0, nodeId: '', map: buildMap(seed, mode),
-    fleet, crystal: 0, ...(M.alloy ? { alloy: 0 } : {}), ore: 0, salvage: 0, ship: { laser: 0, hull: 0, field: 0, ai: M.ai || 0 }, ai: { sulk: 0, granted: 0, refused: 0, deals: 0, asked: [] }, wish: '', wishLeft: 0, wishMods: [], outposts: [], cards: [], auto: { build: false, merge: false, attack: false, recall: false }, offer: [], offerPicked: true,
+    fleet, crystal: 0, ...(M.alloy ? { alloy: 0 } : {}), ...(M.crane ? { scrap: M.scrap || 0, crafted: [] } : {}), ore: 0, salvage: 0, ship: { laser: 0, hull: 0, field: 0, ai: M.ai || 0 }, ai: { sulk: 0, granted: 0, refused: 0, deals: 0, asked: [] }, wish: '', wishLeft: 0, wishMods: [], outposts: [], cards: [], auto: { build: false, merge: false, attack: false, recall: false }, offer: [], offerPicked: true,
     next: null, event: null, shop: false, hangarNote: '', seenEvents: [],
     stats: { duels: 0, kills: 0, lost: 0, merged: 0, time: 0, ore: 0 }, history: [],
   };
@@ -125,7 +127,7 @@ export function mergeMods(cardIds, ship = {}, extras = []) {
   const m = {};
   const addMods = (mods) => {
     for (const [k, v] of Object.entries(mods)) {
-      if (['fastBuild', 'motherHp', 'odRate', 'odTime', 'dmg', 'motherDmg', 'fighterHp', 'aiMine', 'minerCargo'].includes(k)) m[k] = (m[k] || 1) * v;
+      if (['fastBuild', 'motherHp', 'odRate', 'odTime', 'dmg', 'motherDmg', 'fighterHp', 'aiMine', 'minerCargo', 'rate', 'taken'].includes(k)) m[k] = (m[k] || 1) * v;
       else if (k === 'salvage' || k === 'repair' || k === 'ai' || k === 'aiMerge') m[k] = Math.max(m[k] || 0, v);
       else m[k] = (m[k] || 0) + v;
     }
@@ -233,7 +235,7 @@ export function duelSetup(run) {
   const level = sectorLevel(n, run.jump + 1, run.heat || 0);
   if (run.next && run.next.hiveHp) level.hiveHp = +(level.hiveHp * (1 + run.next.hiveHp)).toFixed(2);
   const M = motherOf(run);
-  return { level, seed: n.seed, opts: { mother: run.mother || 'prospector', ...(M.alloy ? { alloy: run.alloy || 0 } : {}), auto: { ...(run.auto || {}) }, formation: run.formation || 'wall', fleet: { ...run.fleet }, crystal: run.crystal, ghost: ghostFor(run, n), mods: { ...mergeMods(run.cards, run.ship, [...run.wishMods, ...(MUTATORS[run.mutator] ? [MUTATORS[run.mutator].mods] : []), ...(M.mods ? [M.mods] : [])]), outFlow: outpostFlow(run), ...((run.ai || {}).sulk > 0 && (run.ship.ai || 0) >= 1 ? { aiSlow: M.sulk || AI.sulk } : {}) } } };
+  return { level, seed: n.seed, opts: { mother: run.mother || 'prospector', ...(M.alloy ? { alloy: run.alloy || 0 } : {}), ...(M.crane ? { scrap: run.scrap || 0 } : {}), auto: { ...(run.auto || {}) }, formation: run.formation || 'wall', fleet: { ...run.fleet }, crystal: run.crystal, ghost: ghostFor(run, n), mods: { ...mergeMods(run.cards, run.ship, [...run.wishMods, ...(MUTATORS[run.mutator] ? [MUTATORS[run.mutator].mods] : []), ...(M.mods ? [M.mods] : []), ...(run.crafted || []).map(id => CRAFT[id].mods)]), outFlow: outpostFlow(run), ...((run.ai || {}).sulk > 0 && (run.ship.ai || 0) >= 1 ? { aiSlow: M.sulk || AI.sulk } : {}) } } };
 }
 
 // Take the result of a finished duel into the run (call once, when the duel phase is won or lost).
@@ -249,7 +251,7 @@ export function finishDuel(run, s) {
   for (const u of s.units) if (u.side === 0 && isFighter(u)) fleet[u.kind]++;
   run.salvage = (MUTATORS[run.mutator] || {}).noSalvage ? 0 : Math.round((SALVAGE.base + SALVAGE.perJump * (n.k ?? run.jump)) * (n.type === 'elite' ? ELITE.salvage : 1));
   run.auto = { ...s.player.auto }; run.formation = s.player.formation;
-  run.fleet = fleet; run.crystal = s.player.crystal; run.ore = s.player.ore + run.salvage; if (s.player.alloy !== undefined) run.alloy = s.player.alloy;
+  run.fleet = fleet; run.crystal = s.player.crystal; run.ore = s.player.ore + run.salvage; if (s.player.alloy !== undefined) run.alloy = s.player.alloy; if (s.player.scrap !== undefined) run.scrap = s.player.scrap;
   run.outposts = run.outposts || [];
   if (!n.boss) run.outposts.push({ id: n.id, name: n.name, trait: n.trait, col: n.col, type: 'drill' });
   run.jump++;
@@ -278,7 +280,7 @@ export function pickCard(run, i) {
 }
 
 // Foundry: a merge that costs a crystal costs SMELTER.mk3 alloy instead (made from ore on the spot when there is none in stock).
-export const runMergeCost = (run, m) => (motherOf(run).alloy && m.crystal ? { crystal: 0, alloy: m.crystal * SMELTER.mk3 } : { crystal: m.crystal, alloy: 0 });
+export const runMergeCost = (run, m) => (motherOf(run).alloy && m.crystal ? { crystal: 0, alloy: m.crystal * (motherOf(run).mk3 || SMELTER.mk3) } : { crystal: m.crystal, alloy: 0 });
 export function hangarMergeOptions(run) {
   return MERGES.filter(m => { const c = runMergeCost(run, m); return (run.fleet[m.from] || 0) >= (m.n || 2) && run.crystal >= c.crystal && run.ore >= alloyShort(run, c.alloy) * SMELTER.ore; });
 }
@@ -303,6 +305,25 @@ export function hangarSmelt(run) {
   if (run.phase !== 'hangar' || !motherOf(run).alloy || run.ore < c) return false;
   run.ore -= c; run.alloy = (run.alloy || 0) + SMELTER.batch; return true;
 }
+// Crafting in the hangar (PER-341, CRAFT): the Scrap press, Armour plating and Overclock. Plating and Overclock are made once per run.
+// Returns what is missing ('' = it can be made). Alloy that is short is not smelted on the spot here: you see what you pay.
+export function hangarCraftBlocked(run, id) {
+  const R = CRAFT[id];
+  if (!R || R.where === 'duel' || run.scrap === undefined) return 'none';
+  if (R.mods && (run.crafted || []).includes(id)) return 'made';
+  if ((run.scrap || 0) < (R.scrap || 0)) return 'scrap';
+  if (run.ore < (R.ore || 0)) return 'ore';
+  if ((run.alloy || 0) < (R.alloy || 0) && !(id === 'press')) return 'alloy';
+  return '';
+}
+export function hangarCraft(run, id) {
+  if (run.phase !== 'hangar' || hangarCraftBlocked(run, id)) return false;
+  const R = CRAFT[id];
+  run.scrap -= R.scrap || 0; run.ore -= R.ore || 0;
+  if (id === 'press') run.alloy = (run.alloy || 0) + R.alloy; else run.alloy -= R.alloy || 0;
+  if (R.mods) run.crafted = [...(run.crafted || []), id];
+  return true;
+}
 export function leaveHangar(run) {
   if (run.phase !== 'hangar' || !run.offerPicked || run.wish) return false;
   run.phase = 'map'; run.shop = false; run.hangarNote = ''; return true;
@@ -311,11 +332,21 @@ export function leaveHangar(run) {
 // Autopilot for the hangar (one click): upgrade parts, merge, build. The card stays the player's choice.
 export function hangarAuto(run) {
   if (run.phase !== 'hangar') return false;
+  autoCraft(run);
   for (const part of ['field', 'laser', 'hull']) hangarUpgrade(run, part);
   while (hangarMerge(run)); while (hangarBuild(run));
   for (const part of ['ai']) hangarUpgrade(run, part);
   while (run.wish) { if (!answerWish(run, 'yes') && !answerWish(run, 'deal')) answerWish(run, 'no'); }
   return true;
+}
+// Scrapper crafting the plain way (one-click hangar, bots): Overclock, then Armour plating, the press for the alloy they need, then the press with the rest of the scrap.
+export function autoCraft(run) {
+  if (run.scrap === undefined || run.phase !== 'hangar') return;
+  for (const id of ['overclock', 'plating']) {
+    while (hangarCraftBlocked(run, id) === 'alloy' && hangarCraftBlocked(run, 'press') === '' && (run.scrap - 1) >= (CRAFT[id].scrap || 0)) hangarCraft(run, 'press');
+    hangarCraft(run, id);
+  }
+  while (run.scrap > 0 && hangarCraft(run, 'press'));
 }
 // The card the game would pick for you (shown as "Suggested").
 export function suggestCard(run) {

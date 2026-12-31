@@ -21,6 +21,9 @@ export const NODE_TYPES = {
   boss:    { label: 'Act boss',    text: 'The hive heart.' },
 };
 
+// Wreckfields (PER-341): laid over a finished map with their own seeded generator, so the rest of every map stays as it was: in each fight column
+// one fight node becomes a Wreckfield with this chance.
+export const WRECKFIELDS = { perColumn: 0.3 };
 export const UNKNOWN_ODDS = { fight: 4, event: 3.5, elite: 1, shop: 1, dock: 1 };
 
 // Weights of node types in the middle columns (shop, dock and elite only from the third column; each at most once per column).

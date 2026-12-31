@@ -64,7 +64,8 @@
      "aggressive",
      "mindIdle",
      "pirate",
-     "miner"
+     "miner",
+     "crafter"
     ],
     "scenarios": [
      "standard"
@@ -88,7 +89,8 @@
      "mindIdle",
      "smart",
      "pirate",
-     "miner"
+     "miner",
+     "crafter"
     ],
     "scenarios": [
      "standard"
@@ -302,6 +304,15 @@
     0.7
    ],
    "text": "Foundry mothership with its own persona wins 25 to 70 % of full runs (PER-340)"
+  },
+  {
+   "key": "crafter/standard",
+   "metric": "winRate",
+   "band": [
+    0.25,
+    0.7
+   ],
+   "text": "Scrapper mothership with its own persona wins 25 to 70 % of full runs (PER-341)"
   }
  ],
  "knobs": {

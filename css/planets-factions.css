@@ -41,3 +41,11 @@
   .cnt .rs img { image-rendering: pixelated; } .cnt .rs kbd { font-size: 9px; line-height: 1; padding: 1px 3px; min-width: 0; margin-left: 1px; }
   @media (max-width: 900px), (max-height: 500px) { .cnt .rs { min-height: 30px; min-width: 34px; align-items: center; padding: 2px 5px; } } /* a thumb needs 30 px */
   .cnt .rs:hover { border-color: var(--line2, #6a5a9a); } .cnt .rs.off { opacity: .45; } .cnt .rs.nope { animation: nope .3s; }
+/* Scrapper (PER-341): scrap in the resource panel with its Rebuild button; the crafting bench in the hangar parts */
+#scrap { color: var(--gold, #ffcf5a); } #scrap-box[hidden] { display: none !important; }
+#scrap-box { position: relative; } #b-rebuild { all: unset; box-sizing: border-box; cursor: pointer; margin-left: 6px; padding: 1px 5px; border: 1px solid var(--edge); border-radius: 3px; font-size: 11px; white-space: nowrap; }
+#b-rebuild kbd { font-size: 9px; margin-left: 3px; } #b-rebuild.off { opacity: .45; } #b-rebuild.nope { animation: nope .3s; }
+@media (max-width: 900px), (max-height: 500px) { #b-rebuild { min-height: 30px; padding: 2px 6px; } }
+#hg-parts .craft-head { grid-column: 1 / -1; font-size: 13px; color: var(--dust); margin-top: 4px; } #hg-parts .craft-head b { color: var(--gold, #ffcf5a); }
+/* seven motherships (PER-341): four in a row on a wide screen so all fit without scrolling; the card shrinks a little */
+@media (min-width: 1100px) { .card-main.wide.ships { width: min(1240px, 100%); } #ms-list { grid-template-columns: repeat(4, 1fr); gap: 10px; } .ms { min-height: 0; padding: 8px 10px 6px; gap: 4px; } .ms .art { height: 40px; } .ms .art img { max-height: 40px; } .ms .msrule { font-size: 12.5px; } .ms .weak { font-size: 12px; } }

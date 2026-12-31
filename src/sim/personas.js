@@ -2,10 +2,10 @@
 // situations. Pure: no DOM, no Math.random. Used by tests/personas.html (the matrix), tools/dl.py `personas` and the e2e test.
 // A persona never adapts: it plays the same plan in every scenario, so a plan that wins above 70 % everywhere is a dominant strategy.
 import { hypot } from './dmath.js';
-import { createDuel, step, command, summary, mergeOptions, buildCost, isFighter, shipOf } from './duel.js';
+import { createDuel, step, command, summary, mergeOptions, buildCost, isFighter, shipOf, craftBlocked } from './duel.js';
 import { UNITS } from './data.js';
 import { newRun, duelSetup, finishDuel, availableNodes, chooseNode, hangarUpgrade, hangarMerge, hangarBuild, pickCard, leaveHangar,
-  answerWish, wishCost, setOutpost, aiLevel, hangarAuto, buyCard, cardPrice, currentEvent, eventChoose, eventCanPay } from './run.js';
+  answerWish, wishCost, setOutpost, aiLevel, hangarAuto, buyCard, cardPrice, currentEvent, eventChoose, eventCanPay, autoCraft } from './run.js';
 
 // ---------- the duel plan of a persona ----------
 // o: think (seconds between decisions), miners (wanted), minersFirst, merge, attackPower, keepAttack, ring (defend home), forms (Wall/Spear),
@@ -35,6 +35,7 @@ export function planBot(o) {
     if (m.miners + m.queue.filter(k => k === 'miner').length < wanted && m.ore >= buildCost(s, 'miner') && m.queue.length === 0) cmds.push({ type: 'build', kind: 'miner' });
     else if (m.ore >= buildCost(s, kind) && m.queue.length < 2 && (!o.minersFirst || m.miners >= wanted)) { cmds.push({ type: 'build', kind }); mixI++; }
     if (o.merge !== false && mergeOptions(s).length) cmds.push({ type: 'merge' });
+    if (o.craft && craftBlocked(s, 'rebuild') === '') cmds.push({ type: 'craft', id: 'rebuild' }); // Scrapper (PER-341): wrecks near home into fighters
     const threat = s.units.filter(u => u.side === 1 && u.kind === 'drone' && hypot(u.x - mother.x, u.y - mother.y) < 130).length;
     const need = o.attackPower ?? 16;
     if (o.ring && threat >= 3) {
@@ -86,6 +87,7 @@ function hangarPlan(run, h) {
   if (h.relay) for (const o of run.outposts || []) setOutpost(run, o.id, 'relay');
   if (h.auto) hangarAuto(run);
   else {
+    if (h.craft) autoCraft(run); // Scrapper (PER-341): Overclock, Armour plating, the press
     if (h.ai) while (aiLevel(run) < h.ai && hangarUpgrade(run, 'ai'));
     for (const p of h.parts || []) hangarUpgrade(run, p);
   }
@@ -177,6 +179,8 @@ export const PERSONAS = {
   // part 2 (PER-340)
   pirate:         { faction: 'corsair', note: 'Corsair: Raiders and Hooks rob harvesters and convoys, the fleet strikes early', d: { ...SMART, mix: true, raid: true, attackPower: 16, keepAttack: 8 }, h: { ...SMART_H, parts: ['hull', 'laser'] }, m: ['convoy', 'rich'], mother: 'corsair' },
   miner:          { faction: 'foundry', note: 'Foundry: five miners, then Anvils, Longbows and fighters; Mk III from alloy', d: { ...SMART, mix: true, miners: 5, attackPower: 16, keepAttack: 8 }, h: { ...SMART_H, parts: ['hull', 'laser', 'field'] }, m: ['rich'], mother: 'foundry' },
+  // part 3 (PER-341)
+  crafter:        { faction: 'scrapper', note: 'Scrapper: fights near home so the crane gets the wrecks, Salvagers bring the rest; rebuilds wrecks, crafts Overclock and plating', d: { ...SMART, mix: true, craft: true, attackPower: 16, keepAttack: 8 }, h: { ...SMART_H, craft: true, parts: ['hull', 'laser', 'field'] }, m: ['wreckfield', 'rich'], mother: 'scrapper' },
   slow:           { ablate: 'reaction speed', note: 'smart decides only every 3 s', d: { ...SMART, think: 3 }, h: SMART_H, m: ['rich'] },
 };
 
@@ -197,6 +201,7 @@ export const SCENARIOS = {
   scarce:    { note: 'Scarce start: 30 ore less in every duel', fix: (r) => { r.wishMods.push({ ore: -30 }); } },
   nestRoad:  { note: 'Every sector is a Nest (strong hive, 4 cards)', fix: (r) => { for (const col of r.map) for (const n of col) if (!n.boss) n.trait = 'nest'; } },
   convoyRoad: { note: 'Every sector is a Convoy sector: a hive supply ship with 4 escorts crosses the field (PER-340)', fix: (r) => { for (const col of r.map) for (const n of col) if (!n.boss) n.trait = 'convoy'; } },
+  wreckRoad: { note: 'Every sector is a Wreckfield: old wrecks in the field, fewer rocks, a few guards (PER-341)', fix: (r) => { for (const col of r.map) for (const n of col) if (!n.boss) n.trait = 'wreckfield'; } },
   quietRoad: { note: 'Every sector is Quiet (thin ore, weak hive)', fix: (r) => { for (const col of r.map) for (const n of col) if (!n.boss) n.trait = 'quiet'; } },
 };
 

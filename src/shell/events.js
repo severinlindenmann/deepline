@@ -1,9 +1,9 @@
 // Events with a choice and a price, rewards, run end screens and Retry.
 // Part of the game shell, split out of main.js (PER-347): shared state is S, functions other parts call are in A (src/shell/state.js).
 import { S, A } from './state.js';
-import { CARDS, SHIP_PARTS, AI_WISHES, MARK, OUTPOST, HEAT, MUTATORS, COMBAT_KINDS, SMELTER } from '../sim/data.js';
+import { CARDS, SHIP_PARTS, AI_WISHES, MARK, OUTPOST, HEAT, MUTATORS, COMBAT_KINDS, SMELTER, CRAFT } from '../sim/data.js';
 import { RANKS, rankOf, heatAvailable } from '../sim/pilot.js';
-import { pickCard, hangarMerge, hangarBuild, hangarMergeOptions, leaveHangar, totalJumps, migrateRun, hangarUpgrade, partCost, hangarAuto, suggestCard, buyCard, cardPrice, currentEvent, eventChoose, eventCanPay, answerWish, wishCost, wishAffordable, outpostNet, outpostFlow, setOutpost, motherOf, hangarBuildCost, hangarSmelt } from '../sim/run.js';
+import { pickCard, hangarMerge, hangarBuild, hangarMergeOptions, leaveHangar, totalJumps, migrateRun, hangarUpgrade, partCost, hangarAuto, suggestCard, buyCard, cardPrice, currentEvent, eventChoose, eventCanPay, answerWish, wishCost, wishAffordable, outpostNet, outpostFlow, setOutpost, motherOf, hangarBuildCost, hangarSmelt, hangarCraft, hangarCraftBlocked } from '../sim/run.js';
 import { kv } from '../kv.js';
 import { spriteDataUrl } from '../render/sprites.js';
 import { hangarShip, fleetPicture } from '../ui/look.js';
@@ -25,7 +25,7 @@ function hangarRefresh() {
   const f = S.run.fleet, mo = hangarMergeOptions(S.run);
   $('hg-fleet').innerHTML = COMBAT_KINDS.filter(k => ['fighter', 'heavy', 'elite'].includes(k) || f[k] > 0 || motherOf(S.run).ships.includes(k)).map(k => `<div class="mk ${k}"><img src="${spriteDataUrl(k, 3)}" alt=""><b>${f[k] || 0}</b><span>${MARK[k] || A.NAMES[k]}</span></div>`).join('');
   $('hg-res').innerHTML = `<div><b style="color:var(--ore)">${S.run.ore} ore</b><span>pays for ships and upgrades</span></div><div><b style="color:var(--gold)">${S.run.crystal} crystal</b><span>${motherOf(S.run).alloy ? 'for Hooks and other specials' : 'needed to merge into Mk III'}</span></div>`
-    + (motherOf(S.run).alloy ? `<div><b style="color:#9fd3ff">${S.run.alloy || 0} alloy</b><span>Mk III costs ${SMELTER.mk3}, parts are paid in alloy</span></div><button class="smelt" id="hg-smelt" title="The Smelter: ${SMELTER.ore} ore make 1 alloy">Smelter: ${SMELTER.batch * SMELTER.ore} ore to ${SMELTER.batch} alloy</button>` : '');
+    + (motherOf(S.run).alloy ? `<div><b style="color:#9fd3ff">${S.run.alloy || 0} alloy</b><span>Mk III costs ${motherOf(S.run).mk3 || SMELTER.mk3}, parts are paid in alloy</span></div><button class="smelt" id="hg-smelt" title="The Smelter: ${SMELTER.ore} ore make 1 alloy">Smelter: ${SMELTER.batch * SMELTER.ore} ore to ${SMELTER.batch} alloy</button>` : '');
   if ($('hg-smelt')) { $('hg-smelt').classList.toggle('off', S.run.ore < SMELTER.batch * SMELTER.ore); $('hg-smelt').onclick = () => { if (hangarSmelt(S.run)) { sfx.play('upgrade'); hangarRefresh(); save(); } else { sfx.play('nope'); A.nudge('hg-smelt'); } }; }
   if (!$('hg-ship').firstChild) $('hg-ship').innerHTML = hangarShip();
   $('hg-parts').innerHTML = Object.entries(SHIP_PARTS).map(([id, P]) => {
@@ -34,13 +34,20 @@ function hangarRefresh() {
     return `<button class="part ${c === null ? 'max' : S.run.ore < c ? 'off' : ''}" data-part="${id}"><small>${P.name}</small><span class="pips">${pips}</span><b>${P.text[l]}</b>` +
       `<em>${c === null ? 'Top level' : `Next: ${P.text[l + 1]} · ${c} ore`}</em></button>`;
   }).join('');
+  if (S.run.scrap !== undefined) { // Scrapper (PER-341): the crafting bench sits with the parts, so it shows on every screen size
+    const why = { scrap: 'not enough scrap', ore: 'not enough ore', alloy: 'not enough alloy', made: 'made for this run' };
+    $('hg-parts').insertAdjacentHTML('beforeend', `<div class="craft-head"><b>${S.run.scrap} scrap</b> · ${S.run.alloy || 0} alloy · crafting bench</div>` + ['press', 'plating', 'overclock'].map(id => { const R = CRAFT[id], b = hangarCraftBlocked(S.run, id);
+      const cost = [R.scrap && R.scrap + ' scrap', R.ore && R.ore + ' ore', R.alloy && id !== 'press' && R.alloy + ' alloy'].filter(Boolean).join(' + ');
+      return `<button class="part craft ${b === 'made' ? 'max' : b ? 'off' : ''}" data-craft="${id}" title="${R.text}"><small>${R.name}</small><b>${R.text}</b><em>${b === 'made' ? why.made : cost + (b ? ' · ' + why[b] : '')}</em></button>`; }).join(''));
+    for (const b of document.querySelectorAll('[data-craft]')) b.onclick = () => { if (hangarCraft(S.run, b.dataset.craft)) { sfx.play('upgrade'); hangarRefresh(); save(); } else { sfx.play('nope'); A.nudge(null, b); } };
+  }
   for (const b of document.querySelectorAll('[data-part]')) b.onclick = () => { if (hangarUpgrade(S.run, b.dataset.part)) { sfx.play('upgrade'); hangarRefresh(); save(); } else { sfx.play('nope'); A.nudge(null, b); } };
   const net = outpostNet(S.run);
   $('hg-net-flow').textContent = `${outpostFlow(S.run).toFixed(1)} ore per second in every duel`;
   $('hg-net').innerHTML = net.map(o => `<div class="ob"><span>${o.name}<small> ${o.links} link${o.links === 1 ? '' : 's'} · ${o.flow.toFixed(1)}/s</small></span>` + ['drill', 'relay'].map(t => `<button class="${o.type === t ? 'on' : ''}" data-ob="${o.id}:${t}" title="${OUTPOST[t].text}">${OUTPOST[t].name}</button>`).join('') + '</div>').join('');
   for (const b of document.querySelectorAll('[data-ob]')) b.onclick = () => { const [id, t] = b.dataset.ob.split(':'); if (setOutpost(S.run, id, t)) { sfx.play('upgrade'); hangarRefresh(); save(); } };
   $('hg-merge').classList.toggle('off', !mo.length);
-  $('hg-merge-what').textContent = mo.length ? (mo[mo.length - 1].to === 'elite' ? (motherOf(S.run).alloy ? `2 Mk II and ${SMELTER.mk3} alloy into a Mk III` : '2 Mk II and 1 crystal into a Mk III') : mo[mo.length - 1].to === 'fighter' ? '3 Swarmlings into a Mk I' : '2 Mk I into a Mk II') : 'need 2 of a kind';
+  $('hg-merge-what').textContent = mo.length ? (mo[mo.length - 1].to === 'elite' ? (motherOf(S.run).alloy ? `2 Mk II and ${motherOf(S.run).mk3 || SMELTER.mk3} alloy into a Mk III` : '2 Mk II and 1 crystal into a Mk III') : mo[mo.length - 1].to === 'fighter' ? '3 Swarmlings into a Mk I' : '2 Mk I into a Mk II') : 'need 2 of a kind';
   const bc = hangarBuildCost(S.run); put('hg-build-name', A.NAMES[motherOf(S.run).main], 'textContent');
   $('hg-ore').textContent = `${bc} ore`;
   $('hg-build').classList.toggle('off', S.run.ore < bc);

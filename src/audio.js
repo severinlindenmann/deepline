@@ -20,7 +20,7 @@ export function makeAudio() {
   let mstyle = 'classic', sfxStyle = 'classic', muted = false, musicOn = true, musicGain = null, mood = 'calm', nextStep = 0, step16 = 0, timer = 0;
   const readMuted = () => { muted = kv.get(KEY) === 'off'; musicOn = kv.get(MKEY) !== 'off'; const ms = kv.get(SKEY), fs = kv.get(FKEY); if (MUSIC_STYLES[ms]) mstyle = ms; if (SFX_STYLES[fs]) sfxStyle = fs; const vv = (k) => { const n = parseFloat(kv.get(k)); return n >= 0 && n <= 1 ? n : 1; }; sfxVol = vv(VKEY); musVol = vv(UKEY); if (master) master.gain.value = muted ? 0 : 0.32; if (sfxBus) sfxBus.gain.value = sfxVol; syncMusic(); };
   const lastAt = {};   // name -> time it last played (keeps many shots from turning into noise)
-  const GAP = { shot: 0.045, hit: 0.05, beam: 0.09, deposit: 0.12, explode: 0.03, spawn: 0.15, order: 0.05, mined: 0.2, launch: 0.06 };
+  const GAP = { scrap: 0.15, salvage: 0.2, mine: 0.06, minelaid: 0.3, shot: 0.045, hit: 0.05, beam: 0.09, deposit: 0.12, explode: 0.03, spawn: 0.15, order: 0.05, mined: 0.2, launch: 0.06 };
 
   function unlock() {
     if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
@@ -144,6 +144,10 @@ export function makeAudio() {
     formation:() => { tone('square', 520, 780, 0.07, 0.07); tone('square', 780, 1040, 0.08, 0.06, 0.06); },
     bounty:   () => { tone('sine', 1319, 1760, 0.12, 0.08); tone('sine', 1760, 2093, 0.14, 0.06, 0.07); },
     nope:     () => tone('square', 140, 110, 0.12, 0.08),
+    scrap:    () => tone('triangle', 330, 520, 0.08, 0.05),                       // PER-341: scrap in (quiet: it comes often)
+    salvage:  () => noise(0.05, 0.04, 3000, 0, 1500),
+    mine:     () => { noise(0.25, 0.3, 1800, 0, 200); tone('sine', 120, 60, 0.25, 0.18); },
+    minelaid: () => tone('sine', 420, 380, 0.04, 0.025),
     jump:     () => { tone('sawtooth', 80, 1600, 0.6, 0.12); noise(0.6, 0.12, 300, 0.1, 6000); },
   };
 
