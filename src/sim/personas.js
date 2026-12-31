@@ -31,6 +31,7 @@ export function planBot(o) {
       return cmds;
     }
     const wanted = o.miners ?? 4;
+    if (o.hooks && m.power >= 10 && m.crystal >= 1 && (m.ships.hook || 0) + m.queue.filter(k => k === 'hook').length < o.hooks && m.ore >= buildCost(s, 'hook') && m.queue.length < 2) cmds.push({ type: 'build', kind: 'hook' }); // Corsair: a few Hooks once the fleet is out (they cost a crystal)
     if (m.miners + m.queue.filter(k => k === 'miner').length < wanted && m.ore >= buildCost(s, 'miner') && m.queue.length === 0) cmds.push({ type: 'build', kind: 'miner' });
     else if (m.ore >= buildCost(s, kind) && m.queue.length < 2 && (!o.minersFirst || m.miners >= wanted)) { cmds.push({ type: 'build', kind }); mixI++; }
     if (o.merge !== false && mergeOptions(s).length) cmds.push({ type: 'merge' });
@@ -53,7 +54,8 @@ export function planBot(o) {
       const core = s.units.find(u => u.kind === 'core');
       const mortar = o.answers && s.units.find(u => u.kind === 'mortar');
       const lead = s.units.find(u => u.side === 0 && isFighter(u)), aegis = o.answers && lead && s.units.filter(u => u.v === 'aegis' && u.shield > 0 && hypot(u.x - lead.x, u.y - lead.y) < 80)[0]; // click an Aegis: the whole fleet shoots it
-      const t = aegis || (harv && m.t < 200 ? harv : mortar || spine || core);
+      const conv = o.raid && s.units.find(u => u.kind === 'convoy'); // Corsair (PER-340): a convoy first, then the harvesters all game long
+      const t = aegis || conv || (harv && (o.raid || m.t < 200) ? harv : mortar || spine || core);
       if (t && m.order.targetId !== t.id) cmds.push({ type: 'order', x: t.x, y: t.y });
     } else if (attacking) {
       attacking = false;
@@ -172,6 +174,9 @@ export const PERSONAS = {
   defensive:      { faction: 'bulwark', note: 'Bulwark: holds at home behind the dome with Anvils, Longbows and a Mender, attacks with a big fleet', d: { ...SMART, mix: true, attackPower: 20, keepAttack: 10 }, h: { ...SMART_H, parts: ['hull', 'field', 'laser'] }, m: ['rich'], mother: 'bulwark' },
   aggressive:     { faction: 'carrier', note: 'Carrier: Swarmlings in threes, merges them up, attacks early', d: { ...SMART, mix: true, attackPower: 12, keepAttack: 6 }, h: { ...SMART_H, parts: ['field', 'hull'] }, m: ['rich'], mother: 'carrier' },
   mindIdle:       { faction: 'mind', note: 'Mind: autopilot on, never clicks again; hangar by one click', d: { auto: 'all' }, h: { auto: true, cards: 'first' }, m: 'first', mother: 'mind' },
+  // part 2 (PER-340)
+  pirate:         { faction: 'corsair', note: 'Corsair: Raiders and Hooks rob harvesters and convoys, the fleet strikes early', d: { ...SMART, mix: true, raid: true, attackPower: 16, keepAttack: 8 }, h: { ...SMART_H, parts: ['hull', 'laser'] }, m: ['convoy', 'rich'], mother: 'corsair' },
+  miner:          { faction: 'foundry', note: 'Foundry: five miners, then Anvils, Longbows and fighters; Mk III from alloy', d: { ...SMART, mix: true, miners: 5, attackPower: 16, keepAttack: 8 }, h: { ...SMART_H, parts: ['hull', 'laser', 'field'] }, m: ['rich'], mother: 'foundry' },
   slow:           { ablate: 'reaction speed', note: 'smart decides only every 3 s', d: { ...SMART, think: 3 }, h: SMART_H, m: ['rich'] },
 };
 
@@ -191,6 +196,7 @@ export const SCENARIOS = {
   heat5:     { note: 'Heat 5: the hive rules of the Heat ladder up to 5', fix: (r) => { r.hard = true; r.heat = 5; } },
   scarce:    { note: 'Scarce start: 30 ore less in every duel', fix: (r) => { r.wishMods.push({ ore: -30 }); } },
   nestRoad:  { note: 'Every sector is a Nest (strong hive, 4 cards)', fix: (r) => { for (const col of r.map) for (const n of col) if (!n.boss) n.trait = 'nest'; } },
+  convoyRoad: { note: 'Every sector is a Convoy sector: a hive supply ship with 4 escorts crosses the field (PER-340)', fix: (r) => { for (const col of r.map) for (const n of col) if (!n.boss) n.trait = 'convoy'; } },
   quietRoad: { note: 'Every sector is Quiet (thin ore, weak hive)', fix: (r) => { for (const col of r.map) for (const n of col) if (!n.boss) n.trait = 'quiet'; } },
 };
 

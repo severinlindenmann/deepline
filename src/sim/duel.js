@@ -5,7 +5,7 @@ import { sin, cos, atan2, hypot } from './dmath.js';
 import { autoThink, AUTO_KEYS } from './auto.js';
 import { aiThink } from './ai.js';
 import { setFormation, setStance, stanceTarget, stanceOf, breakOff } from './stance.js';
-import { UNITS, MERGES, AUTO, OVERDRIVE, LEVELS, WORLD, CARDS, COMBAT, REPAIR, REPAIR_DRONE, RALLY, FORMATIONS, FORMATION_KEYS, ELITES, VARIANTS, BOSS, AI, ECON, FIELD_UPGRADES, FIELD_STEP, WAVE_MAX, COMBAT_KINDS, TIER, MOTHERSHIPS } from './data.js';
+import { UNITS, MERGES, AUTO, OVERDRIVE, LEVELS, WORLD, CARDS, COMBAT, REPAIR, REPAIR_DRONE, RALLY, FORMATIONS, FORMATION_KEYS, ELITES, VARIANTS, BOSS, AI, ECON, FIELD_UPGRADES, FIELD_STEP, WAVE_MAX, COMBAT_KINDS, TIER, MOTHERSHIPS, PLUNDER, SMELTER, CONVOY } from './data.js';
 
 export const DT = 1 / 60;
 const FIGHTERS = COMBAT_KINDS; // every own ship that fights (fighter line and the faction roster, PER-339)
@@ -31,9 +31,10 @@ export function createDuel(level = 1, seed, opts = {}) {
       order: { x: L.mother.x + 70, y: L.mother.y, targetId: 0, mode: 'move' },
       overdrive: 0, odLeft: 0, odTotal: OVERDRIVE.time * (mods.odTime || 1), recall: false, formation: FORMATIONS[opts.formation] ? opts.formation : 'wall', autoMode: '', auto: { build: false, merge: false, attack: false, recall: false, ...(opts.auto || {}) }, autoNext: 0, manualUntil: 0, autoAttacking: false, // recall: miners stay home in the repair field
       stats: { built: 0, merged: 0, kills: 0, lost: 0, ore: 0, crystal: 0 },
+      ...(M && M.alloy ? { alloy: opts.alloy || 0 } : {}),
     },
     hive: { ore: L.hive.ore, spawnT: 2, waveT: L.hive.firstWave, waveSize: L.hive.waveStart, waves: 0, enraged: false,
-      ...(L.hive.raid ? { raidT: L.hive.raid.first } : {}), ...(L.boss ? { phase: 1, shieldIn: BOSS.shield.first, shieldUp: 0, regrow: [], regrowLast: 0 } : {}) },
+      ...(L.hive.raid ? { raidT: L.hive.raid.first } : {}), ...(L.convoy ? { convoyT: L.convoy.first, convoys: 0 } : {}), ...(L.boss ? { phase: 1, shieldIn: BOSS.shield.first, shieldUp: 0, regrow: [], regrowLast: 0 } : {}) },
   };
   makeField(s);
   const mo = add(s, 'mother', 0, L.mother.x, L.mother.y);
@@ -100,12 +101,13 @@ function applyCmd(s, c) {
   const P = s.player, mother = s.units.find(u => u.kind === 'mother');
   if (c.type === 'build') {
     const d = UNITS[c.kind], cost = buildCost(s, c.kind);
-    if (!d || !d.cost || !canBuild(s, c.kind) || P.ore < cost || P.queue.length >= 5) return false;
+    if (!d || !d.cost || !canBuild(s, c.kind) || P.ore < cost || P.crystal < (d.crystal || 0) || P.queue.length >= 5) return false;
     const n = batchOf(s, c.kind), bt = d.build * n * (c.kind !== 'miner' && s.mods.fastBuild ? s.mods.fastBuild : 1);
-    P.ore -= cost; P.queue.push({ kind: c.kind, left: bt, total: bt, ...(n > 1 ? { n } : {}) });
+    P.ore -= cost; P.crystal -= d.crystal || 0; P.queue.push({ kind: c.kind, left: bt, total: bt, ...(n > 1 ? { n } : {}) });
     return true;
   }
   if (c.type === 'merge') return doMerge(s);
+  if (c.type === 'smelt') return smelt(s); // Foundry: ore to alloy
   if (c.type === 'order') {
     // Mind (PER-339): your own orders arrive late; the autopilot and the AI are on time. Logged now, carried out in step().
     if (s.mods.orderDelay && !c.auto && !c.late) { (P.late ||= []).push({ at: s.t + s.mods.orderDelay, c: { ...c, late: true } }); ev(s, { type: 'order', x: c.x, y: c.y, attack: false, late: true }); return true; }
@@ -184,9 +186,10 @@ function buyField(s, id) {
 export function buildCost(s, kind) {
   const d = UNITS[kind];
   if (!d || !d.cost) return 0;
+  const extra = kind === 'miner' ? s.mods.minerCost || 0 : 0; // Foundry: bigger ore tanks, dearer miners
   if (kind !== 'miner' || !ECON.minerStep) return d.cost * batchOf(s, kind);
   const have = s.units.filter(u => u.side === 0 && u.kind === 'miner').length + s.player.queue.filter(q => q.kind === 'miner').length;
-  return d.cost + ECON.minerStep * Math.max(0, have - (ECON.minerFree + (s.mods.miners || 0)));
+  return d.cost + extra + ECON.minerStep * Math.max(0, have - (ECON.minerFree + (s.mods.miners || 0)));
 }
 // Share of the ore the miners hand in that is kept after the fleet's upkeep (1 = all). Ships above ECON.supplyFree cost ECON.upkeep each.
 export function incomeShare(s) {
@@ -202,11 +205,21 @@ function delivered(s, cargo) {
   return g;
 }
 
+// Foundry (PER-340): a merge that costs a crystal costs alloy instead; missing alloy is smelted from ore on the spot (SMELTER).
+export const mergeCost = (s, m) => (shipOf(s).alloy && m.crystal ? { crystal: 0, alloy: m.crystal * SMELTER.mk3 } : { crystal: m.crystal, alloy: 0 });
+const alloyOre = (s, need) => Math.max(0, need - (s.player.alloy || 0)) * SMELTER.ore; // ore the Smelter needs to make up `need` alloy
+function smelt(s) {
+  const P = s.player, c = SMELTER.batch * SMELTER.ore;
+  if (!shipOf(s).alloy || P.ore < c) return false;
+  P.ore -= c; P.alloy += SMELTER.batch;
+  const m = s.units.find(u => u.kind === 'mother'); ev(s, { type: 'smelt', x: m.x, y: m.y, n: SMELTER.batch });
+  return true;
+}
 export function mergeOptions(s) {
   const out = [];
   for (const m of MERGES) {
-    const n = s.units.filter(u => u.side === 0 && u.kind === m.from).length;
-    if (n >= (m.n || 2) && s.player.crystal >= m.crystal) out.push(m);
+    const n = s.units.filter(u => u.side === 0 && u.kind === m.from).length, c = mergeCost(s, m);
+    if (n >= (m.n || 2) && s.player.crystal >= c.crystal && s.player.ore >= alloyOre(s, c.alloy)) out.push(m);
   }
   return out;
 }
@@ -223,7 +236,9 @@ function doMerge(s) {
     const d = near.reduce((t, o) => t + dist(a, o), 0); if (d < bd) { bd = d; best = [a, ...near]; }
   }
   s.units = s.units.filter(u => !best.includes(u));
-  s.player.crystal -= m.crystal;
+  const pay = mergeCost(s, m);
+  if (pay.alloy) { const o = alloyOre(s, pay.alloy); s.player.ore -= o; s.player.alloy += o / SMELTER.ore - pay.alloy; }
+  s.player.crystal -= pay.crystal;
   const [a, b] = best, cx = best.reduce((t, u) => t + u.x, 0) / k, cy = best.reduce((t, u) => t + u.y, 0) / k;
   const n = add(s, m.to, 0, cx, cy);
   n.flash = 0.4; s.player.stats.merged++;
@@ -283,6 +298,7 @@ export function step(s) {
     }
     while (H.ore >= UNITS.drone.cost && defenders < 14) { H.ore -= UNITS.drone.cost; spawnDrone(s, core); break; }
     if (L.boss) bossStep(s, core);
+    if (L.convoy) { H.convoyT -= DT; if (H.convoyT <= 0) { H.convoyT = L.convoy.repeat ? L.convoy.every : 1e9; spawnConvoy(s, core, L.convoy); } }
     if (L.hive.raid) { // raiders: fast drones that hunt miners (answer: Recall)
       H.raidT -= DT;
       if (H.raidT <= 0) {
@@ -310,7 +326,7 @@ export function step(s) {
   separate(s);
   // repair field around the mothership: full rate while the fleet is recalled, a part of it later on (level 2)
   if (mother) {
-    const f = repairField(s), on = P.recall, rate = f.rate * (on ? 1 : f.idle);
+    const f = repairField(s), on = P.recall, rate = s.mods.noRepair ? 0 : f.rate * (on ? 1 : f.idle); // Corsair: no repair field
     if (rate > 0) for (const u of s.units) if (u.side === 0 && u !== mother && u.hp < u.maxhp && dist(u, mother) < f.radius) u.hp = Math.min(u.maxhp, u.hp + rate * DT);
   }
   mendDrones(s, mother);
@@ -378,6 +394,14 @@ function bossStep(s, core) {
     const r = H.regrow.shift(); add(s, 'spine', 1, r.x, r.y); ev(s, { type: 'regrow', x: r.x, y: r.y });
   }
 }
+// A hive supply ship crosses the field to the core with ore and escorts (PER-340). The escorts are wave drones: they follow it, and hunt once it is gone.
+function spawnConvoy(s, core, cv) {
+  const f = CONVOY.from, c = add(s, 'convoy', 1, f.x, f.y);
+  c.cargo = cv.ore; c.face = 1;
+  for (let i = 0; i < cv.escorts; i++) { const d = add(s, 'drone', 1, f.x - 14 + i * 9, f.y - 8 - (i % 2) * 9); d.escort = c.id; d.wave = true; }
+  s.hive.convoys++;
+  ev(s, { type: 'convoy', x: f.x, y: f.y, tx: core.x, ty: core.y, n: cv.ore });
+}
 function spawnDrone(s, core, forced) {
   const a = s.rng.range(0, Math.PI * 2);
   const d = add(s, 'drone', 1, core.x + cos(a) * 18, core.y + sin(a) * 18);
@@ -444,7 +468,7 @@ function planFormation(s) {
 
 // Repair drones (field level 3): each flies to the most hurt own ship that nobody else is mending, heals it, then returns.
 function mendDrones(s, mother) {
-  const n = repairField(s).drones || 0, R = REPAIR_DRONE;
+  const n = s.mods.noRepair ? 0 : repairField(s).drones || 0, R = REPAIR_DRONE;
   if (!mother) return;
   while (s.rdrones.length < n) s.rdrones.push({ x: mother.x, y: mother.y, vx: 0, vy: 0, a: s.rdrones.length * Math.PI, target: 0, healing: false });
   const claimed = new Set();
@@ -525,6 +549,36 @@ function mend(s, u, d, mother) {
   u.target = 0; u.lock = 0;
 }
 
+// Hook (PER-340): flies alone to a spine, mortar, harvester or convoy, latches on for a few seconds. A latched spine is switched off;
+// a latched harvester or convoy is taken (destroyed, and a Corsair plunders its cargo). Then it rests before the next boarding.
+function hookThink(s, u, d, mother) {
+  const L = d.latch, o = s.player.order;
+  let t = u.latch ? byId(s, u.latch) : null;
+  if (u.latch && (!t || t.dead)) { u.latch = 0; u.coolT = s.t + L.cool; t = null; }
+  if (t) {
+    u.x = t.x + 3; u.y = t.y - 3; u.vx = u.vy = 0; t.pinT = s.t + 0.1; u.target = t.id; u.lock = t.id; u.latchLeft -= DT;
+    if (u.latchLeft <= 0) {
+      u.latch = 0; u.coolT = s.t + L.cool; u.target = 0; u.lock = 0;
+      ev(s, { type: 'boarded', x: t.x, y: t.y, kind: t.kind });
+      if (t.kind === 'harvester' || t.kind === 'convoy') hurt(s, t, 1e9, 0, 'hook');
+    }
+    return;
+  }
+  const BONUS = { convoy: 80, harvester: 60, mortar: 20, spine: 0 };
+  let g = null, bs = 1e9;
+  if ((u.coolT || 0) <= s.t) for (const e of s.units) {
+    if (e.side !== 1 || e.dead || !(e.kind in BONUS)) continue;
+    const dd = dist(u, e); if (dd > L.reach) continue;
+    const sc = dd - BONUS[e.kind] - (o.targetId === e.id ? 400 : 0); if (sc < bs) { bs = sc; g = e; }
+  }
+  if (g) {
+    steer(u, g.x, g.y, d.speed); u.target = g.id;
+    if (dist(u, g) < UNITS[g.kind].radius + 6) { u.latch = g.id; u.latchLeft = L.time; ev(s, { type: 'latch', x: g.x, y: g.y, kind: g.kind }); }
+  } else { u.target = 0; steer(u, mother.x + 40 + cos(u.slot) * 18, mother.y + sin(u.slot) * 24, d.speed * 0.6, 12); }
+  const shot = nearestEnemy(s, u, d.range); u.lock = shot ? shot.id : 0;
+  fire(s, u, shot, false);
+}
+
 function think(s, u, mother, core, od) {
   const d = UNITS[u.kind], P = s.player;
   if (u.kind === 'mother') {
@@ -534,7 +588,15 @@ function think(s, u, mother, core, od) {
     return;
   }
   if (u.kind === 'core') { u.vx = u.vy = 0; return; }
+  if (u.side === 1 && u.pinT > s.t) { u.vx = u.vy = 0; return; } // a Hook holds it: a spine does not shoot, a convoy or harvester does not move
   if (u.kind === 'spine' || u.kind === 'mortar') { fire(s, u, hiveAim(s, u, d.range), false); u.vx = u.vy = 0; return; }
+  if (u.kind === 'convoy') {
+    if (!core) return;
+    steer(u, core.x, core.y, d.speed, 4);
+    if (dist(u, core) < UNITS.core.radius + 12) { s.hive.ore += u.cargo; ev(s, { type: 'convoyIn', x: core.x, y: core.y, n: u.cargo }); u.cargo = 0; u.dead = true; u.arrived = true; }
+    return;
+  }
+  if (u.side === 0 && d.latch) { hookThink(s, u, d, mother); return; }
 
   if (u.kind === 'miner' || u.kind === 'harvester') {
     const home = u.side === 0 ? mother : core;
@@ -570,7 +632,7 @@ function think(s, u, mother, core, od) {
       if (!rock || rock.ore <= 0) { u.state = 'seek'; return; }
       u.mineT -= DT;
       if (u.mineT <= 0) {
-        const take = rock.kind === 'crystal' ? 1 : Math.min(d.cargo, rock.ore);
+        const take = rock.kind === 'crystal' ? 1 : Math.min(Math.round(d.cargo * (u.side === 0 ? s.mods.minerCargo || 1 : 1)), rock.ore);
         rock.ore -= take; u.cargo = take; u.cargoKind = rock.kind; u.state = 'return';
         ev(s, { type: 'mined', x: rock.x, y: rock.y, kind: rock.kind, rock: rock.id });
       }
@@ -619,6 +681,15 @@ function think(s, u, mother, core, od) {
   if (u.kind === 'drone') {
     if (!mother) return;
     let t; const spd = d.speed * (u.spd || 1);
+    if (u.escort) { // guards a convoy: stays by it, fights what comes close; once it is gone this is an ordinary wave drone
+      const c = byId(s, u.escort);
+      if (c && !c.dead) {
+        const e = nearestEnemy(s, u, 60, o => o.kind !== 'mother');
+        steer(u, e ? e.x : c.x + cos(u.slot) * 20, e ? e.y : c.y + sin(u.slot) * 16, e ? spd : spd * 0.6, 10);
+        fire(s, u, hiveAim(s, u, d.range), false); return;
+      }
+      u.escort = 0;
+    }
     if (u.v === 'raider') { // goes for the nearest miner anywhere; with none left it attacks like a swarm drone
       t = nearestEnemy(s, u, 1e9, o => o.kind === 'miner') || nearestEnemy(s, u, 70, o => o.kind !== 'mother') || mother;
       steer(u, t.x, t.y, spd);
@@ -669,6 +740,11 @@ function hurt(s, u, dmg, fromSide, fromKind) {
       s.player.stats.kills++; s.player.overdrive = Math.min(OVERDRIVE.max, s.player.overdrive + (s.player.odLeft > 0 ? 0 : OVERDRIVE.perKill * (s.mods.odRate || 1) * (E ? E.od : 1)));
       const V = u.v && VARIANTS[u.v];
       if (V) { s.player.overdrive = Math.min(OVERDRIVE.max, s.player.overdrive + (s.player.odLeft > 0 ? 0 : V.od * (s.mods.odRate || 1))); if (V.bounty) { s.player.ore += V.bounty; s.player.stats.ore += V.bounty; ev(s, { type: 'bounty', x: u.x, y: u.y, n: V.bounty, tier: 1 }); } }
+      if (u.side === 1 && (u.kind === 'harvester' || u.kind === 'convoy' || (u.kind === 'drone' && s.mods.plunder))) { // plunder (Corsair) and the convoy bounty (everybody)
+        const loot = (UNITS[fromKind] && UNITS[fromKind].loot) || 1;
+        const gain = s.mods.plunder ? Math.round(((u.kind === 'harvester' ? PLUNDER.harvester : u.kind === 'drone' ? PLUNDER.drone : 0) + (u.cargo || 0) * PLUNDER.cargo) * loot) : u.kind === 'convoy' ? CONVOY.bounty : 0;
+        if (gain > 0) { s.player.ore += gain; s.player.stats.ore += gain; s.player.stats.plunder = (s.player.stats.plunder || 0) + gain; ev(s, { type: 'bounty', x: u.x, y: u.y, n: gain, tier: 1 }); }
+      }
       if (E) { s.player.ore += E.bounty; s.player.stats.ore += E.bounty; s.player.stats.elites = (s.player.stats.elites || 0) + 1; ev(s, { type: 'bounty', x: u.x, y: u.y, n: E.bounty, tier: u.elite }); }
     }
   }
@@ -697,7 +773,7 @@ function cleanup(s) {
   const dead = s.units.filter(u => u.dead);
   if (!dead.length) return;
   for (const u of dead) {
-    ev(s, { type: 'explode', x: u.x, y: u.y, kind: u.kind, side: u.side, size: UNITS[u.kind].radius });
+    if (!u.arrived) ev(s, { type: 'explode', x: u.x, y: u.y, kind: u.kind, side: u.side, size: UNITS[u.kind].radius });
     if (u.side === 0 && u.kind !== 'mother') s.player.stats.lost++;
     if (u.side === 1 && u.kind === 'spine' && s.level.boss && s.hive.phase < 3) { // the heart grows a lost spine back, one at a time
       s.hive.regrowLast = Math.max(s.t, s.hive.regrowLast) + BOSS.regrowEvery; s.hive.regrow.push({ x: u.x, y: u.y, t: s.hive.regrowLast });
@@ -733,7 +809,7 @@ export function summary(s) {
     phase: s.phase, t: +s.t.toFixed(2), tick: s.tick,
     ore: s.player.ore, outFlow: s.mods.outFlow || 0, outOre: s.player.stats.outpost || 0, crystal: s.player.crystal, queue: s.player.queue.map(q => q.kind),
     miners: count('miner'), fighters: count('fighter'), heavies: count('heavy'), elites: count('elite'),
-    mother: s.mother || 'prospector', ships: Object.fromEntries(FIGHTERS.map(k => [k, count(k)])), dome: s.player.domeMax ? Math.round(s.player.dome) : null,
+    mother: s.mother || 'prospector', alloy: s.player.alloy ?? null, convoys: s.units.filter(u => u.kind === 'convoy').length, ships: Object.fromEntries(FIGHTERS.map(k => [k, count(k)])), dome: s.player.domeMax ? Math.round(s.player.dome) : null,
     power: mine.filter(isFighter).reduce((a, u) => a + TIER[u.kind], 0),
     motherHp: mother ? Math.round(mother.hp) : 0, coreHp: core ? Math.round(core.hp) : 0,
     spines: s.units.filter(u => u.kind === 'spine' || u.kind === 'mortar').length, mortars: s.units.filter(u => u.kind === 'mortar').length,

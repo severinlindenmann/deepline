@@ -18,12 +18,17 @@ export const UNITS = {
   anvil:     { hp: 90,  speed: 36, radius: 7, range: 40,  dmg: 3,  rate: 0.6, cost: 60, build: 3.0, armor: 2, taunt: 90 },  // tank: swarms barely scratch it
   longbow:   { hp: 18,  speed: 44, radius: 4, range: 110, dmg: 16, rate: 1.2, cost: 45, build: 2.4, pierce: true, standoff: 0.9 }, // artillery: outranges spines, pierces armour
   mender:    { hp: 22,  speed: 52, radius: 4, cost: 40, build: 2.2, heal: 6, healRange: 40 },              // repair ship: follows the fleet and mends it
+  // Faction roster part 2 (PER-340). loot: x on what a kill takes with Plunder. crystal: extra crystal a build costs.
+  // latch: Hook boards a target: `time` seconds pinned to it, then `cool` seconds before the next boarding.
+  raider:    { hp: 18,  speed: 88, radius: 4, range: 30,  dmg: 5,  rate: 0.5, cost: 30, pierce: true, build: 1.8, loot: 1.5, prefer: { harvester: 60, convoy: 80 } }, // Corsair thief: hunts harvesters and convoys
+  hook:      { hp: 24,  speed: 74, radius: 4, range: 26,  dmg: 2,  rate: 0.9, cost: 70, crystal: 1, build: 2.6, latch: { time: 6, cool: 4, reach: 230 } }, // boarder: switches off a spine, or takes a harvester or convoy
   // hive side
   core:      { hp: 950, speed: 0,  radius: 20, range: 0, spawnEvery: 5.5 },
   spine:     { hp: 180, speed: 0,  radius: 7,  range: 72, dmg: 5,  rate: 0.7, armor: 1 },  // armour 1 (PER-339): swarms lose to it, artillery pierces it (hp 200 -> 180 pays for it)
   mortar:    { hp: 90,  speed: 0,  radius: 7,  range: 150, dmg: 10, rate: 2.2 },   // artillery spine (PER-319): outranges every ship but the mothership
   drone:     { hp: 12,  speed: 72, radius: 3,  range: 30, dmg: 3,  rate: 0.5, cost: 12 },
   harvester: { hp: 34,  speed: 34, radius: 5,  cargo: 8, mineTime: 2.0 },
+  convoy:    { hp: 110, speed: 13, radius: 6,  cargo: 60 },   // hive supply ship (PER-340): carries ore to the core, escorted by drones
 };
 
 // merge: two of `from` make one `to`; `crystal` is the extra cost
@@ -35,8 +40,8 @@ export const MERGES = [
 ];
 
 // Every own ship that fights (the fleet), and what each counts for in fleet power (autopilot and bots attack at a power).
-export const COMBAT_KINDS = ['fighter', 'heavy', 'elite', 'swarmling', 'dart', 'anvil', 'longbow', 'mender'];
-export const TIER = { fighter: 1, heavy: 3, elite: 8, swarmling: 0.34, dart: 0.6, anvil: 2.5, longbow: 1.5, mender: 0.3 };
+export const COMBAT_KINDS = ['fighter', 'heavy', 'elite', 'swarmling', 'dart', 'anvil', 'longbow', 'mender', 'raider', 'hook'];
+export const TIER = { fighter: 1, heavy: 3, elite: 8, swarmling: 0.34, dart: 0.6, anvil: 2.5, longbow: 1.5, mender: 0.3, raider: 0.8, hook: 0.8 };
 
 // Motherships (PER-339): chosen at the start of a run. Each has one rule, one weakness, a start kit and its own short build list.
 //  hp: hull (instead of UNITS.mother.hp). laser: x on the mothership laser (0 = no gun). ships: what it can build besides miners; main: the ship
@@ -53,9 +58,25 @@ export const MOTHERSHIPS = {
   carrier: { name: 'Carrier', rule: 'Builds three Swarmlings per order. Three Swarmlings merge into one fighter.', weak: 'No mothership gun. Swarms lose against armour.', look: 'mother_carrier',
     hp: 380, laser: 0, ships: ['swarmling', 'dart', 'mender'], main: 'swarmling', batch: 3, kit: { swarmling: 9 }, auto: ['swarmling', 'swarmling', 'dart', 'swarmling', 'mender'] },
   mind: { name: 'Mind', rule: 'Starts with the AI chip at level 2. Its autopilot thinks faster; AI wishes cost 30 % less.', weak: 'Your own move orders arrive 1 s late. A refused AI sulks harder.', look: 'mother_mind',
-    hp: 400, ai: 2, wishCost: 0.7, sulk: 1.5, ships: ['fighter', 'dart', 'anvil', 'mender'], main: 'fighter', mods: { autoEvery: 0.6, orderDelay: 1 }, auto: ['fighter', 'fighter', 'fighter', 'anvil', 'fighter', 'fighter', 'mender'] },
+    hp: 400, ai: 2, wishCost: 0.7, sulk: 1.5, ships: ['fighter', 'dart', 'anvil', 'mender'], main: 'fighter', kit: { fighter: 2 }, mods: { autoEvery: 0.6, orderDelay: 1 }, auto: ['fighter', 'fighter', 'fighter', 'anvil', 'fighter', 'fighter', 'mender'] },
+  // Part 2 (PER-340). rank: pilot rank that unlocks it (the first four are open from the start).
+  //  repair: false = no repair field. alloy: the Smelter (SMELTER): Mk III merges cost alloy instead of crystal, parts are paid in alloy.
+  corsair: { name: 'Corsair', rule: 'Plunder: ships that kill a hive harvester or a convoy take its cargo for themselves.', weak: 'Thinner hull, no repair field, poor miners (8 ore a load).', look: 'mother_corsair', rank: 3,
+    hp: 380, ships: ['fighter', 'dart', 'raider', 'hook'], main: 'fighter', kit: { fighter: 2, raider: 1 }, mods: { plunder: 1, minerCargo: 0.75, noRepair: 1 },
+    auto: ['fighter', 'fighter', 'raider', 'fighter', 'fighter', 'raider'] },
+  foundry: { name: 'Foundry', rule: 'Miners carry 50 % more. The Smelter turns 3 ore into 1 alloy; alloy pays for Mk III ships and mothership parts.', weak: 'Slow start: 30 ore less, miners cost 40 ore, a thinner hull and a laser at 70 %.', look: 'mother_foundry', rank: 2,
+    hp: 400, laser: 0.7, alloy: true, ships: ['fighter', 'anvil', 'longbow', 'mender'], main: 'fighter', mods: { minerCargo: 1.5, ore: -30, minerCost: 10 },
+    auto: ['fighter', 'fighter', 'anvil', 'fighter', 'longbow', 'fighter', 'mender'] },
 };
-export const MOTHERSHIP_KEYS = ['prospector', 'bulwark', 'carrier', 'mind'];
+export const MOTHERSHIP_KEYS = ['prospector', 'bulwark', 'carrier', 'mind', 'foundry', 'corsair'];
+// Plunder (Corsair, PER-340): a kill of a hive harvester gives `harvester` ore on top of its load, a hive drone `drone` ore, a convoy its whole cargo. A Raider takes x its `loot`.
+export const PLUNDER = { harvester: 45, drone: 4, cargo: 1 };
+// The Smelter (Foundry): `ore` ore make 1 alloy; one click makes `batch`. A Mk III merge that costs a crystal costs `mk3` alloy per crystal;
+// a mothership part costs `part` x its ore price in alloy (3 ore per alloy: about 10 % cheaper than ore).
+export const SMELTER = { ore: 3, batch: 2, mk3: 6, part: 0.3 };
+// Convoys (PER-340): a hive supply ship crosses the field to the core (from `from`), its cargo is `UNITS.convoy.cargo`. Whoever kills it takes `bounty` ore
+// (a Corsair takes the cargo), if it reaches the core the hive gets the cargo and builds drones from it. The boss sends a tribute convoy now and then.
+export const CONVOY = { from: { x: 250, y: 346 }, bounty: 15, tribute: { first: 75, every: 90, ore: 45, escorts: 2 } };
 
 // How fighters fight (PER-290 feedback): engage range, recall, target choice.
 // New ships while an attack order stands (PER-314): they gather beside the mothership and fly out together.
@@ -66,7 +87,7 @@ export const COMBAT = {
   recallSpeed: 1.3,    // recalled miners fly home this much faster
   aimTime: 0.35,       // a ship turns its nose to what it shoots for this long
   // target choice: lower is first. Drones in a swarm hurt now, the core can wait.
-  priority: { drone: 0, harvester: 10, mortar: 18, spine: 24, core: 70 },
+  priority: { drone: 0, harvester: 10, convoy: 14, mortar: 18, spine: 24, core: 70 },
 };
 
 // Repair field of the mothership, by level (0 = what every run starts with). Full rate while the miners are recalled (R);
@@ -155,7 +176,7 @@ export const FIELD_STEP = 25;
 export const OUTPOST = {
   drill: { name: 'Drill', text: 'Steady ore from this outpost.', flow: 0.3, link: 0 },
   relay: { name: 'Relay', text: 'Weak alone, +ore for every link to a neighbour outpost.', flow: 0.12, link: 0.18 },
-  trait: { quiet: 0.8, rich: 1.5, nest: 1.2 },
+  trait: { quiet: 0.8, rich: 1.5, nest: 1.2, convoy: 1 },
   chainBonus: 0.1,     // every outpost beyond the second adds this to the whole network (x), the long chain pays
 };
 // Ore the fleet salvages after a won sector (goes to the hangar): base + per jump.
@@ -210,6 +231,7 @@ export const BOSS_NAME = 'Brood Heart';
 export const TRAITS = {
   quiet: { label: 'Quiet', text: 'Few rocks, weak hive. Safe, thin.',          field: { rocks: 17, crystals: 2 }, hive: { waveStart: -1, waveEvery: 4 } },
   rich:  { label: 'Rich',  text: 'Many rocks and crystal. Swarms come early.', field: { rocks: 28, crystals: 5 }, hive: { firstWave: -8 } },
+  convoy: { label: 'Convoy', text: 'A hive supply ship crosses the field with 60 ore and 4 escorts. Kill it, or the hive builds drones from its ore.', field: { rocks: 21, crystals: 3 }, hive: {}, convoy: { first: 80, ore: 60, escorts: 4 } },
   nest:  { label: 'Nest',  text: 'Strong hive. Win it and take 4 cards.',      field: { rocks: 22, crystals: 3 }, hive: { waveStart: 2, waveGrow: 0.08 }, spines: 1, cards: 4 },
 };
 
@@ -355,6 +377,7 @@ export function sectorLevel(node, jump, heat = 0) {
     hiveHp: +(C('hiveHp') * (isElite ? ELITE.hiveHp : 1) * H('hiveHp', (a, v) => a * v, 1)).toFixed(2), hiveDmg: +(C('hiveDmg') * H('hiveDmg', (a, v) => a * v, 1)).toFixed(2), hard, heat,
     adaptViolet: ECON.adaptViolet + H('adapt', (a, v) => a + v, 0), startOre: H('ore', (a, v) => a + v, 0),
     field: { ...base.field, ...t.field }, trait: node.trait,
+    ...(node.boss ? { convoy: { ...CONVOY.tribute, repeat: true } } : t.convoy ? { convoy: t.convoy } : {}),
   };
 }
 

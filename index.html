@@ -1050,11 +1050,14 @@
   /* mothership choice (PER-339) */
   .card-main.wide.ships { width: min(1060px, 100%); }
   .ms-note { color: var(--dust); margin: 4px 0 14px; }
-  #ms-list { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; text-align: left; }
-  .ms { all: unset; cursor: pointer; display: flex; flex-direction: column; gap: 6px; padding: 14px 12px 12px; background: #0c1124; border: 2px solid var(--line2); min-height: 250px; }
+  #ms-list { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; text-align: left; }
+  .ms { all: unset; cursor: pointer; display: flex; flex-direction: column; gap: 6px; padding: 10px 12px 8px; background: #0c1124; border: 2px solid var(--line2); min-height: 200px; }
   .ms:hover, .ms:focus-visible { transform: translateY(-2px); background: #121a34; }
   .ms.last { border-color: var(--gold); }
-  .ms .art { display: grid; place-items: center; height: 70px; }
+  .ms.locked { opacity: .55; filter: grayscale(.7); } .ms.locked .tag { color: var(--dust); }
+  #alloy { color: #9fd3ff; } #alloy-box[hidden] { display: none !important; }
+  .smelt { all: unset; cursor: pointer; box-sizing: border-box; align-self: center; margin-left: auto; padding: 8px 12px; border: 2px solid #9fd3ff; color: #9fd3ff; font: 600 13px var(--B); background: #0c1124; } .smelt:hover, .smelt:focus-visible { background: #16264a; } .smelt.off { opacity: .45; }
+  .ms .art { display: grid; place-items: center; height: 54px; }
   .ms .art img { image-rendering: pixelated; max-width: 100%; }
   .ms b { font-size: 17px; } .ms .msrule { font-size: 13px; color: #d8d2f0; } .ms .weak { font-size: 12.5px; color: #ff8fb0; }
   .ms .roster { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: auto; font-size: 11.5px; color: var(--dust); }
@@ -1080,6 +1083,7 @@
   <div class="panel" id="res">
     <div><b id="ore">0</b><span class="lbl ico-ore">ore</span><small id="ore-flow" class="flow"></small></div>
     <div><b id="crystal">0</b><span class="lbl ico-cry">crystal</span></div>
+    <div id="alloy-box" hidden><b id="alloy">0</b><span class="lbl">alloy</span></div>
     <div><b id="clock">0:00</b><span class="lbl">time</span><small id="speedtag"></small></div>
   </div>
   <div class="panel" id="ovbtns"><button id="b-map" title="Star map"><b>Map</b><kbd data-kbd="starmap"></kbd></button><button id="b-inv" title="Inventory and upgrades"><b>Inventory</b><kbd data-kbd="inv"></kbd></button><button id="b-help" title="All keys"><b>Keys</b><kbd data-kbd="help"></kbd></button><button id="b-pause" title="Pause menu"><b>Pause</b><kbd data-kbd="pause"></kbd></button></div>

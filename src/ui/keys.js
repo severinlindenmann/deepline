@@ -36,7 +36,7 @@ export const KEYS = [
   { id: 'node3', key: '3', scope: 'map', group: 'Map', text: 'Third stop on the map' },
   { id: 'node4', key: '4', scope: 'map', group: 'Map', text: 'Fourth stop on the map' },
   { id: 'launch', key: 'enter', scope: 'title', group: 'Menu', text: 'Launch', alt: [' '] },
-  ...[1, 2, 3, 4].map((n) => ({ id: 'ms' + n, key: String(n), scope: 'ships', group: 'Menu', text: 'Choose mothership ' + n, help: n === 1 })),
+  ...[1, 2, 3, 4, 5, 6].map((n) => ({ id: 'ms' + n, key: String(n), scope: 'ships', group: 'Menu', text: 'Choose mothership ' + n, help: n === 1 })),
   { id: 'again', key: 'enter', scope: 'end', group: 'Menu', text: 'New run' },
   { id: 'sound', key: 'n', scope: 'all', group: 'Sound', text: 'Sound on or off' },
   { id: 'music', key: 'j', scope: 'all', group: 'Sound', text: 'Music on or off' },

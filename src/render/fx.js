@@ -95,6 +95,11 @@ export function makeFx() {
       case 'split': burst(e.x, e.y, 16, [K.acid2, K.acid1, K.acid0], 55, 0.5, 1, 1); break;
       case 'raid': rings.push({ x: e.x, y: e.y, r: 4, v: 110, life: 0.6, max: 0.6, c: K.fire3 }); break;
       case 'wave': rings.push({ x: e.x, y: e.y, r: 4, v: 90, life: 0.8, max: 0.8, c: K.hive7 }); break;
+      case 'convoy': rings.push({ x: e.x, y: e.y, r: 4, v: 100, life: 0.9, max: 0.9, c: K.gold2 }); break;                              // a hive supply ship appears
+      case 'convoyIn': texts.push({ x: e.x, y: e.y - 14, s: '+' + e.n + ' hive ore', c: K.hive9, life: 1.4, max: 1.4 }); rings.push({ x: e.x, y: e.y, r: 6, v: 70, life: 0.6, max: 0.6, c: K.hive7 }); break; // it reached the core
+      case 'latch': burst(e.x, e.y, 8, GOLD, 40, 0.4, 1, 1); rings.push({ x: e.x, y: e.y, r: 3, v: 60, life: 0.4, max: 0.4, c: K.gold2 }); break; // a Hook grabs on
+      case 'boarded': burst(e.x, e.y, 14, GOLD.concat(FIRE.slice(1)), 55, 0.5, 1, 1); break;
+      case 'smelt': texts.push({ x: e.x, y: e.y - 26, s: '+' + e.n + ' alloy', c: K.cyan3, life: 1.1, max: 1.1 }); break;
     }
   }
 

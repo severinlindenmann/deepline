@@ -38,7 +38,8 @@ export function autoThink(s, api) {
     else if (power >= (s.level.boss ? AUTO.bossPower : AUTO.attackPower) || (P.autoAttacking && power >= AUTO.keepAttack)) {
       const harv = s.units.find(u => u.kind === 'harvester');
       const spine = s.units.find(u => u.kind === 'spine'), core = s.units.find(u => u.kind === 'core');
-      to = (harv && s.t < 200 ? harv : spine || core) || null;
+      const conv = s.units.find(u => u.kind === 'convoy'); // a hive convoy on the way to the core: the attack goes for it first (PER-340)
+      to = (conv || (harv && (s.t < 200 || s.mods.plunder) ? harv : spine || core)) || null;
     } else to = home;
     P.autoAttacking = to !== home && !!to;
     // Stance follows the situation, once per change (PER-346): Defensive (Ring) at home, your open stance (Aggressive or Protective) on the way out; a player's own pick stays until then.

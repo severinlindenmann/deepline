@@ -19,6 +19,7 @@ for (const [type, trait, tag, rows, text] of cases) {
   ok(h.includes(text), `${type}: text "${text}" in ${h}`);
   ok(h.includes('class="nt"'), `${type}: one-line text`);
 }
+{ const h = nodeCard({ name: 'Kessler Belt', trait: 'convoy' }, 'fight', 'Sector'); ok(h.includes('<em>Convoy</em>') && h.includes('60 ore, 4 escorts'), 'convoy row on a Convoy sector (PER-340)'); }
 ok(swarmText('rich').text === '8 s earlier', 'rich swarm');
 ok(swarmText('nest').text.includes('2 ships bigger'), 'nest swarm');
 console.log('nodecard ok: ' + cases.length + ' types');
