@@ -33,7 +33,8 @@ export function autoThink(s, api) {
     const home = { x: mother.x + 40, y: mother.y }, elites = s.units.some(u => u.side === 1 && u.elite);
     let to = null;
     if (near >= AUTO.homeDrones) to = home;
-    else if (elites && !P.autoAttacking) to = home; // PER-318: it does not start an attack while an elite drone lives; you pick that moment
+    else if (elites && !P.autoAttacking && power < AUTO.elitePower) to = home; // PER-318: it does not start an attack while an elite drone lives; you pick that moment.
+    // PER-339: unless the fleet is far bigger than an attack needs: a hive that keeps hatching elites must not hold it at home for ever
     else if (power >= (s.level.boss ? AUTO.bossPower : AUTO.attackPower) || (P.autoAttacking && power >= AUTO.keepAttack)) {
       const harv = s.units.find(u => u.kind === 'harvester');
       const spine = s.units.find(u => u.kind === 'spine'), core = s.units.find(u => u.kind === 'core');
