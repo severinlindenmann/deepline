@@ -216,9 +216,11 @@
   }
   #actions #g-auto { width: auto !important; min-width: 0; flex: none; }
   #actions .chips2 .act, #b-od, #actions .fm { flex-shrink: 0; }
-  @media (min-width: 761px) and (max-width: 1279px) and (min-height: 521px) { #actions { zoom: .78; } }
-  @media (min-width: 1000px) and (max-width: 1279px) and (min-height: 521px) { #actions { zoom: .8; } }
+  /* PER-358: the bar is about 1320 px wide; it must always fit (before: cut off at 1280 and 1024). Zoom by width, wrap where zoom would be too small. */
+  @media (min-width: 761px) and (max-width: 1149px) and (min-height: 521px) { #actions { flex-wrap: wrap; justify-content: center; max-width: calc((100vw - 24px) / .85); box-sizing: border-box; row-gap: 6px; } }
+  @media (min-width: 761px) and (max-width: 1279px) and (min-height: 521px) { #actions { zoom: .85; } }
   @media (min-width: 1150px) and (max-width: 1279px) and (min-height: 521px) { #actions { zoom: .9; } }
+  @media (min-width: 1280px) and (max-width: 1399px) and (min-height: 521px) { #actions { zoom: .92; } }
   @media (max-width: 380px) { #b-od small { display: none !important; } #b-od { grid-template-columns: 22px 1fr !important; column-gap: 3px !important; } #b-od .ring { width: 22px !important; height: 22px !important; } #b-od .ring > span { width: 14px !important; height: 14px !important; } #b-od b { font-size: 11px !important; } }
   /* the AI chip's wish must be answered: a dialog over the hangar on every screen */
   #hg-wish:not([hidden]) { position: fixed; z-index: 30; left: 12px; right: 12px; top: 50%; transform: translateY(-50%); width: auto; max-width: 620px; margin: 0 auto; padding: 14px 16px; background: var(--plum); outline: 2px solid var(--gold); filter: drop-shadow(0 10px 0 rgba(0,0,0,.6)); max-height: calc(100vh - 24px); overflow-y: auto; animation: wishIn .25s ease-out both; }
