@@ -173,6 +173,7 @@ def test_quick_run_has_three_sectors(g):
     g.open('seed=7&mode=quick')
     assert g.page.is_visible('#quick')
     g.page.click('#quick')
+    g.page.click('[data-ms=prospector]')  # PER-339: a new run first asks for the mothership
     assert g.js('window.__dl.mode()') == 'map'
     r = g.js('window.__dl.run()')
     assert r['mode'] == 'quick' and len(r['map']) == 3 and len(r['map'][2]) == 1 and r['map'][2][0]['boss']
@@ -216,7 +217,7 @@ def test_old_v6_save_is_migrated(g):
     g.page.click('#continue')
     assert g.js('window.__dl.mode()') == 'map'
     r = g.js('window.__dl.run()')
-    assert r['v'] == 7 and r['mode'] == 'classic' and r['cards'] == ['plate'] and r['fleet']['heavy'] == 1
+    assert r['v'] == 8 and r['mother'] == 'prospector' and r['mode'] == 'classic' and r['cards'] == ['plate'] and r['fleet']['heavy'] == 1
     assert g.page.locator('.mcol').count() == 4
     assert g.page.locator('.mcol.now .node:not([disabled])').count() == 2, 'the old map still offers two sectors'
     g.page.click('.mcol.now .node:not([disabled]) >> nth=0')

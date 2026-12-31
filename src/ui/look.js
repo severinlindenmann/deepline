@@ -83,9 +83,11 @@ export function hangarShip() {
 }
 
 // the fleet you finish with, flying in formation beside the mothership
-export function fleetPicture(f) {
-  const ships = [...Array(Math.min(f.elite, 3)).fill('elite'), ...Array(Math.min(f.heavy, 4)).fill('heavy'), ...Array(Math.min(f.fighter, 6)).fill('fighter')];
+// every ship kind, biggest first, with its name (PER-339: the new ships too)
+const PIC = [['elite', 'Mk III', 3], ['anvil', 'Anvil', 2], ['heavy', 'Mk II', 4], ['longbow', 'Longbow', 2], ['fighter', 'Mk I', 6], ['dart', 'Dart', 3], ['mender', 'Mender', 2], ['swarmling', 'Swarmling', 6]];
+export function fleetPicture(f, look = 'mother') {
+  const ships = PIC.flatMap(([k, , max]) => Array(Math.min(f[k] || 0, max)).fill(k));
   const sc = ships.length > 7 ? 2 : 3;
-  const cap = [['elite', 'Mk III'], ['heavy', 'Mk II'], ['fighter', 'Mk I']].filter(([k]) => f[k] > 0).map(([k, n]) => `${f[k]} ${n}`).join(' · ');
-  return `<div class="ef-row"><img src="${spriteDataUrl('mother', sc)}" alt="">` + ships.map((k, i) => `<img src="${spriteDataUrl(k, sc)}" alt="" style="transform: translateY(${(i % 2 ? 1 : -1) * (6 + (i % 3) * 5)}px)">`).join('') + `</div><div class="fleet-cap">${cap ? 'Your fleet: ' + cap : 'Only the mothership is left'}</div>`;
+  const cap = PIC.filter(([k]) => f[k] > 0).map(([k, n]) => `${f[k]} ${n}`).join(' · ');
+  return `<div class="ef-row"><img src="${spriteDataUrl(look, sc)}" alt="">` + ships.map((k, i) => `<img src="${spriteDataUrl(k, sc)}" alt="" style="transform: translateY(${(i % 2 ? 1 : -1) * (6 + (i % 3) * 5)}px)">`).join('') + `</div><div class="fleet-cap">${cap ? 'Your fleet: ' + cap : 'Only the mothership is left'}</div>`;
 }

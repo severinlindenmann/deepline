@@ -5,19 +5,25 @@ import { sin, cos, atan2, hypot } from './dmath.js';
 import { autoThink, AUTO_KEYS } from './auto.js';
 import { aiThink } from './ai.js';
 import { setFormation, setStance, stanceTarget, stanceOf, breakOff } from './stance.js';
-import { UNITS, MERGES, AUTO, OVERDRIVE, LEVELS, WORLD, CARDS, COMBAT, REPAIR, REPAIR_DRONE, RALLY, FORMATIONS, FORMATION_KEYS, ELITES, VARIANTS, BOSS, AI, ECON, FIELD_UPGRADES, FIELD_STEP, WAVE_MAX } from './data.js';
+import { UNITS, MERGES, AUTO, OVERDRIVE, LEVELS, WORLD, CARDS, COMBAT, REPAIR, REPAIR_DRONE, RALLY, FORMATIONS, FORMATION_KEYS, ELITES, VARIANTS, BOSS, AI, ECON, FIELD_UPGRADES, FIELD_STEP, WAVE_MAX, COMBAT_KINDS, TIER, MOTHERSHIPS } from './data.js';
 
 export const DT = 1 / 60;
-const FIGHTERS = ['fighter', 'heavy', 'elite'];
-const TIER = { fighter: 1, heavy: 3, elite: 8 };
+const FIGHTERS = COMBAT_KINDS; // every own ship that fights (fighter line and the faction roster, PER-339)
+// The mothership of a duel (PER-339). A duel without one (title demo, tests) is a Prospector.
+export const shipOf = (s) => MOTHERSHIPS[s.mother] || MOTHERSHIPS.prospector;
+// May this mothership build that kind? Miners always.
+export const canBuild = (s, kind) => kind === 'miner' || shipOf(s).ships.includes(kind);
+// How many ships one build order makes (the Carrier builds Swarmlings in threes).
+export const batchOf = (s, kind) => (kind === shipOf(s).main && shipOf(s).batch) || 1;
 
 // `level` is a level number or a level object (sectorLevel). `opts` carries a run into the duel:
 // { fleet: {fighter, heavy, elite}, crystal, mods } (see mergeMods in run.js). Without opts it is plain level 1.
 export function createDuel(level = 1, seed, opts = {}) {
   const L = typeof level === 'object' ? level : LEVELS[level];
   const mods = opts.mods || {}, fleet = opts.fleet || {};
+  const M = MOTHERSHIPS[opts.mother] || null;
   const s = {
-    level: L, seed: seed ?? L.seed, rng: makeRng(seed ?? L.seed), mods,
+    level: L, seed: seed ?? L.seed, rng: makeRng(seed ?? L.seed), mods, ...(M ? { mother: opts.mother } : {}),
     t: 0, tick: 0, phase: 'play', nextId: 1,
     units: [], rocks: [], shots: [], events: [], log: [], rdrones: [],
     player: {
@@ -31,6 +37,9 @@ export function createDuel(level = 1, seed, opts = {}) {
   };
   makeField(s);
   const mo = add(s, 'mother', 0, L.mother.x, L.mother.y);
+  if (M && M.hp) mo.hp = mo.maxhp = M.hp;
+  if (M && M.dome) { s.player.dome = M.dome.hp; s.player.domeMax = M.dome.hp; s.player.domeHit = -99; }
+  if (M && M.turrets) mo.tcd = Array.from({ length: M.turrets }, (_, i) => 0.2 + i * 0.15);
   if (mods.motherHp) mo.hp = mo.maxhp = Math.round(mo.maxhp * mods.motherHp);
   const co = add(s, 'core', 1, L.core.x, L.core.y);
   if (L.coreHp) co.hp = co.maxhp = L.coreHp;
@@ -38,7 +47,7 @@ export function createDuel(level = 1, seed, opts = {}) {
   for (const p of L.mortars || []) add(s, 'mortar', 1, p.x, p.y);
   for (let i = 0; i < L.start.miners + (mods.miners || 0); i++) add(s, 'miner', 0, L.mother.x + 18, L.mother.y - 10 + i * 20);
   const roster = [];
-  for (const k of ['fighter', 'heavy', 'elite']) for (let i = 0; i < (k === 'fighter' ? L.start.fighters : 0) + (fleet[k] || 0); i++) roster.push(k);
+  for (const k of FIGHTERS) for (let i = 0; i < (k === 'fighter' ? L.start.fighters : 0) + (fleet[k] || 0); i++) roster.push(k);
   roster.forEach((k, i) => add(s, k, 0, L.mother.x + 30 + (i % 4) * 9, L.mother.y - 30 + Math.floor(i / 4) * 10 + (i % 4) * 4));
   // ghost fleet (PER-295): another player's saved fleet guards the hive as a rival
   const gh = opts.ghost; if (gh) { let gi = 0; for (const k of ['fighter', 'heavy', 'elite']) for (let i = 0; i < Math.min(12, gh[k] || 0); i++, gi++) { const g = add(s, k, 1, L.core.x - 40 - (gi % 3) * 10, L.core.y - 40 + gi * 8); g.ghost = true; } }
@@ -91,13 +100,15 @@ function applyCmd(s, c) {
   const P = s.player, mother = s.units.find(u => u.kind === 'mother');
   if (c.type === 'build') {
     const d = UNITS[c.kind], cost = buildCost(s, c.kind);
-    if (!d || !d.cost || P.ore < cost || P.queue.length >= 5) return false;
-    const bt = d.build * (c.kind === 'fighter' && s.mods.fastBuild ? s.mods.fastBuild : 1);
-    P.ore -= cost; P.queue.push({ kind: c.kind, left: bt, total: bt });
+    if (!d || !d.cost || !canBuild(s, c.kind) || P.ore < cost || P.queue.length >= 5) return false;
+    const n = batchOf(s, c.kind), bt = d.build * n * (c.kind !== 'miner' && s.mods.fastBuild ? s.mods.fastBuild : 1);
+    P.ore -= cost; P.queue.push({ kind: c.kind, left: bt, total: bt, ...(n > 1 ? { n } : {}) });
     return true;
   }
   if (c.type === 'merge') return doMerge(s);
   if (c.type === 'order') {
+    // Mind (PER-339): your own orders arrive late; the autopilot and the AI are on time. Logged now, carried out in step().
+    if (s.mods.orderDelay && !c.auto && !c.late) { (P.late ||= []).push({ at: s.t + s.mods.orderDelay, c: { ...c, late: true } }); ev(s, { type: 'order', x: c.x, y: c.y, attack: false, late: true }); return true; }
     const hit = s.units.filter(u => u.side === 1 && dist(u, c) < UNITS[u.kind].radius + 10).sort((a, b) => dist(a, c) - dist(b, c))[0];
     const same = !hit && P.order.mode === 'move' && hypot(P.order.x - c.x, P.order.y - c.y) < 25; // the same spot again is no new break-off
     P.order = { x: c.x, y: c.y, targetId: hit ? hit.id : 0, mode: hit ? 'attack' : 'move' };
@@ -119,6 +130,7 @@ function applyCmd(s, c) {
     return true;
   }
   if (c.type === 'formation') { // Wall, Spear or Ring for the whole fleet; free to change at any time
+    if (c.key === 'spear' && s.mods.noSpear) return false; // Bulwark: no Spear
     if (!setFormation(P, c.key)) return false;
     ev(s, { type: 'formation', key: c.key, x: mother.x, y: mother.y });
     return true;
@@ -172,7 +184,7 @@ function buyField(s, id) {
 export function buildCost(s, kind) {
   const d = UNITS[kind];
   if (!d || !d.cost) return 0;
-  if (kind !== 'miner' || !ECON.minerStep) return d.cost;
+  if (kind !== 'miner' || !ECON.minerStep) return d.cost * batchOf(s, kind);
   const have = s.units.filter(u => u.side === 0 && u.kind === 'miner').length + s.player.queue.filter(q => q.kind === 'miner').length;
   return d.cost + ECON.minerStep * Math.max(0, have - (ECON.minerFree + (s.mods.miners || 0)));
 }
@@ -194,7 +206,7 @@ export function mergeOptions(s) {
   const out = [];
   for (const m of MERGES) {
     const n = s.units.filter(u => u.side === 0 && u.kind === m.from).length;
-    if (n >= 2 && s.player.crystal >= m.crystal) out.push(m);
+    if (n >= (m.n || 2) && s.player.crystal >= m.crystal) out.push(m);
   }
   return out;
 }
@@ -203,21 +215,23 @@ function doMerge(s) {
   const opts = mergeOptions(s);
   if (!opts.length) return false;
   const m = opts[opts.length - 1]; // the highest merge that is possible
-  const list = s.units.filter(u => u.side === 0 && u.kind === m.from);
+  const list = s.units.filter(u => u.side === 0 && u.kind === m.from), k = m.n || 2;
+  // the tightest group of k: each ship with its k-1 nearest, the group with the smallest spread wins
   let best = null, bd = 1e9;
-  for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
-    const d = dist(list[i], list[j]); if (d < bd) { bd = d; best = [list[i], list[j]]; }
+  for (const a of list) {
+    const near = list.filter(o => o !== a).sort((x, y) => dist(a, x) - dist(a, y) || x.id - y.id).slice(0, k - 1);
+    const d = near.reduce((t, o) => t + dist(a, o), 0); if (d < bd) { bd = d; best = [a, ...near]; }
   }
-  const [a, b] = best;
-  s.units = s.units.filter(u => u !== a && u !== b);
+  s.units = s.units.filter(u => !best.includes(u));
   s.player.crystal -= m.crystal;
-  const n = add(s, m.to, 0, (a.x + b.x) / 2, (a.y + b.y) / 2);
+  const [a, b] = best, cx = best.reduce((t, u) => t + u.x, 0) / k, cy = best.reduce((t, u) => t + u.y, 0) / k;
+  const n = add(s, m.to, 0, cx, cy);
   n.flash = 0.4; s.player.stats.merged++;
   ev(s, { type: 'merge', x: n.x, y: n.y, kind: m.to, ax: a.x, ay: a.y, bx: b.x, by: b.y });
   return true;
 }
 
-const AUTO_API = { apply: (s, c) => applyCmd(s, { ...c, auto: true }), merge: doMerge, options: mergeOptions, isFighter: (u) => FIGHTERS.includes(u.kind), tier: TIER };
+const AUTO_API = { apply: (s, c) => applyCmd(s, { ...c, auto: true }), merge: doMerge, options: mergeOptions, isFighter: (u) => FIGHTERS.includes(u.kind), tier: TIER, ship: shipOf };
 
 // ---------- one fixed step ----------
 export function step(s) {
@@ -232,10 +246,12 @@ export function step(s) {
     const q = P.queue[0]; q.left -= DT;
     if (q.left <= 0) {
       P.queue.shift();
-      const u = add(s, q.kind, 0, mother.x + 22, mother.y + (q.kind === 'miner' ? 9 : -2));
-      u.vx = 60; P.stats.built++;
-      if (FIGHTERS.includes(q.kind) && dist(P.order, mother) > RALLY.minOrder) { u.rally = true; u.rallyT = s.t; }
-      ev(s, { type: 'launch', x: u.x, y: u.y, kind: q.kind });
+      for (let i = 0; i < (q.n || 1); i++) {
+        const u = add(s, q.kind, 0, mother.x + 22, mother.y + (q.kind === 'miner' ? 9 : -2) + i * 5 - ((q.n || 1) - 1) * 2.5);
+        u.vx = 60; P.stats.built++;
+        if (FIGHTERS.includes(q.kind) && dist(P.order, mother) > RALLY.minOrder) { u.rally = true; u.rallyT = s.t; }
+        ev(s, { type: 'launch', x: u.x, y: u.y, kind: q.kind });
+      }
     }
   }
   // no soft-lock (PER-314): with no miner, none on the way and too little ore to build one, the hangar sends one for free
@@ -248,6 +264,10 @@ export function step(s) {
     if (w.length && (w.length >= RALLY.group || s.t - Math.min(...w.map(u => u.rallyT)) >= RALLY.maxWait)) for (const u of w) u.rally = false; }
   // outpost network: ore sent in from taken outposts
   if (s.mods.outFlow) { P.outAcc = (P.outAcc || 0) + s.mods.outFlow * DT; if (P.outAcc >= 1) { const n = Math.floor(P.outAcc); P.outAcc -= n; P.ore += n; P.stats.ore += n; P.stats.outpost = (P.stats.outpost || 0) + n; } }
+  // Mind: orders given 1 s ago happen now (PER-339)
+  while (P.late && P.late.length && P.late[0].at <= s.t + 1e-9) applyCmd(s, P.late.shift().c);
+  // Bulwark dome: refills after a few seconds without a hit
+  if (P.domeMax && P.dome < P.domeMax && s.t - P.domeHit > shipOf(s).dome.delay) P.dome = Math.min(P.domeMax, P.dome + shipOf(s).dome.regen * DT);
   // overdrive
   if (P.odLeft > 0) P.odLeft = Math.max(0, P.odLeft - DT);
   else P.overdrive = Math.min(OVERDRIVE.max, P.overdrive + OVERDRIVE.perSecond * (s.mods.odRate || 1) * DT);
@@ -295,7 +315,7 @@ export function step(s) {
   }
   mendDrones(s, mother);
   for (const u of s.units) {
-    const sp = UNITS[u.kind].speed * (u.spd || 1) * (od && u.side === 0 && isFighter(u) ? OVERDRIVE.speed : 1) * (u.side === 0 && u.kind === 'miner' && P.recall ? COMBAT.recallSpeed : 1);
+    const sp = UNITS[u.kind].speed * (u.spd || 1) * (u.side === 0 && s.mods.shipSpeed ? s.mods.shipSpeed : 1) * (od && u.side === 0 && isFighter(u) ? OVERDRIVE.speed : 1) * (u.side === 0 && u.kind === 'miner' && P.recall ? COMBAT.recallSpeed : 1);
     const v = hypot(u.vx, u.vy);
     if (v > sp && v > 0) { u.vx *= sp / v; u.vy *= sp / v; }
     u.x += u.vx * DT; u.y += u.vy * DT;
@@ -386,16 +406,28 @@ function bestTarget(s, u, maxd, from = u) {
     if (o.side === u.side || o.dead) continue;
     const d = dist(from, o); if (d > maxd) continue;
     // AI chip 1: the fleet likes to finish wounded enemies (focus fire)
-    const sc = d + (COMBAT.priority[o.kind] || 0) - (u.side === 0 && s.mods.ai >= 1 ? (1 - Math.min(1, o.hp / o.maxhp)) * AI.focus : 0);
+    const sc = d + (COMBAT.priority[o.kind] || 0) - ((UNITS[u.kind].prefer || {})[o.kind] || 0) - (u.side === 0 && s.mods.ai >= 1 ? (1 - Math.min(1, o.hp / o.maxhp)) * AI.focus : 0);
     if (sc < bs) { bs = sc; best = o; }
   }
   return best;
 }
 // Close in to weapon range, then hold a spot on a ring around the target (each ship its own slot).
+// A ship with `standoff` (Longbow) keeps that share of its range from the target, out of reach of spines.
 function fightAt(s, u, t, d) {
-  const dd = dist(u, t), F = FORMATIONS[s.player.formation];
-  if (dd > d.range * F.near) steer(u, t.x, t.y, d.speed);
-  else steer(u, t.x - cos(u.slot) * d.range * F.hold, t.y - sin(u.slot) * d.range * F.hold, d.speed * 0.6, 14);
+  const dd = dist(u, t), F = FORMATIONS[s.player.formation], near = d.standoff ? Math.max(F.near, d.standoff) : F.near, hold = d.standoff || F.hold;
+  if (dd > d.range * near) steer(u, t.x, t.y, d.speed);
+  else if (d.standoff && dd < d.range * hold * 0.85) steer(u, u.x + (u.x - t.x), u.y + (u.y - t.y), d.speed * 0.8, 14); // too close: back off
+  else steer(u, t.x - cos(u.slot) * d.range * hold, t.y - sin(u.slot) * d.range * hold, d.speed * 0.6, 14);
+}
+// What a hive gun shoots (or a swarm drone flies at): the nearest own ship in reach, but a ship with `taunt` (Anvil) counts as that much closer.
+function hiveAim(s, u, maxd, filter) {
+  let best = null, bs = 1e9;
+  for (const o of s.units) {
+    if (o.side === u.side || (filter && !filter(o))) continue;
+    const d = dist(u, o); if (d >= maxd) continue;
+    const sc = d - (UNITS[o.kind].taunt || 0); if (sc < bs) { bs = sc; best = o; }
+  }
+  return best;
 }
 
 // Where each fighter stands in the formation: Wall = a line across the way, Spear = an arrow head, Ring = around the mothership.
@@ -441,7 +473,7 @@ function steer(u, x, y, speed, arrive = 8) {
 }
 
 export const repairField = (s) => REPAIR[Math.min(REPAIR.length - 1, s.mods.repair || 0)];
-const rangeOf = (s, u) => UNITS[u.kind].range + (u.kind === 'mother' ? (s.mods.motherRange || 0) : 0);
+const rangeOf = (s, u, extra = 0) => UNITS[u.kind].range + (u.kind === 'mother' ? (s.mods.motherRange || 0) : 0) + extra;
 
 function fire(s, u, target, od) {
   const d = UNITS[u.kind];
@@ -451,7 +483,7 @@ function fire(s, u, target, od) {
   const m = s.mods, mine = u.side === 0 && FIGHTERS.includes(u.kind);
   if (u.kind !== 'mother' && u.kind !== 'spine' && u.kind !== 'mortar') { u.face = target.x >= u.x ? 1 : -1; u.aimT = COMBAT.aimTime; }
   const F = FORMATIONS[s.player.formation];
-  const dmg = (mine && m.dmg ? d.dmg * m.dmg : d.dmg) * (mine ? F.dmg * ((F.give && F.give[target.kind]) || 1) : 1) * (u.elite ? ELITES[u.elite].dmg : 1) * (u.v ? VARIANTS[u.v].dmg : 1) * (u.kind === 'mother' && m.motherDmg ? m.motherDmg : 1) * (u.side === 1 && s.level.hiveDmg ? s.level.hiveDmg : 1);
+  const dmg = (mine && m.dmg ? d.dmg * m.dmg : d.dmg) * (mine ? F.dmg * ((F.give && F.give[target.kind]) || 1) : 1) * (u.elite ? ELITES[u.elite].dmg : 1) * (u.v ? VARIANTS[u.v].dmg : 1) * (u.kind === 'mother' && m.motherDmg ? m.motherDmg : 1) * (u.kind === 'mother' && u.side === 0 ? shipOf(s).laser ?? 1 : 1) * (u.side === 1 && s.level.hiveDmg ? s.level.hiveDmg : 1);
   if (u.kind === 'mother') { // hitscan beam
     hurt(s, target, dmg, u.side, 'mother');
     ev(s, { type: 'beam', x: u.x + 10, y: u.y - 6, tx: target.x, ty: target.y, side: 0 });
@@ -463,11 +495,46 @@ function fire(s, u, target, od) {
   ev(s, { type: 'shot', x: u.x, y: u.y, kind: u.kind, side: u.side });
 }
 
+// Bulwark turrets (PER-339): extra guns on the hull, each on its own clock, each at the next-nearest enemy so they spread out.
+function turrets(s, u) {
+  const M = shipOf(s), r = rangeOf(s, u), d = UNITS.mother;
+  const near = s.units.filter(o => o.side !== u.side && !o.dead && dist(u, o) <= r).sort((a, b) => dist(u, a) - dist(u, b) || a.id - b.id);
+  for (let i = 0; i < u.tcd.length; i++) {
+    u.tcd[i] -= DT;
+    const t = near[(i + 1) % Math.max(1, near.length)];
+    if (u.tcd[i] > 0 || !t) continue;
+    u.tcd[i] = d.rate;
+    hurt(s, t, d.dmg * M.turretDmg * (s.mods.motherDmg || 1), 0, 'mother');
+    ev(s, { type: 'beam', x: u.x - 8 + i * 16, y: u.y + (i ? 8 : -10), tx: t.x, ty: t.y, side: 0, turret: true });
+  }
+}
+// Mender (PER-339): no gun. Flies with the fleet (to its middle, or the most hurt ship near it) and mends every own ship close to it.
+function mend(s, u, d, mother) {
+  const fl = s.units.filter(o => o.side === 0 && o !== u && FIGHTERS.includes(o.kind) && !UNITS[o.kind].heal);
+  let gx = mother ? mother.x + 30 : u.x, gy = mother ? mother.y : u.y;
+  if (fl.length) {
+    gx = fl.reduce((a, o) => a + o.x, 0) / fl.length; gy = fl.reduce((a, o) => a + o.y, 0) / fl.length;
+    let worst = null, wf = 0.9;
+    for (const o of fl) { const f = o.hp / o.maxhp; if (f < wf && hypot(o.x - gx, o.y - gy) < 80) { wf = f; worst = o; } }
+    if (worst) { gx = worst.x; gy = worst.y; }
+  }
+  // stay a little behind: towards the mothership
+  if (mother) { const dx = mother.x - gx, dy = mother.y - gy, l = hypot(dx, dy) || 1; gx += dx / l * 14; gy += dy / l * 14; }
+  steer(u, gx, gy, d.speed, 12);
+  for (const o of s.units) if (o.side === 0 && o.kind !== 'mother' && o !== u && o.hp < o.maxhp && dist(o, u) < d.healRange) o.hp = Math.min(o.maxhp, o.hp + d.heal * DT);
+  u.target = 0; u.lock = 0;
+}
+
 function think(s, u, mother, core, od) {
   const d = UNITS[u.kind], P = s.player;
-  if (u.kind === 'mother') { const mt = nearestEnemy(s, u, rangeOf(s, u)); u.lock = mt ? mt.id : 0; fire(s, u, mt, false); u.vx = u.vy = 0; return; }
+  if (u.kind === 'mother') {
+    const mt = nearestEnemy(s, u, rangeOf(s, u)); u.lock = mt ? mt.id : 0; u.vx = u.vy = 0;
+    if ((shipOf(s).laser ?? 1) > 0) fire(s, u, mt, false); // the Carrier has no gun
+    if (u.tcd) turrets(s, u);
+    return;
+  }
   if (u.kind === 'core') { u.vx = u.vy = 0; return; }
-  if (u.kind === 'spine' || u.kind === 'mortar') { fire(s, u, nearestEnemy(s, u, d.range), false); u.vx = u.vy = 0; return; }
+  if (u.kind === 'spine' || u.kind === 'mortar') { fire(s, u, hiveAim(s, u, d.range), false); u.vx = u.vy = 0; return; }
 
   if (u.kind === 'miner' || u.kind === 'harvester') {
     const home = u.side === 0 ? mother : core;
@@ -520,6 +587,7 @@ function think(s, u, mother, core, od) {
     return;
   }
 
+  if (u.side === 0 && d.heal) { mend(s, u, d, mother); return; }
   if (u.side === 0) { // player fighters (rules: docs/combat.md)
     const o = P.order;
     let tgt = o.targetId ? byId(s, o.targetId) : null;
@@ -558,14 +626,14 @@ function think(s, u, mother, core, od) {
       return;
     }
     if (u.wave) {
-      t = nearestEnemy(s, u, 70, o => o.kind !== 'mother') || mother;
+      t = hiveAim(s, u, 70, o => o.kind !== 'mother') || mother;
       steer(u, t.x, t.y, spd);
     } else {
       t = core ? nearestEnemy(s, core, 120) : null;
       if (t && dist(u, core) < 150) steer(u, t.x, t.y, d.speed);
       else if (core) steer(u, core.x - 34 + cos(u.slot + s.t * 0.7) * 22, core.y + sin(u.slot + s.t * 0.7) * 44, d.speed * 0.5, 14);
     }
-    fire(s, u, nearestEnemy(s, u, d.range), false);
+    fire(s, u, hiveAim(s, u, d.range), false);
   }
 }
 
@@ -587,6 +655,11 @@ function hurt(s, u, dmg, fromSide, fromKind) {
   if (u.kind === 'core' && s.hive.shieldUp > 0) dmg *= BOSS.shield.taken; // boss shield cycle (phase 2)
   if (u.side === 1 && u.kind === 'drone' && fromSide === 0 && s.level.armor) dmg = Math.max(1, dmg - s.level.armor); // armour: small guns lose to it
   if (u.side === 0 && FIGHTERS.includes(u.kind)) dmg *= FORMATIONS[s.player.formation].taken * ((FORMATIONS[s.player.formation].from || {})[fromKind] || 1); // formation: Wall and Ring are tougher, Spear is not
+  // armour (PER-339, the counter triangle): flat damage off every hit, at least 1 stays; artillery (pierce) ignores it
+  const armor = (UNITS[u.kind].armor || 0) + (u.elite ? ELITES[u.elite].armor || 0 : 0);
+  if (armor && !(UNITS[fromKind] && UNITS[fromKind].pierce)) dmg = Math.max(1, dmg - armor);
+  // Bulwark dome: soaks what hits the mothership while it holds
+  if (u.kind === 'mother' && u.side === 0 && s.player.domeMax) { s.player.domeHit = s.t; if (s.player.dome > 0) { const k = Math.min(s.player.dome, dmg); s.player.dome -= k; dmg -= k; if (s.player.dome <= 0) ev(s, { type: 'dome', on: false, x: u.x, y: u.y }); } }
   if (u.shield > 0) { const k = Math.min(u.shield, dmg); u.shield -= k; dmg -= k; }
   u.hp -= dmg; u.flash = 0.12; if (u.maxshield) u.hitT = s.t;
   if (u.hp <= 0 && !u.dead) {
@@ -660,6 +733,7 @@ export function summary(s) {
     phase: s.phase, t: +s.t.toFixed(2), tick: s.tick,
     ore: s.player.ore, outFlow: s.mods.outFlow || 0, outOre: s.player.stats.outpost || 0, crystal: s.player.crystal, queue: s.player.queue.map(q => q.kind),
     miners: count('miner'), fighters: count('fighter'), heavies: count('heavy'), elites: count('elite'),
+    mother: s.mother || 'prospector', ships: Object.fromEntries(FIGHTERS.map(k => [k, count(k)])), dome: s.player.domeMax ? Math.round(s.player.dome) : null,
     power: mine.filter(isFighter).reduce((a, u) => a + TIER[u.kind], 0),
     motherHp: mother ? Math.round(mother.hp) : 0, coreHp: core ? Math.round(core.hp) : 0,
     spines: s.units.filter(u => u.kind === 'spine' || u.kind === 'mortar').length, mortars: s.units.filter(u => u.kind === 'mortar').length,

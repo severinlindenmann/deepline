@@ -18,7 +18,7 @@ const px = (g, x, y, c) => { g.fillStyle = c; g.fillRect(x, y, 1, 1); };
 // ---------- thruster: a flame pointing left from the ship's rear edge (flip it for ships facing left) ----------
 export const THRUST_FRAMES = 4;
 const THRUST = { s: [3, 3], m: [5, 3], l: [7, 5], xl: [11, 9] }; // [length, height]
-export const thrustClass = (kind) => ({ mother: 'xl', elite: 'l', heavy: 'm', harvester: 'm' }[kind] || 's');
+export const thrustClass = (kind) => ({ mother: 'xl', elite: 'l', heavy: 'm', harvester: 'm', anvil: 'm' }[kind] || 's');
 export function thruster(cls, ramp, i, power = 1) {
   return get(`thrust:${cls}:${ramp}:${power}:${i}`, () => {
     const [L0, H0] = THRUST[cls], flick = [1, 0.78, 1.15, 0.9][i % 4];

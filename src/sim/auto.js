@@ -12,7 +12,7 @@ export function autoThink(s, api) {
   const P = s.player, A = P.auto;
   if (!A || !AUTO_KEYS.some(k => A[k])) return;
   if (s.t < (P.autoNext || 0)) return;
-  P.autoNext = s.t + AUTO.every;
+  P.autoNext = s.t + AUTO.every * (s.mods.autoEvery || 1); // Mind: thinks faster
   const mine = s.units.filter(u => u.side === 0);
   const mother = s.units.find(u => u.kind === 'mother');
   if (!mother) return;
@@ -22,7 +22,10 @@ export function autoThink(s, api) {
   if (A.build) {
     const wanted = AUTO.minersWanted + (s.mods.miners || 0);
     if (miners + P.queue.filter(q => q.kind === 'miner').length < wanted && P.queue.length === 0) api.apply(s, { type: 'build', kind: 'miner' });
-    else if (P.queue.length < 2) api.apply(s, { type: 'build', kind: 'fighter' });
+    else if (P.queue.length < 2) { // the mothership's own build cycle (PER-339): Prospector mostly fighters, Bulwark Anvils, Carrier Swarmlings ...
+      const M = api.ship(s), list = power < AUTO.mixAfter ? [M.main] : M.auto || [M.main], k = list[(P.autoMix || 0) % list.length];
+      if (api.apply(s, { type: 'build', kind: k })) P.autoMix = (P.autoMix || 0) + 1;
+    }
   }
   if (A.merge && api.options(s).length) api.merge(s);
   if (A.attack && s.t >= (P.manualUntil || 0)) {

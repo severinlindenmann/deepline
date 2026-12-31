@@ -2,7 +2,7 @@
 // situations. Pure: no DOM, no Math.random. Used by tests/personas.html (the matrix), tools/dl.py `personas` and the e2e test.
 // A persona never adapts: it plays the same plan in every scenario, so a plan that wins above 70 % everywhere is a dominant strategy.
 import { hypot } from './dmath.js';
-import { createDuel, step, command, summary, mergeOptions, buildCost, isFighter } from './duel.js';
+import { createDuel, step, command, summary, mergeOptions, buildCost, isFighter, shipOf } from './duel.js';
 import { UNITS } from './data.js';
 import { newRun, duelSetup, finishDuel, availableNodes, chooseNode, hangarUpgrade, hangarMerge, hangarBuild, pickCard, leaveHangar,
   answerWish, wishCost, setOutpost, aiLevel, hangarAuto, buyCard, cardPrice, currentEvent, eventChoose, eventCanPay } from './run.js';
@@ -10,8 +10,8 @@ import { newRun, duelSetup, finishDuel, availableNodes, chooseNode, hangarUpgrad
 // ---------- the duel plan of a persona ----------
 // o: think (seconds between decisions), miners (wanted), minersFirst, merge, attackPower, keepAttack, ring (defend home), forms (Wall/Spear),
 //    od (Overdrive), recall (miners shelter), answers (PER-319: focus an Aegis, Spear and mortars first, recall for raiders), auto (autopilot keys, 'all' or ''), rush (fighters at the core at once), idle (does nothing)
-function planBot(o) {
-  let nextThink = 0, attacking = false, autoOn = false;
+export function planBot(o) {
+  let nextThink = 0, attacking = false, autoOn = false, mixI = 0;
   return (s) => {
     const cmds = [];
     if (o.auto && !autoOn) { autoOn = true; cmds.push({ type: 'auto', key: o.auto, on: true }); }
@@ -23,15 +23,16 @@ function planBot(o) {
     if (!mother || s.phase !== 'play') return cmds;
     if (o.od && m.overdrive >= 100 && m.odLeft <= 0 && s.units.some(u => u.kind === 'drone' && u.wave)) cmds.push({ type: 'overdrive' });
     if (o.auto === 'all') return cmds; // the autopilot builds, merges, attacks and recalls
+    const M = shipOf(s), cycle = o.mix ? (M.auto || [M.main]) : [M.main], kind = cycle[mixI % cycle.length]; // what to build next (PER-339: the mothership's ships)
     if (o.rush) {
       const core = s.units.find(u => u.kind === 'core');
-      if (m.ore >= 25) cmds.push({ type: 'build', kind: 'fighter' });
+      if (m.ore >= buildCost(s, M.main)) cmds.push({ type: 'build', kind: M.main });
       if (core) cmds.push({ type: 'order', x: core.x, y: core.y });
       return cmds;
     }
     const wanted = o.miners ?? 4;
     if (m.miners + m.queue.filter(k => k === 'miner').length < wanted && m.ore >= buildCost(s, 'miner') && m.queue.length === 0) cmds.push({ type: 'build', kind: 'miner' });
-    else if (m.ore >= UNITS.fighter.cost && m.queue.length < 2 && (!o.minersFirst || m.miners >= wanted)) cmds.push({ type: 'build', kind: 'fighter' });
+    else if (m.ore >= buildCost(s, kind) && m.queue.length < 2 && (!o.minersFirst || m.miners >= wanted)) { cmds.push({ type: 'build', kind }); mixI++; }
     if (o.merge !== false && mergeOptions(s).length) cmds.push({ type: 'merge' });
     const threat = s.units.filter(u => u.side === 1 && u.kind === 'drone' && hypot(u.x - mother.x, u.y - mother.y) < 130).length;
     const need = o.attackPower ?? 16;
@@ -166,6 +167,11 @@ export const PERSONAS = {
   'miners-16':    { ablate: 'miner count', note: 'smart with 16 miners first', d: { ...SMART, miners: 16, minersFirst: true }, h: SMART_H, m: ['rich'] },
   eliteRoad:      { note: 'Smart, always takes the elite node when there is one', d: SMART, h: SMART_H, m: ['rich'], route: 'elite' },
   safeRoad:       { note: 'Smart, avoids elites and fights; prefers trade posts, docks, events and unknown signals', d: SMART, h: SMART_H, m: ['quiet'], route: 'safe' },
+  // one persona per mothership (PER-339): each plays its faction's plan; balance rule: each wins 25 to 70 % of full runs, none above 70
+  mixed:          { faction: 'prospector', note: 'Prospector: smart, builds the mixed roster (fighters, Longbows, a Dart, a Mender)', d: { ...SMART, mix: true }, h: SMART_H, m: ['rich'], mother: 'prospector' },
+  defensive:      { faction: 'bulwark', note: 'Bulwark: holds at home behind the dome with Anvils, Longbows and a Mender, attacks with a big fleet', d: { ...SMART, mix: true, attackPower: 20, keepAttack: 10 }, h: { ...SMART_H, parts: ['hull', 'field', 'laser'] }, m: ['rich'], mother: 'bulwark' },
+  aggressive:     { faction: 'carrier', note: 'Carrier: Swarmlings in threes, merges them up, attacks early', d: { ...SMART, mix: true, attackPower: 12, keepAttack: 6 }, h: { ...SMART_H, parts: ['field', 'hull'] }, m: ['rich'], mother: 'carrier' },
+  mindIdle:       { faction: 'mind', note: 'Mind: autopilot on, never clicks again; hangar by one click', d: { auto: 'all' }, h: { auto: true, cards: 'first' }, m: 'first', mother: 'mind' },
   slow:           { ablate: 'reaction speed', note: 'smart decides only every 3 s', d: { ...SMART, think: 3 }, h: SMART_H, m: ['rich'] },
 };
 
@@ -194,7 +200,7 @@ export function playRun(personaId, scenarioId, seed, opts = {}) {
   // opts.plan = { d, h, m } replaces the persona's plans (the balance search tries plans); opts.watch(s, run) is called every 30 ticks of a duel
   // and may return true to end that duel (the balance gate's bug detectors, tools/balance); opts.onRun(run) sees the run after every duel and at its end.
   const P = opts.plan ? { ...PERSONAS[personaId], ...opts.plan } : PERSONAS[personaId], S = SCENARIOS[scenarioId];
-  const run = newRun(seed, 1, 0, '', opts.mode || S.mode || 'full'); S.fix(run);
+  const run = newRun(seed, 1, 0, '', opts.mode || S.mode || 'full', opts.mother || P.mother || 'prospector'); S.fix(run);
   if (opts.fix) opts.fix(run);
   const max = opts.max || 600, row = { persona: personaId, scenario: scenarioId, seed, fights: [], ticks: 0, clicks: 0, spent: 0, hangarSpent: 0, fleetPeak: 0 };
   let guard = 0;
@@ -203,14 +209,14 @@ export function playRun(personaId, scenarioId, seed, opts = {}) {
     if (run.phase === 'map') { mapPlan(run, P.m, P.route); continue; }
     if (run.phase === 'hangar') { const before = run.ore; hangarPlan(run, P.h); row.hangarSpent += Math.max(0, before - run.ore); continue; }
     const d = duelSetup(run), s = createDuel(d.level, d.seed, d.opts), bot = planBot(P.d);
-    row.fleetPeak = Math.max(row.fleetPeak, run.fleet.fighter + run.fleet.heavy + run.fleet.elite);
+    row.fleetPeak = Math.max(row.fleetPeak, Object.values(run.fleet).reduce((a, n) => a + n, 0));
     let stopped = false;
     while (s.phase === 'play' && s.t < max) {
       for (const c of bot(s)) command(s, c); step(s); row.ticks++;
       if (opts.watch && s.tick % 30 === 0 && opts.watch(s, run)) { stopped = true; break; }
     }
     if (s.phase === 'play') s.phase = 'lost';
-    for (const c of s.log) if (c.type === 'build') row.spent += c.kind === 'miner' ? UNITS.miner.cost : UNITS[c.kind].cost;
+    for (const c of s.log) if (c.type === 'build') row.spent += c.kind === 'miner' ? UNITS.miner.cost : UNITS[c.kind].cost * (c.kind === shipOf(s).main ? shipOf(s).batch || 1 : 1);
     row.clicks += s.log.length;
     row.fights.push({ name: run.map.flat().find(n => n.id === run.nodeId).name, trait: d.level.trait, won: s.phase === 'won', t: Math.round(s.t), lost: s.player.stats.lost, kills: s.player.stats.kills, built: s.player.stats.built, merged: s.player.stats.merged, timeout: !stopped && s.t >= max, stopped });
     finishDuel(run, s);

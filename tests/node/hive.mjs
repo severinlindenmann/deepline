@@ -34,6 +34,7 @@ const mk = (L, seed = 3) => createDuel(L, seed, { fleet: { fighter: 6 } });
 
 // 6. boss phases: 66 % shield cycle and guards, 25 % last stand, a lost spine grows back
 { const s = mk(level(3, true)); const core = s.units.find(u => u.kind === 'core'); ok(s.hive.phase === 1, 'phase 1');
+  const mo = s.units.find(u => u.kind === 'mother'); mo.hp = mo.maxhp = 1e6; // the test reads the boss timers: the mothership must live through them (PER-339: armoured elites)
   const sp = s.units.find(u => u.kind === 'spine'); sp.hp = 0; sp.dead = true; run(s, 0.1);
   ok(s.hive.regrow.length === 1, 'a dead spine is queued to regrow'); const n0 = s.units.filter(u => u.kind === 'spine').length;
   run(s, BOSS.regrowEvery + 1); ok(s.units.filter(u => u.kind === 'spine').length === n0 + 1, 'the spine grew back');

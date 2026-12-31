@@ -10,19 +10,52 @@ export const UNITS = {
   fighter: { hp: 20,  speed: 64, radius: 4,  range: 46, dmg: 4,  rate: 0.55, cost: 25, build: 1.6 },
   heavy:   { hp: 64,  speed: 54, radius: 6,  range: 56, dmg: 10, rate: 0.6 },
   elite:   { hp: 150, speed: 58, radius: 8,  range: 64, dmg: 18, rate: 0.5, shield: 40, chain: 1 },
+  // Faction roster (PER-339). armor: flat damage off every hit it takes (a hit does at least 1). pierce: its shots ignore armour.
+  // taunt: hive guns treat it as this many px closer, so it draws their fire. standoff: share of its range it keeps from a target.
+  // prefer: px taken off its target score for these hive kinds (it hunts them). heal: hit points per second to own ships within healRange.
+  swarmling: { hp: 10,  speed: 78, radius: 3, range: 28,  dmg: 2,  rate: 0.4, cost: 8,  build: 0.8 },   // Carrier: built 3 at a time, 3 merge into a fighter
+  dart:      { hp: 9,   speed: 110, radius: 3, range: 26, dmg: 2,  rate: 0.35, cost: 15, build: 1.0, prefer: { harvester: 40, mortar: 30 } }, // fast skirmisher: hunts harvesters and mortars
+  anvil:     { hp: 90,  speed: 36, radius: 7, range: 40,  dmg: 3,  rate: 0.6, cost: 60, build: 3.0, armor: 2, taunt: 90 },  // tank: swarms barely scratch it
+  longbow:   { hp: 18,  speed: 44, radius: 4, range: 110, dmg: 16, rate: 1.2, cost: 45, build: 2.4, pierce: true, standoff: 0.9 }, // artillery: outranges spines, pierces armour
+  mender:    { hp: 22,  speed: 52, radius: 4, cost: 40, build: 2.2, heal: 6, healRange: 40 },              // repair ship: follows the fleet and mends it
   // hive side
   core:      { hp: 950, speed: 0,  radius: 20, range: 0, spawnEvery: 5.5 },
-  spine:     { hp: 200, speed: 0,  radius: 7,  range: 72, dmg: 5,  rate: 0.7 },
+  spine:     { hp: 180, speed: 0,  radius: 7,  range: 72, dmg: 5,  rate: 0.7, armor: 1 },  // armour 1 (PER-339): swarms lose to it, artillery pierces it (hp 200 -> 180 pays for it)
   mortar:    { hp: 90,  speed: 0,  radius: 7,  range: 150, dmg: 10, rate: 2.2 },   // artillery spine (PER-319): outranges every ship but the mothership
   drone:     { hp: 12,  speed: 72, radius: 3,  range: 30, dmg: 3,  rate: 0.5, cost: 12 },
   harvester: { hp: 34,  speed: 34, radius: 5,  cargo: 8, mineTime: 2.0 },
 };
 
 // merge: two of `from` make one `to`; `crystal` is the extra cost
+// `n`: how many of `from` (default 2). The last possible merge in the list is the one a merge order does.
 export const MERGES = [
+  { from: 'swarmling', to: 'fighter', crystal: 0, n: 3 },
   { from: 'fighter', to: 'heavy', crystal: 0 },
   { from: 'heavy',   to: 'elite', crystal: 1 },
 ];
+
+// Every own ship that fights (the fleet), and what each counts for in fleet power (autopilot and bots attack at a power).
+export const COMBAT_KINDS = ['fighter', 'heavy', 'elite', 'swarmling', 'dart', 'anvil', 'longbow', 'mender'];
+export const TIER = { fighter: 1, heavy: 3, elite: 8, swarmling: 0.34, dart: 0.6, anvil: 2.5, longbow: 1.5, mender: 0.3 };
+
+// Motherships (PER-339): chosen at the start of a run. Each has one rule, one weakness, a start kit and its own short build list.
+//  hp: hull (instead of UNITS.mother.hp). laser: x on the mothership laser (0 = no gun). ships: what it can build besides miners; main: the ship
+//  of the fighter button, the hangar and the autopilot (batch: built this many per order). kit: ships in the fleet at the start of the run.
+//  dome: a shield around the mothership that soaks damage and refills `regen` per second after `delay` seconds without a hit.
+//  turrets: extra guns of the laser, each at `turretDmg` of its damage. mods: duel modifiers (same keys as cards). auto: what the
+//  autopilot builds, in turn. ai: AI chip level at the start. wishCost: x on the ore price of AI wishes. sulk: how much slower a refused AI thinks.
+export const MOTHERSHIPS = {
+  prospector: { name: 'Prospector', rule: 'Balanced: laser and repair field, no special rule.', weak: 'Best at nothing.', look: 'mother',
+    ships: ['fighter', 'dart', 'longbow', 'mender'], main: 'fighter', auto: ['fighter', 'fighter', 'longbow', 'fighter', 'fighter', 'mender', 'fighter', 'dart'] },
+  bulwark: { name: 'Bulwark', rule: 'A shield dome soaks 150 damage and refills between swarms. Two extra gun turrets.', weak: 'All ships 20 % slower. No Spear formation.', look: 'mother_bulwark',
+    hp: 500, dome: { hp: 150, regen: 10, delay: 4 }, turrets: 2, turretDmg: 0.6, ships: ['fighter', 'anvil', 'longbow', 'mender'], main: 'fighter', kit: { anvil: 1 },
+    mods: { shipSpeed: 0.8, noSpear: 1, motherRange: -10 }, auto: ['fighter', 'anvil', 'fighter', 'longbow', 'fighter', 'mender'] },
+  carrier: { name: 'Carrier', rule: 'Builds three Swarmlings per order. Three Swarmlings merge into one fighter.', weak: 'No mothership gun. Swarms lose against armour.', look: 'mother_carrier',
+    hp: 380, laser: 0, ships: ['swarmling', 'dart', 'mender'], main: 'swarmling', batch: 3, kit: { swarmling: 9 }, auto: ['swarmling', 'swarmling', 'dart', 'swarmling', 'mender'] },
+  mind: { name: 'Mind', rule: 'Starts with the AI chip at level 2. Its autopilot thinks faster; AI wishes cost 30 % less.', weak: 'Your own move orders arrive 1 s late. A refused AI sulks harder.', look: 'mother_mind',
+    hp: 400, ai: 2, wishCost: 0.7, sulk: 1.5, ships: ['fighter', 'dart', 'anvil', 'mender'], main: 'fighter', mods: { autoEvery: 0.6, orderDelay: 1 }, auto: ['fighter', 'fighter', 'fighter', 'anvil', 'fighter', 'fighter', 'mender'] },
+};
+export const MOTHERSHIP_KEYS = ['prospector', 'bulwark', 'carrier', 'mind'];
 
 // How fighters fight (PER-290 feedback): engage range, recall, target choice.
 // New ships while an attack order stands (PER-314): they gather beside the mothership and fly out together.
@@ -74,8 +107,8 @@ export const TELEGRAPH = { lead: 10 };
 // Elite hive drones (PER-298), told apart by colour: amber and violet. Same ship, more health and bite, and a bounty in ore.
 export const ELITES = [
   null,
-  { id: 'amber',  name: 'Amber drone',  hp: 2,   dmg: 1.4, shield: 0,  od: 3, bounty: 10 },
-  { id: 'violet', name: 'Violet drone', hp: 3.5, dmg: 1.8, shield: 15, od: 6, bounty: 25 },
+  { id: 'amber',  name: 'Amber drone',  hp: 2,   dmg: 1.4, shield: 0,  od: 3, bounty: 10, armor: 1 },
+  { id: 'violet', name: 'Violet drone', hp: 3.5, dmg: 1.8, shield: 15, od: 6, bounty: 25, armor: 1 },
 ];
 
 // Hive variants (PER-319): drones of a special kind, each with its own answer. hp/dmg/speed are factors of a plain drone.
@@ -326,7 +359,8 @@ export function sectorLevel(node, jump, heat = 0) {
 }
 
 // Autopilot (PER-297): the repeating verbs done by the game, slower and plainer than a person.
-export const AUTO = { every: 1.0, manualHold: 6, minersWanted: 4, attackPower: 16, bossPower: 22, fee: 0.07, keepAttack: 8, homeDrones: 3, dangerRange: 80 };
+// mixAfter (PER-339): below this fleet power (a full strike fleet) the autopilot builds only the main ship, which merges; then the mothership's build cycle.
+export const AUTO = { mixAfter: 16, every: 1.0, manualHold: 6, minersWanted: 4, attackPower: 16, bossPower: 22, fee: 0.07, keepAttack: 8, homeDrones: 3, dangerRange: 80 };
 
 // AI chip (PER-294, scenes 5 and 6 of the concept). Level 1: mining and targeting. Level 2: defence, Overdrive timing, merge hints, wishes.
 export const AI = {

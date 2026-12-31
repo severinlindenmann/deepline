@@ -17,7 +17,7 @@ const DARKER = { v: 'a', V: 'v', u: 'V', U: 'u', 6: '5', 5: '4', 4: '3', 3: '2',
 // elite colours: amber is the hive drone in gold and orange (violet has its own bigger map, 'brute')
 const AMBER = { b: 'e', r: 'o', R: 'y', p: 'Y', P: 'W', a: '1' };
 // the outline on the shadow side carries the team: cyan for the fleet, dark pink for the hive (PER-315)
-const TEAM = { mother: K.cyan0, fighter: K.cyan0, heavy: K.cyan0, elite: K.cyan0, miner: K.cyan0, drone: K.hive2, brute: K.hive2, harvester: K.hive2, aegis: K.hive2, splitter: K.hive2, raider: K.hive2, mite: K.hive2, mortar: K.hive2 };
+const TEAM = { mother: K.cyan0, mother_bulwark: K.cyan0, mother_carrier: K.cyan0, mother_mind: K.cyan0, swarmling: K.cyan0, dart: K.cyan0, anvil: K.cyan0, longbow: K.cyan0, mender: K.cyan0, fighter: K.cyan0, heavy: K.cyan0, elite: K.cyan0, miner: K.cyan0, drone: K.hive2, brute: K.hive2, harvester: K.hive2, aegis: K.hive2, splitter: K.hive2, raider: K.hive2, mite: K.hive2, mortar: K.hive2 };
 const GLOW = new Set(['o', 'y', 'Y', 'C', 'W', 'g', 'E']);
 
 // top rows from the top edge to just above the centre, then the centre row.
@@ -41,6 +41,54 @@ const MAPS = {
     mid: 'dCWWW1223321111111111111123333334cWWWWWWWWWc333444444666655C',
     skipMirror: 4, // the bridge (first 4 rows) is not mirrored to the bottom
   },
+  // The other motherships (PER-339): Bulwark thick plates and two gun turrets (gold), Carrier a long flat flight deck, Mind a round hull with a violet core.
+  mother_bulwark: {
+    top: [
+      '          eE            eE',
+      '         4554          4554',
+      '       23444444444444444444443',
+      '     1223333444455554444333332',
+      '   112233444455555555554444433332',
+      '  dC12233441c1c1c1c34455666655544443',
+      ' dCW1223344555555555555555555555544432',
+      ' dCW1223334444444444444444444444444443322',
+      'dCWW12233322222222222233333344444444466542',
+      'dCWW1223321111111111112333334cCCCCCCCc344665',
+    ],
+    mid: 'dCWW1223321111111111112333334cWWWWWWWc3446655C',
+    skipMirror: 2,
+  },
+  mother_carrier: {
+    top: [
+      '                              2345',
+      '                             234554',
+      '   11122222222333333333333334455555443',
+      '  dC1223333333333333333333333333333344443',
+      ' dCW122c1c1c1c1c1c1c1c1c1c1c1c13333444445',
+      'dCWW1222222222222222222222222222223344444665',
+    ],
+    mid: 'dCWW12111111111111111111111111111123344446666C',
+    skipMirror: 2,
+  },
+  mother_mind: {
+    top: [
+      '              3455543',
+      '          2234455555544322',
+      '       1223344455555554443322',
+      '     1122334VVuuuuuuVV5554443322',
+      '   dC12233VuUUUUUUUUuV55554444332',
+      '  dCW1223VuUUUUUUUUUUuV5555544443',
+      ' dCWW122VuUUUUUUUUUUUUuV55554444665',
+      'dCWWW122VuUUUUUUUUUUUUuV5555444466553',
+    ],
+    mid: 'dCWWW122VuUUUUUUUUUUUUuV55554444666655C',
+  },
+  // Faction roster (PER-339): Swarmling a tiny arrow, Dart a thin needle, Anvil a heavy armoured box, Longbow a long barrel, Mender a gold cross.
+  swarmling: { top: [' C', 'W123'], mid: 'WW12cC' },
+  dart: { top: ['   C', 'WW1234', 'W1223455'], mid: 'WWW12234cW5' },
+  anvil: { top: [' 3444443', '345555554', 'W2344444443', 'WW123333334455', 'WW1223c3c3c34556'], mid: 'WWW12233333334cC566' },
+  longbow: { top: ['   2344', 'W1233455', 'WW12234455666666'], mid: 'WWW1223cCW55666666W' },
+  mender: { top: ['    E', '  12E4', ' 123E45', 'W1EEEEE5'], mid: 'WW12EEEEE45' },
   // Friend ships: a cyan stripe and cyan engines; one shape per level (PER-315). Facing right, rear on the left.
   fighter: { top: ['  CW', ' CW345', 'W1234556', 'WW122345566'], mid: 'WWW1223cCW56' },   // Mk I: a small dart
   heavy: { top: ['dWW5', 'WWC345', 'WWc2345', ' 122344556', ' 11223344cC566', ' W11223344cCW5666'], mid: 'WW1122334cCWW56' }, // Mk II: twin engines

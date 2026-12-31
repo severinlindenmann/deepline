@@ -52,6 +52,7 @@ def test_title_offers_heat_and_handicap_and_the_run_carries_them(g):
     g.page.click('#mut')
     assert 'Glass fleet' in g.page.inner_text('#mut')
     g.page.click('#start')
+    g.page.click('[data-ms=prospector]')  # PER-339: a new run first asks for the mothership
     r = g.js('window.__dl.run()')
     assert r['heat'] == 1 and r['mutator'] == 'glass' and r['hard'] is True, r
     d = g.js("import('/src/sim/run.js').then(R => { const run = window.__dl.run(); R.chooseNode(run, R.availableNodes(run)[0].id); return R.duelSetup(run).opts.mods.fighterHp; })")
@@ -64,7 +65,7 @@ def test_old_v5_save_gets_a_heat(g):
     q = '''const r = await import('/src/sim/run.js'); const a = r.newRun(2); a.v = 5; delete a.heat; delete a.mutator; a.hard = true;
     const b = r.newRun(2); b.v = 5; delete b.heat; delete b.mutator; b.hard = false;
     const x = r.migrateRun(a), y = r.migrateRun(b); return { x: [x.v, x.heat, x.mutator], y: [y.v, y.heat] };'''
-    assert run_js(g, q) == {'x': [7, 1, ''], 'y': [7, 0]}
+    assert run_js(g, q) == {'x': [8, 1, ''], 'y': [8, 0]}
 
 
 def test_won_screen_offers_again_harder(g):
