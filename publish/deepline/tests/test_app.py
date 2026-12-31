@@ -103,3 +103,33 @@ class DuelTest(AppTest):
         self.assertIsNone(s["agree"])
         s = self.j("/api/duel/sync", {"room": a["room"], "side": 0, "key": a["key"], "have": 0, "hashes": [{"t": 1, "h": "b0"}], "result": {"winner": 0, "tick": 600, "hash": "cc"}, "noWait": True})
         self.assertEqual((s["desync"], s["agree"]), (1, True))
+
+
+class DailyTest(AppTest):
+    """Daily run board (PER-326): the first try of a browser per day counts, the board sorts, the daily meets that day's fleets."""
+
+    def j(self, path, data=None):
+        return json.loads((self.post(path, data) if data is not None else self.get(path)).read())
+
+    def test_first_try_counts_and_daily_ghost(self):
+        day = "2031-01-02"
+        a = {"pid": "dddddddd1", "name": "Ada", "rank": 2, "day": day, "won": False, "jump": 2, "sectors": 2, "total": 7, "time": 300, "fleet": {"fighter": 3, "heavy": 1}}
+        r = self.j("/api/daily", a)
+        self.assertTrue(r["kept"])
+        self.assertEqual((r["count"], r["mine"]), (1, 1))
+        r = self.j("/api/daily", {**a, "sectors": 7, "won": True})  # a second try the same day does not count
+        self.assertFalse(r["kept"])
+        self.assertFalse(r["board"][0]["won"])
+        b = {**a, "pid": "eeeeeeee2", "name": "Bo", "sectors": 4, "time": 500, "fleet": {}}  # no ships left still goes on the board
+        r = self.j("/api/daily", b)
+        self.assertEqual([x["name"] for x in r["board"]], ["Bo", "Ada"])
+        self.assertEqual((r["mine"], r["board"][0]["you"]), (1, True))
+        self.assertNotIn("pid", r["board"][0])
+        # Bo meets Ada's daily fleet; Ada meets nobody of the day (Bo had no ships) and falls back to the normal pool
+        g = self.j(f"/api/ghost?pid=eeeeeeee2&day={day}")["ghost"]
+        self.assertEqual((g["name"], g["fleet"]), ("Ada", {"fighter": 3, "heavy": 1, "elite": 0}))
+        self.assertEqual(self.j(f"/api/daily?day={day}&pid=zzzzzzzz9")["mine"], 0)
+        with self.assertRaises(urllib.error.HTTPError):
+            self.post("/api/daily", {**a, "day": "tomorrow"})
+        with self.assertRaises(urllib.error.HTTPError):
+            self.get("/api/daily?day=x")

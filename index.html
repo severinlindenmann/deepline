@@ -14,6 +14,7 @@
 <link rel="stylesheet" href="css/events-bounties.css">
 <link rel="stylesheet" href="css/cards.css">
 <link rel="stylesheet" href="css/pilotfile.css">
+<link rel="stylesheet" href="css/hall.css">
 </head>
 <body data-mode="title">
 <div id="stage"><canvas id="screen"></canvas></div>
@@ -75,10 +76,11 @@
       <div class="st"><svg viewBox="0 0 16 16" width="28" height="28" shape-rendering="crispEdges" aria-hidden="true"><path d="M1 3h5v2h2v2H6v2h2v2H6v2H1V3z" fill="currentColor" opacity=".55"/><path d="M8 5h5v2h2v2h-2v2H8V5z" fill="currentColor"/></svg><b>Build and merge</b><span>Mine ore, build fighters, merge two into one stronger ship.</span></div>
       <div class="st"><svg viewBox="0 0 16 16" width="28" height="28" shape-rendering="crispEdges" aria-hidden="true"><path d="M3 1h2v2h2v2h2v2h2v2H8v2h2v2H8v-2H6v-2H4V9H3z" fill="currentColor"/><rect x="11" y="2" width="3" height="1" fill="currentColor" opacity=".6"/><rect x="13" y="4" width="1" height="2" fill="currentColor" opacity=".6"/></svg><b>Send the fleet</b><span>Click to attack. Break the spines, then the core.</span></div>
     </div>
-    <div class="cta"><button class="go" id="start">Launch <kbd data-kbd="launch"></kbd></button> <button class="go alt" id="quick">Quick run · 3 sectors</button> <button class="go alt" id="continue" hidden>Continue run</button> <button class="go alt" id="vs-go" hidden>Live duel</button></div>
+    <div class="cta"><button class="go" id="start">Launch <kbd data-kbd="launch"></kbd></button> <button class="go alt" id="quick">Quick run · 3 sectors</button> <button class="go alt" id="daily">Daily run</button> <button class="go alt" id="continue" hidden>Continue run</button> <button class="go alt" id="vs-go" hidden>Live duel</button></div>
     <div class="note" id="run-len" style="text-align:center;color:var(--dust);font-size:14px;margin-top:8px">Full run: about 15 to 20 minutes. Quick run: 3 sectors, about 6 minutes.</div>
     <div class="pilot" id="pilot"><div class="row"><span>Pilot rank <b class="rk" id="pilot-rank">Cadet</b></span><span id="pilot-xp"></span></div><div class="bar"><i id="pilot-bar"></i></div><small id="pilot-next"></small></div>
     <button id="pf-open">Pilot file: ranks, lab, codex</button>
+    <button id="hall-open">Hall of fleets: daily run and your runs</button>
     <button id="hard" hidden>Harder run: off</button>
     <button id="mut" hidden>Handicap: none</button>
     <div id="ver"></div>
@@ -169,7 +171,7 @@
 <div class="screen" data-screen="runwon" hidden>
   <div class="panel card-main">
     <div class="sub">Act clear</div><h2>The hive heart is dead</h2><div class="rule gold"></div><div class="end-fleet" id="won-fleet"></div>
-    <div class="stats" id="won-stats"></div><div class="rankup" id="won-rank"></div>
+    <div class="stats" id="won-stats"></div><div class="rankup" id="won-rank"></div><div class="end-share" id="won-share" hidden></div>
     <div class="lbl" style="margin-top:16px">Your cards</div><div id="won-cards" class="chips"></div>
     <p class="tip" id="won-hard-text" hidden></p>
     <button class="go" id="won-harder" hidden>Again, harder</button> <button class="go alt" data-again>New run <kbd data-kbd="again"></kbd></button>
@@ -178,9 +180,16 @@
 <div class="screen lost" data-screen="runlost" hidden>
   <div class="panel card-main">
     <div class="sub" id="lost-sub">Signal lost</div><h2>Mothership destroyed</h2><div class="rule"></div><div class="end-fleet" id="lost-fleet"></div>
-    <div class="stats" id="lost-stats"></div><div class="rankup" id="lost-rank"></div>
+    <div class="stats" id="lost-stats"></div><div class="rankup" id="lost-rank"></div><div class="end-share" id="lost-share" hidden></div>
     <p class="tip"><span class="lbl">Tip</span><span id="lost-tip"></span></p>
     <button class="go" id="lost-retry" hidden>Retry this sector</button> <button class="go alt" data-again>New run <kbd data-kbd="again"></kbd></button>
+  </div>
+</div>
+<div class="screen" data-screen="hall" hidden>
+  <div class="panel card-main wide hall">
+    <div class="sub">Between runs</div><h2>Hall of fleets</h2><div class="rule"></div>
+    <div id="hall-body"></div>
+    <div class="cta"><button class="go alt" id="hall-back">Back</button></div>
   </div>
 </div>
 <div class="screen" data-screen="pilotfile" hidden>

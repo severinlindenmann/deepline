@@ -9,3 +9,4 @@ export * from './data/map.js';
 export * from './data/sectors.js';
 export * from './data/ai.js';
 export * from './data/lab.js';
+export * from './data/hall.js';

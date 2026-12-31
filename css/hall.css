@@ -1,0 +1,23 @@
+/* Hall of fleets page, daily run and share card (PER-326). Linked last. */
+[data-screen=hall] .card-main { width: min(920px, 96vw); max-height: calc(100vh - 24px); overflow-y: auto; text-align: left; }
+.hall h3 { margin: 14px 0 4px; font-size: 16px; color: var(--cream); } .hall h4 { margin: 12px 0 4px; font-size: 13px; color: var(--cream); }
+.hall-sec { border-top: 1px solid var(--line2); padding-top: 4px; margin-top: 10px; } .hall-sec:first-child { border-top: 0; margin-top: 0; }
+.hall-note { color: var(--dust); font-size: 13px; margin: 0 0 6px; }
+.hall-mine { color: var(--cream); font-size: 14px; margin: 6px 0; }
+.hall .blocks, .end-share textarea, .share-card textarea { font-family: var(--mono); letter-spacing: .08em; }
+.hall-board { margin: 0; padding: 0; list-style: none; display: grid; gap: 3px; counter-reset: b; }
+.hall-board li { counter-increment: b; display: grid; grid-template-columns: 2.2em 1fr 7em 4em 1.4fr; gap: 8px; align-items: baseline; padding: 4px 8px; border: 1px solid var(--line2); font-size: 13px; color: var(--dust); }
+.hall-board li::before { content: counter(b) "."; font: 600 12px var(--mono); color: var(--dim); } .hall-board li b { color: var(--cream); font-weight: 600; }
+.hall-board li.you { border-color: var(--cyan2, #4fe3d8); }
+.hall-runs { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.hall-runs li { border: 1px solid var(--line2); padding: 6px 8px; font-size: 13px; color: var(--dust); } .hall-runs li.best { border-color: var(--gold, #ffd27a); }
+.hall-runs .hr-top { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--cream); } .hall-runs .hr-top b { font: 600 12px var(--mono); color: var(--dim); }
+.hall-runs .hr-line { line-height: 1.35; }
+.share-card { display: flex; gap: 8px; align-items: flex-start; flex-wrap: wrap; margin: 8px 0; }
+.share-card textarea { flex: 1 1 260px; min-width: 0; resize: none; overflow-x: auto; white-space: pre; background: rgba(4, 5, 11, .7); color: var(--cream); border: 1px solid var(--line2); padding: 6px 8px; font-size: 13px; line-height: 1.35; }
+.end-share { margin-top: 10px; text-align: left; }
+.share-copy { all: unset; cursor: pointer; padding: 8px 14px; border: 1px solid var(--cyan2, #4fe3d8); color: var(--cream); font: 600 13px var(--mono); }
+.share-copy:hover, .share-copy:focus-visible { background: rgba(79, 227, 216, .12); }
+#hall-open { all: unset; cursor: pointer; margin-top: 6px; font: 600 11px var(--mono); border: 1px solid var(--line2); color: var(--dim); min-height: 32px; display: inline-flex; align-items: center; padding: 3px 12px; }
+#hall-open:hover, #pf-open:hover { color: var(--cream); }
+@media (max-width: 760px) { .share-card textarea { font-size: 11px; } .share-copy { width: 100%; text-align: center; box-sizing: border-box; } .hall-board li { grid-template-columns: 2em 1fr auto; } .hall-board li span:last-child { grid-column: 2 / -1; } }

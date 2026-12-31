@@ -18,6 +18,7 @@ import './shell/lobby.js';
 import './shell/panels.js';
 import './shell/input.js';
 import './shell/pilotfile.js';
+import './shell/hall.js';
 import './shell/pause.js';
 import './shell/hud.js';
 // ---------- loop ----------
@@ -79,11 +80,12 @@ async function boot() {
   setMode('title');
   const sv = loadSave(); $('continue').hidden = !sv;
   if (sv) $('continue').textContent = `Continue run · jump ${sv.jump + 1} of ${totalJumps(sv)}`;
-  A.syncDev(); A.syncSound();
+  A.syncDev(); A.syncSound(); A.dailyLabel();
   if (A.hasApi()) duelApi.available().then(ok => { S.vsOk = ok; $('vs-go').hidden = !ok; }); // the dev server has no relay
   if (window.DEEPLINE_VERSION) $('ver').innerHTML = `${window.DEEPLINE_VERSION} · <a href="versions" target="_top">all versions</a>`;
   if (Q.get('dev') && Q.get('at')) A.devStart(Q.get('at'), Q.get('fleet') || 'auto');
   else if (Q.get('play') === '1') A.start(false);
+  else if (Q.get('daily') === '1') A.startDaily(); // PER-326: a link straight into today's daily run
   requestAnimationFrame(frame);
   // ---------- test hooks (used by tools/dl.py and the e2e tests) ----------
   window.__dl = {
@@ -91,6 +93,7 @@ async function boot() {
     hangarStep: (n) => A.hangarStep(n), ready: true, version: 'run-2026-12-30', storage: () => kv.where, dev: (where, fleet) => { S.dev = true; A.syncDev(); A.devStart(where, fleet); }, upgrade: (part) => { const ok = hangarUpgrade(S.run, part); if (ok) A.hangarRefresh(); return ok; }, sound: () => ({ sfxVol: sfx.sfxVol, musicVol: sfx.musicVol, on: sfx.on, started: sfx.started, music: sfx.music, mood: sfx.mood, musicStyle: sfx.musicStyle, sfxStyle: sfx.sfxStyle }), run: () => S.run, save: () => (loadSave()), resume: () => A.start(true), hangar: (w) => A.hangarAct(w), pick: (i) => A.chooseReward(i), leave: A.leave, node: (id) => { if (chooseNode(S.run, id)) { save(); A.enter(); return true; } return false; },
     pilot: () => ({ ...S.pilot, rank: rankOf(S.pilot.xp).rank }), setPilot: (xp) => { S.pilot.xp = xp; savePilot(); pilotHtml(); }, hard: (on) => { S.heatSel = on ? 1 : 0; pilotHtml(); }, heat: (n, m = '') => { S.heatSel = n; S.mutSel = m; pilotHtml(); },
     sendGhostForTest: () => A.sendGhost(),
+    hall: () => A.hallList(), best: () => A.bestRun(), today: () => A.today(), daily: () => A.startDaily(), openHall: () => A.openHall(), endRun: () => A.runEnd(S.run.phase === 'won'), // PER-326
     vs: () => S.vs && { st: { ...S.vs.st }, m: S.vs.summary(), hash: S.vs.hash(), turns: S.vs.turns(), log: S.vs.s.log.length, seed: S.vs.s.seed }, vsOk: () => S.vsOk, lobby: () => A.lobby(), vsOpen: () => A.vsOpen(), vsJoin: (r) => A.vsJoin(r), setSpeed: (x) => { S.speed = x; }, pauseMenu: () => ({ open: A.pmOpen(), mode: S.mode }), speed: () => S.speed, mode: () => S.mode, level: (id) => sectorLevel(S.run.map.flat().find(n => n.id === id), S.run.jump + 1, S.run.heat || 0), rarity: (id) => CARDS.find(c => c.id === id).rarity, start: (m) => A.start(false, m), eventPick: (i) => A.eventPick(i), state: () => summary(S.sim), hash: () => hash(S.sim),
     step: (seconds) => { const n = Math.round(seconds / DT); for (let i = 0; i < n && (S.sim.phase === 'play' || i < 200); i++) { if (i % 90 === 0) A.noteLive(); if (S.bot) for (const c of S.bot(S.sim)) command(S.sim, c); step(S.sim); } for (const e of S.sim.events) S.fx.onEvent(e, S.sim); S.sim.events.length = 0; if (S.mode === 'play') A.hud(true); return summary(S.sim); },
     cmd: (c) => A.act(c), hold: (on = true) => { S.hold = on; }, setBot: (name) => { S.bot = name ? BOTS[name]() : null; },
