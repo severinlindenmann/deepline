@@ -14,7 +14,7 @@ import { repairField } from '../sim/duel.js';
 const PIPS = { fighter: [1, K.cyan3], heavy: [2, K.cyan2], elite: [3, K.gold2] }; // ship level marks: Mk I, II, III
 
 // ships that turn to their heading (the mothership, the hive core and the spines stay put)
-const TURNS = new Set(['fighter', 'heavy', 'elite', 'miner', 'drone', 'harvester', 'swarmling', 'dart', 'anvil', 'longbow', 'mender']);
+const TURNS = new Set(['fighter', 'heavy', 'elite', 'miner', 'drone', 'harvester', 'swarmling', 'dart', 'anvil', 'longbow', 'mender', 'raider', 'hook', 'convoy']);
 const TAU = Math.PI * 2, wrap = (a) => { a %= TAU; return a > Math.PI ? a - TAU : a < -Math.PI ? a + TAU : a; };
 
 const UNITR = (u) => (UNITS[u.kind] ? UNITS[u.kind].radius : 5) + (u.elite || 0);
@@ -167,7 +167,7 @@ export function makeRenderer(screen) {
     for (const u of list) {
       let key = u.kind, variant = u.flash > 0 ? 'flash' : 'base';
       if (u.elite === 2) key = 'brute'; else if (u.elite === 1 && u.flash <= 0) variant = 'amber';
-      if (u.v) key = u.v; // hive variants (PER-319) have their own look
+      if (u.v) key = u.v === 'raider' ? 'hraider' : u.v; // hive variants (PER-319) have their own look (the hive Raider drone is 'hraider': 'raider' is a Corsair ship)
       if (u.kind === 'core') { variant = String((t * 8 | 0) % 8); if (s.level && s.level.boss) key = s.hive.enraged ? 'boss2' : 'boss'; }
       if (u.kind === 'mother' && s.mother && MOTHERSHIPS[s.mother]) key = MOTHERSHIPS[s.mother].look; // PER-339: each mothership its own look
       if (u.kind === 'spine') variant = u.flash > 0 ? 'flash' : 'base';
@@ -218,6 +218,10 @@ export function makeRenderer(screen) {
         g.beginPath(); g.ellipse(Math.round(u.x), Math.round(u.y), 36, 26, 0, 0, Math.PI * 2); g.stroke(); g.globalAlpha = 1;
         if (f > 0) light.push([u.x, u.y - 20, K.cyan2, 8]);
       }
+      // Hook (PER-340): a gold cable to what it holds; a held spine goes dark
+      if (u.latch && u.side === 0) { const e = byId.get(u.latch); if (e) { g.strokeStyle = K.gold2; g.globalAlpha = 0.8; g.beginPath(); g.moveTo(Math.round(u.x) + 0.5, Math.round(u.y) + 0.5); g.lineTo(Math.round(e.x) + 0.5, Math.round(e.y) + 0.5); g.stroke(); g.globalAlpha = 1; } }
+      // a hive supply ship: a gold ring and its ore load shown above it so you see what to take
+      if (u.kind === 'convoy') { g.strokeStyle = K.gold2; g.globalAlpha = 0.25 + 0.15 * Math.sin(t * 5); g.beginPath(); g.arc(Math.round(u.x), Math.round(u.y), 13, 0, Math.PI * 2); g.stroke(); g.globalAlpha = 1; }
       // Mender: a faint gold ring of its repair reach while it mends
       if (u.kind === 'mender' && u.side === 0) { g.strokeStyle = K.gold2; g.globalAlpha = 0.18; g.beginPath(); g.arc(Math.round(u.x), Math.round(u.y), UNITS.mender.healRange, 0, Math.PI * 2); g.stroke(); g.globalAlpha = 1; }
       if (u.kind === 'elite' && u.shield > 0) {

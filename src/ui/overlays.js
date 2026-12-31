@@ -111,7 +111,7 @@ export function relics(run) {
 }
 export function inventoryHtml(run, sim, m) {
   const slots = moduleSlots(run);
-  const NEW = { swarmling: 'Swarmlings', dart: 'Darts', anvil: 'Anvils', longbow: 'Longbows', mender: 'Menders' }; // PER-339: the mothership's own ships, when it has any
+  const NEW = { swarmling: 'Swarmlings', dart: 'Darts', anvil: 'Anvils', longbow: 'Longbows', mender: 'Menders', raider: 'Raiders', hook: 'Hooks' }; // PER-339: the mothership's own ships, when it has any
   const fleet = ['fighter', 'heavy', 'elite'].map((k) => `<div class="mk ${k}"><img src="${spriteDataUrl(k, 3)}" alt=""><b>${m[k === 'fighter' ? 'fighters' : k === 'heavy' ? 'heavies' : 'elites']}</b><span>${MARK[k]}</span></div>`).join('') +
     Object.keys(NEW).filter((k) => m.ships && m.ships[k] > 0).map((k) => `<div class="mk ${k}"><img src="${spriteDataUrl(k, 3)}" alt=""><b>${m.ships[k]}</b><span>${NEW[k]}</span></div>`).join('') +
     `<div class="mk"><img src="${spriteDataUrl('miner', 3)}" alt=""><b>${m.miners}</b><span>miners</span></div>`;

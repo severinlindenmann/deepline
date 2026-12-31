@@ -4,15 +4,15 @@ ships; a click (or key 1-4) starts the run with that ship; the duel bar shows th
 UNITS_DART_BUILD = 1.0  # data.js UNITS.dart.build
 
 
-def test_launch_shows_four_motherships_and_a_click_starts_that_run(g):
+def test_launch_shows_the_motherships_and_a_click_starts_that_run(g):
     g.open('seed=4&hold=1')
     g.js("localStorage.removeItem('deepline.mother')")
     g.page.click('#start')
     assert g.js('window.__dl.mode()') == 'ships'
     cards = g.page.locator('[data-ms]')
-    assert cards.count() == 4
-    assert [cards.nth(i).get_attribute('data-ms') for i in range(4)] == ['prospector', 'bulwark', 'carrier', 'mind']
-    for i in range(4):
+    assert cards.count() == 6
+    assert [cards.nth(i).get_attribute('data-ms') for i in range(6)] == ['prospector', 'bulwark', 'carrier', 'mind', 'foundry', 'corsair']  # PER-340: two more, locked by pilot rank
+    for i in range(6):
         t = cards.nth(i).inner_text()
         assert 'Weak:' in t and len(t) > 40, t
         assert cards.nth(i).locator('.msrule').is_visible(), 'the rule text shows'

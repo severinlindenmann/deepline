@@ -4,7 +4,7 @@ import { K } from '../render/palette.js';
 import { spriteDataUrl } from '../render/sprites.js';
 
 const RAMPS = {
-  rich: [K.ash0, K.ore0, K.ore1, K.ore3], quiet: [K.pl1, K.pl3, K.pl4, K.pl6], nest: [K.hive2, K.hive5, K.hive7, K.hive9],
+  convoy: [K.pl1, K.gold1, K.gold2, K.ore3], rich: [K.ash0, K.ore0, K.ore1, K.ore3], quiet: [K.pl1, K.pl3, K.pl4, K.pl6], nest: [K.hive2, K.hive5, K.hive7, K.hive9],
   elite: [K.hive1, K.hive4, K.hive7, K.hive9], shop: [K.ash0, K.ore1, K.ore3, K.gold2], dock: [K.pl1, K.cyan1, K.cyan2, K.cyan3], event: [K.pl1, K.violet1, K.violet2, K.pl6], unknown: [K.pl0 || K.pl1, K.pl1, K.pl3, K.pl4],
   boss: [K.hive1, K.hive4, K.hive7, K.hive10], won: [K.rep0, K.rep1, K.cyan1, K.cyan3],
 };
@@ -84,7 +84,7 @@ export function hangarShip() {
 
 // the fleet you finish with, flying in formation beside the mothership
 // every ship kind, biggest first, with its name (PER-339: the new ships too)
-const PIC = [['elite', 'Mk III', 3], ['anvil', 'Anvil', 2], ['heavy', 'Mk II', 4], ['longbow', 'Longbow', 2], ['fighter', 'Mk I', 6], ['dart', 'Dart', 3], ['mender', 'Mender', 2], ['swarmling', 'Swarmling', 6]];
+const PIC = [['elite', 'Mk III', 3], ['anvil', 'Anvil', 2], ['heavy', 'Mk II', 4], ['longbow', 'Longbow', 2], ['fighter', 'Mk I', 6], ['dart', 'Dart', 3], ['mender', 'Mender', 2], ['swarmling', 'Swarmling', 6], ['raider', 'Raider', 4], ['hook', 'Hook', 2]];
 export function fleetPicture(f, look = 'mother') {
   const ships = PIC.flatMap(([k, , max]) => Array(Math.min(f[k] || 0, max)).fill(k));
   const sc = ships.length > 7 ? 2 : 3;

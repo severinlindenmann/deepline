@@ -62,7 +62,9 @@
      "mixed",
      "defensive",
      "aggressive",
-     "mindIdle"
+     "mindIdle",
+     "pirate",
+     "miner"
     ],
     "scenarios": [
      "standard"
@@ -84,7 +86,9 @@
      "defensive",
      "aggressive",
      "mindIdle",
-     "smart"
+     "smart",
+     "pirate",
+     "miner"
     ],
     "scenarios": [
      "standard"
@@ -280,6 +284,24 @@
     0.7
    ],
    "text": "Mind mothership with its own persona wins 25 to 70 % of full runs (PER-339)"
+  },
+  {
+   "key": "pirate/standard",
+   "metric": "winRate",
+   "band": [
+    0.25,
+    0.7
+   ],
+   "text": "Corsair mothership with its own persona wins 25 to 70 % of full runs (PER-340)"
+  },
+  {
+   "key": "miner/standard",
+   "metric": "winRate",
+   "band": [
+    0.25,
+    0.7
+   ],
+   "text": "Foundry mothership with its own persona wins 25 to 70 % of full runs (PER-340)"
   }
  ],
  "knobs": {

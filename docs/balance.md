@@ -74,3 +74,26 @@ Full run check (`tools/balance.sh full`, 31 Dec 2026) found games that never end
   and grew past 400 units. Now it attacks anyway from fleet power `AUTO.elitePower` (40). Autopilot wins come about 40 % sooner.
 - The `phone` persona (no formations) went into Ring to defend and never came out. It now leaves its own Ring to attack.
 - The `defensive` persona (Bulwark) asked for Spear near a mortar; the Bulwark has none, so it stayed in Ring. It now picks Wall.
+
+## Factions part 2 (PER-340, 31 Dec 2026)
+Two more motherships, both locked behind pilot rank (`MOTHERSHIPS.<id>.rank`: Foundry 2, Corsair 3; a named mothership in the address skips it).
+Personas `pirate` (Corsair) and `miner` (Foundry); scenario `convoyRoad` (every sector a Convoy sector). Both are in the smoke and factions plans, bands 25 to 70 %.
+
+| Mothership | persona | seeds 1-40 |
+|---|---|---|
+| Prospector | mixed | 65 % |
+| Bulwark | defensive | 50 % |
+| Carrier | aggressive | 48 % |
+| Mind | mindIdle | 53 % |
+| Corsair | pirate | 38 % |
+| Foundry | miner | 55 % |
+
+What the numbers taught (40-seed runs, `tmp` scripts that set one number and played whole runs):
+- Corsair lost first of all because the Raider and the Dart are weak against armour 1. Raider now pierces armour (damage 5, cost 30) and Plunder pays 4 ore for every
+  drone a Corsair ship kills (plus 45 and the load for a harvester, the whole cargo for a convoy). A Hook in the persona's build list lost runs (it costs a crystal that
+  a Mk III needs), so the persona builds none; the Hook is a player's tool. Mother hull points never mattered in these runs: fights are lost by too little firepower.
+- Foundry: +50 % miner cargo alone gave 63 to 88 % wins. Weakness now: 30 ore less at the start, a laser at 70 %, hull 400 and miners that cost 40 ore (`mods.minerCost`). 55 %.
+- Mind (autopilot only) fell to 20 % when the map got a fourth trait (every map changed) and recovered to 53 % with two fighters in its kit.
+- Convoy sectors are about as hard as other sectors (smart 33 % on a map of only Convoy sectors, 40 % on the normal map). The autopilot's attack goes for a convoy first.
+- Wrong-faction cross check of PER-338 section 9: not met as written. A persona's build list is the mothership's own, so a pirate persona on the Prospector plays the Prospector's ships and wins more (68 %). The rules matter, the persona does not carry them.
+- The smoke baseline moved on purpose: the new trait shuffles every map (smart 27 to 40 %, within the 35 to 55 band).

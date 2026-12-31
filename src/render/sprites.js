@@ -17,7 +17,7 @@ const DARKER = { v: 'a', V: 'v', u: 'V', U: 'u', 6: '5', 5: '4', 4: '3', 3: '2',
 // elite colours: amber is the hive drone in gold and orange (violet has its own bigger map, 'brute')
 const AMBER = { b: 'e', r: 'o', R: 'y', p: 'Y', P: 'W', a: '1' };
 // the outline on the shadow side carries the team: cyan for the fleet, dark pink for the hive (PER-315)
-const TEAM = { mother: K.cyan0, mother_bulwark: K.cyan0, mother_carrier: K.cyan0, mother_mind: K.cyan0, swarmling: K.cyan0, dart: K.cyan0, anvil: K.cyan0, longbow: K.cyan0, mender: K.cyan0, fighter: K.cyan0, heavy: K.cyan0, elite: K.cyan0, miner: K.cyan0, drone: K.hive2, brute: K.hive2, harvester: K.hive2, aegis: K.hive2, splitter: K.hive2, raider: K.hive2, mite: K.hive2, mortar: K.hive2 };
+const TEAM = { mother: K.cyan0, mother_bulwark: K.cyan0, mother_carrier: K.cyan0, mother_mind: K.cyan0, mother_corsair: K.cyan0, mother_foundry: K.cyan0, raider: K.cyan0, hook: K.cyan0, swarmling: K.cyan0, dart: K.cyan0, anvil: K.cyan0, longbow: K.cyan0, mender: K.cyan0, fighter: K.cyan0, heavy: K.cyan0, elite: K.cyan0, miner: K.cyan0, drone: K.hive2, brute: K.hive2, harvester: K.hive2, aegis: K.hive2, splitter: K.hive2, hraider: K.hive2, convoy: K.hive2, mite: K.hive2, mortar: K.hive2 };
 const GLOW = new Set(['o', 'y', 'Y', 'C', 'W', 'g', 'E']);
 
 // top rows from the top edge to just above the centre, then the centre row.
@@ -89,6 +89,43 @@ const MAPS = {
   anvil: { top: [' 3444443', '345555554', 'W2344444443', 'WW123333334455', 'WW1223c3c3c34556'], mid: 'WWW12233333334cC566' },
   longbow: { top: ['   2344', 'W1233455', 'WW12234455666666'], mid: 'WWW1223cCW55666666W' },
   mender: { top: ['    E', '  12E4', ' 123E45', 'W1EEEEE5'], mid: 'WW12EEEEE45' },
+  // Part 2 (PER-340): Corsair a low dark-red hull with a gold boarding hook at the bow, Foundry a broad steel hull with two smokestacks and an ore tank.
+  mother_corsair: {
+    top: [
+      '                                    eE',
+      '                                    eEe',
+      '                         23          Ee',
+      '                        2345           EE',
+      '                  1223344555   eEe      eE',
+      '            112233344455555566 eEeE     eE',
+      '   dC11222333444rrrRRRRRR55556666  eE   eE',
+      ' dCW12233344rrrRRRRRRRRRRRRR5555566  EEEeE',
+      ' dCWW122334rrbbbbbbbbbbbbrRRRRR555566666',
+      'dCWWW1223rrbbaaaaaaaaaaabbrRRRRRR55566666',
+    ],
+    mid: 'dCWWW1223rbaaaaaaaaaaaaaabbrRRRRRRR555666666',
+    skipMirror: 7,
+  },
+  mother_foundry: {
+    top: [
+      '            oy       oy',
+      '           2332     2332',
+      '           3443     3443',
+      '           3443     3443',
+      '       qQQq  22333344443335',
+      '    qQQQQQq 112222333333333333332222',
+      '  dC12qQQQQq3123333444444444443333332222',
+      ' dCW1223qQQQq4455555555555444444433332',
+      ' dCWW1223322ooyy1c1c1c1c34455666666555544432',
+      'dCWWW12233322222222222222333333344444444444466542',
+    ],
+    mid: 'dCWWW1223321111111111111123333334cWWWWWWWc33344444466553',
+    skipMirror: 4,
+  },
+  // Corsair ships: Raider a thin dart with a gold prow, Hook a stubby boarder with a claw. Hive supply ship: a fat hull with an ore hump.
+  raider: { top: ['    E', '   1CE', ' 1223E5', 'W123345e56', 'WW12234455e66'], mid: 'WWW1223cCW55e666' },
+  hook: { top: ['    eE', '  12eE4', ' 123 E45', 'W12334eE5', 'WW1223344E66'], mid: 'WWW122334cWeE56' },
+  convoy: { top: ['     qQQq', '   bqQQQQq', '  abrqQQQQQp', ' abrRRqQQQRRp', 'abrRRRRRRRRRRpp', 'abrrRRRRRRRRRRRpp'], mid: 'abrRgRRRRRRRRRRRRpPP' },
   // Friend ships: a cyan stripe and cyan engines; one shape per level (PER-315). Facing right, rear on the left.
   fighter: { top: ['  CW', ' CW345', 'W1234556', 'WW122345566'], mid: 'WWW1223cCW56' },   // Mk I: a small dart
   heavy: { top: ['dWW5', 'WWC345', 'WWc2345', ' 122344556', ' 11223344cC566', ' W11223344cCW5666'], mid: 'WW1122334cCWW56' }, // Mk II: twin engines
@@ -99,7 +136,7 @@ const MAPS = {
   // PER-319 hive variants: armoured grey plates (aegis), a green bloated sac (splitter), a slim orange dart (raider), a tiny green mite, a dome with a long barrel (mortar)
   aegis: { top: ['  4   5', ' 4556 6554', '34555666655p', '3455666rbggp'], mid: '34555666rRRbggPP' },
   splitter: { top: ['    mGGm', '   mgGGgm', '  mggGGggmp', ' mgggbggbgmp', 'mgggggggggggmbp', 'bmgggbgggbggggmpp'], mid: 'bmgggbgggbggggbgmppP' },
-  raider: { top: ['       y', ' o  RRRyY', 'ooRRRRRYYY'], mid: 'oRRRRRRRRyYYY' },
+  hraider: { top: ['       y', ' o  RRRyY', 'ooRRRRRYYY'], mid: 'oRRRRRRRRyYYY' },
   mite: { top: ['  g', ' mgG'], mid: 'mgggG' },
   mortar: { top: ['  bbrr', ' abrRRp', 'abrRRRRp', 'abrRRRRRp'], mid: 'abrRRRRRpRRRppPPPP' },
   harvester: { top: ['  bbr', ' abrRR', 'abrRRpR', 'abrrgRpp'], mid: 'abrRgRPpb' },

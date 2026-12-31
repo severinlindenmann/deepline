@@ -2,9 +2,9 @@
 import { buildCost, createDuel, step, command, summary, hash, mergeOptions, spawnHive, DT, shipOf } from './sim/duel.js';
 import { stanceOf } from './sim/stance.js';
 import { stanceSvg } from './render/stanceicons.js';
-import { TELEGRAPH, UNITS, OVERDRIVE, CARDS, TRAITS, ACT, NODE_TYPES, SHOP, sectorLevel, SHIP_PARTS, AI_WISHES, MARK, FORMATIONS, FORMATION_KEYS, STANCES, STANCE_KEYS, ELITES, OUTPOST, HEAT, MUTATORS, FIELD_UPGRADES, MOTHERSHIPS, MOTHERSHIP_KEYS, COMBAT_KINDS } from './sim/data.js';
+import { TELEGRAPH, UNITS, OVERDRIVE, CARDS, TRAITS, ACT, NODE_TYPES, SHOP, sectorLevel, SHIP_PARTS, AI_WISHES, MARK, FORMATIONS, FORMATION_KEYS, STANCES, STANCE_KEYS, ELITES, OUTPOST, HEAT, MUTATORS, FIELD_UPGRADES, MOTHERSHIPS, MOTHERSHIP_KEYS, COMBAT_KINDS, SMELTER } from './sim/data.js';
 import { RANKS, newPilot, migratePilot, rankOf, nextRank, sectorXp, lostXp, addXp, heatAvailable, heatWon, xpFactor } from './sim/pilot.js';
-import { newRun, chooseNode, duelSetup, finishDuel, pickCard, hangarMerge, hangarBuild, hangarMergeOptions, leaveHangar, availableNodes, currentNode, pressure, totalJumps, migrateRun, cleanGhost, ghostFor, hangarUpgrade, partCost, hangarAuto, suggestCard, buyCard, buyCrystal, cardPrice, currentEvent, eventChoose, eventCanPay, answerWish, wishCost, wishAffordable, aiLevel, outpostNet, outpostFlow, setOutpost, motherOf, hangarBuildCost } from './sim/run.js';
+import { newRun, chooseNode, duelSetup, finishDuel, pickCard, hangarMerge, hangarBuild, hangarMergeOptions, leaveHangar, availableNodes, currentNode, pressure, totalJumps, migrateRun, cleanGhost, ghostFor, hangarUpgrade, partCost, hangarAuto, suggestCard, buyCard, buyCrystal, cardPrice, currentEvent, eventChoose, eventCanPay, answerWish, wishCost, wishAffordable, aiLevel, outpostNet, outpostFlow, setOutpost, motherOf, hangarBuildCost, hangarSmelt } from './sim/run.js';
 import { makeAudio } from './audio.js';
 import { kv, loadKv } from './kv.js';
 import { devPresets, devRun } from './ui/dev.js';
@@ -87,16 +87,20 @@ function sendGhost() {
 }
 // A new run first asks for the mothership (PER-339), unless the address names one (?mother=bulwark) or the game starts at once (?play=1).
 let shipMode = 'full';
-const NAMES = { fighter: 'Fighter', swarmling: 'Swarm x3', dart: 'Dart', anvil: 'Anvil', longbow: 'Longbow', mender: 'Mender', heavy: 'Mk II', elite: 'Mk III', miner: 'Miner' };
-const lastMother = () => { const m = kv.get('deepline.mother'); return MOTHERSHIPS[m] ? m : 'prospector'; };
+const NAMES = { fighter: 'Fighter', swarmling: 'Swarm x3', dart: 'Dart', anvil: 'Anvil', longbow: 'Longbow', mender: 'Mender', raider: 'Raider', hook: 'Hook', heavy: 'Mk II', elite: 'Mk III', miner: 'Miner' };
+// Motherships past the first four open with pilot rank (MOTHERSHIPS.rank). A named mothership in the address (?mother=, tests) and dev mode skip the lock.
+const rankNow = () => rankOf(pilot.xp).rank;
+const shipOpen = (id) => !(MOTHERSHIPS[id].rank > rankNow()) || Q.get('dev') === '1' || !!Q.get('mother') || dev;
+const lastMother = () => { const m = kv.get('deepline.mother'); return MOTHERSHIPS[m] && shipOpen(m) ? m : 'prospector'; };
 function chooseShip(runMode) {
   shipMode = runMode || Q.get('mode') || 'full';
   const last = lastMother();
   $('ms-sub').textContent = shipMode === 'quick' ? 'Quick run · 3 sectors' : 'Full run';
   $('ms-list').innerHTML = MOTHERSHIP_KEYS.map((id, i) => { const M = MOTHERSHIPS[id];
-    return `<button class="ms ${id === last ? 'last' : ''}" data-ms="${id}"><span class="art"><img src="${spriteDataUrl(M.look, 2)}" alt=""></span><b>${M.name}</b><span class="msrule">${M.rule}</span><span class="weak">Weak: ${M.weak}</span>`
-      + `<span class="roster">${['miner', ...M.ships].map(k => `<img src="${spriteDataUrl(k, 2)}" alt="" title="${NAMES[k]}">`).join('')}</span><span class="tag">${id === last ? 'Last flown · ' + cap('launch') : ''}</span><kbd>${cap('ms' + (i + 1))}</kbd></button>`; }).join('');
-  for (const b of document.querySelectorAll('[data-ms]')) b.onclick = () => start(false, shipMode, b.dataset.ms);
+    const open = shipOpen(id), rk = RANKS.find(r => r.rank === M.rank);
+    return `<button class="ms ${id === last ? 'last' : ''} ${open ? '' : 'locked'}" data-ms="${id}" ${open ? '' : 'data-locked="1" title="Locked until you reach this pilot rank"'}><span class="art"><img src="${spriteDataUrl(M.look, 2)}" alt=""></span><b>${M.name}</b><span class="msrule">${M.rule}</span><span class="weak">Weak: ${M.weak}</span>`
+      + `<span class="roster">${['miner', ...M.ships].map(k => `<img src="${spriteDataUrl(k, 2)}" alt="" title="${NAMES[k]}">`).join('')}</span><span class="tag">${!open ? `Locked · pilot rank ${M.rank}${rk ? ' (' + rk.name + ')' : ''}` : id === last ? 'Last flown · ' + cap('launch') : ''}</span><kbd>${cap('ms' + (i + 1))}</kbd></button>`; }).join('');
+  for (const b of document.querySelectorAll('[data-ms]')) b.onclick = () => { if (shipOpen(b.dataset.ms)) start(false, shipMode, b.dataset.ms); else { sfx.play('nope'); nudge(null, b); toast(`Reach pilot rank ${MOTHERSHIPS[b.dataset.ms].rank} to fly the ${MOTHERSHIPS[b.dataset.ms].name}`, 'warn'); } };
   setMode('ships');
 }
 // "New run" after a run: the same mothership again, no choice screen (one click; the title screen has the choice)
@@ -237,7 +241,9 @@ $('hg-next').onclick = () => hangarStep(+document.querySelector('.hangar').datas
 function hangarRefresh() {
   const f = run.fleet, mo = hangarMergeOptions(run);
   $('hg-fleet').innerHTML = COMBAT_KINDS.filter(k => ['fighter', 'heavy', 'elite'].includes(k) || f[k] > 0 || motherOf(run).ships.includes(k)).map(k => `<div class="mk ${k}"><img src="${spriteDataUrl(k, 3)}" alt=""><b>${f[k] || 0}</b><span>${MARK[k] || NAMES[k]}</span></div>`).join('');
-  $('hg-res').innerHTML = `<div><b style="color:var(--ore)">${run.ore} ore</b><span>pays for ships and upgrades</span></div><div><b style="color:var(--gold)">${run.crystal} crystal</b><span>needed to merge into Mk III</span></div>`;
+  $('hg-res').innerHTML = `<div><b style="color:var(--ore)">${run.ore} ore</b><span>pays for ships and upgrades</span></div><div><b style="color:var(--gold)">${run.crystal} crystal</b><span>${motherOf(run).alloy ? 'for Hooks and other specials' : 'needed to merge into Mk III'}</span></div>`
+    + (motherOf(run).alloy ? `<div><b style="color:#9fd3ff">${run.alloy || 0} alloy</b><span>Mk III costs ${SMELTER.mk3}, parts are paid in alloy</span></div><button class="smelt" id="hg-smelt" title="The Smelter: ${SMELTER.ore} ore make 1 alloy">Smelter: ${SMELTER.batch * SMELTER.ore} ore to ${SMELTER.batch} alloy</button>` : '');
+  if ($('hg-smelt')) { $('hg-smelt').classList.toggle('off', run.ore < SMELTER.batch * SMELTER.ore); $('hg-smelt').onclick = () => { if (hangarSmelt(run)) { sfx.play('upgrade'); hangarRefresh(); save(); } else { sfx.play('nope'); nudge('hg-smelt'); } }; }
   if (!$('hg-ship').firstChild) $('hg-ship').innerHTML = hangarShip();
   $('hg-parts').innerHTML = Object.entries(SHIP_PARTS).map(([id, P]) => {
     const l = run.ship[id] || 0, c = partCost(run, id);
@@ -251,7 +257,7 @@ function hangarRefresh() {
   $('hg-net').innerHTML = net.map(o => `<div class="ob"><span>${o.name}<small> ${o.links} link${o.links === 1 ? '' : 's'} · ${o.flow.toFixed(1)}/s</small></span>` + ['drill', 'relay'].map(t => `<button class="${o.type === t ? 'on' : ''}" data-ob="${o.id}:${t}" title="${OUTPOST[t].text}">${OUTPOST[t].name}</button>`).join('') + '</div>').join('');
   for (const b of document.querySelectorAll('[data-ob]')) b.onclick = () => { const [id, t] = b.dataset.ob.split(':'); if (setOutpost(run, id, t)) { sfx.play('upgrade'); hangarRefresh(); save(); } };
   $('hg-merge').classList.toggle('off', !mo.length);
-  $('hg-merge-what').textContent = mo.length ? (mo[mo.length - 1].to === 'elite' ? '2 Mk II and 1 crystal into a Mk III' : mo[mo.length - 1].to === 'fighter' ? '3 Swarmlings into a Mk I' : '2 Mk I into a Mk II') : 'need 2 of a kind';
+  $('hg-merge-what').textContent = mo.length ? (mo[mo.length - 1].to === 'elite' ? (motherOf(run).alloy ? `2 Mk II and ${SMELTER.mk3} alloy into a Mk III` : '2 Mk II and 1 crystal into a Mk III') : mo[mo.length - 1].to === 'fighter' ? '3 Swarmlings into a Mk I' : '2 Mk I into a Mk II') : 'need 2 of a kind';
   const bc = hangarBuildCost(run); put('hg-build-name', NAMES[motherOf(run).main], 'textContent');
   $('hg-ore').textContent = `${bc} ore`;
   $('hg-build').classList.toggle('off', run.ore < bc);
@@ -499,10 +505,10 @@ function paintRoster(m) {
   const box = $('roster'), kinds = rosterKinds(), key = (sim.mother || '') + kinds.join(',');
   if (box.dataset.k !== key) {
     box.dataset.k = key;
-    box.innerHTML = kinds.map((k, i) => `<button class="rs" id="b-${k}" data-build="${k}" title="${NAMES[k]}: ${UNITS[k].cost} ore (key ${cap('ship' + (i + 1))})" aria-label="Build ${NAMES[k]}"><img src="${spriteDataUrl(k, 2)}" alt=""><b id="n-${k}">0</b><kbd>${cap('ship' + (i + 1))}</kbd></button>`).join('');
+    box.innerHTML = kinds.map((k, i) => `<button class="rs" id="b-${k}" data-build="${k}" title="${NAMES[k]}: ${UNITS[k].cost} ore${UNITS[k].crystal ? ' + ' + UNITS[k].crystal + ' crystal' : ''} (key ${cap('ship' + (i + 1))})" aria-label="Build ${NAMES[k]}"><img src="${spriteDataUrl(k, 2)}" alt=""><b id="n-${k}">0</b><kbd>${cap('ship' + (i + 1))}</kbd></button>`).join('');
     put('b-fighter-name', NAMES[mainKind()], 'textContent');
   }
-  for (const k of kinds) { const b = $('b-' + k); if (b) b.classList.toggle('off', m.ore < buildCost(sim, k)); put('n-' + k, m.ships ? m.ships[k] : 0, 'textContent'); }
+  for (const k of kinds) { const b = $('b-' + k); if (b) b.classList.toggle('off', m.ore < buildCost(sim, k) || m.crystal < (UNITS[k].crystal || 0)); put('n-' + k, m.ships ? m.ships[k] : 0, 'textContent'); }
   const mc = buildCost(sim, mainKind()); put('b-fighter-cost', mc + ' ore', 'textContent'); $('b-fighter').classList.toggle('off', m.ore < mc);
 }
 function nudge(id, node) { const el = node || (id && $(id)); if (!el) return; el.classList.remove('nope'); void el.offsetWidth; el.classList.add('nope'); }
@@ -520,7 +526,7 @@ addEventListener('keydown', (e) => {
   if (is('sstyle', k)) { sfx.unlock(); toast('Sound style: ' + sfx.nextSfxStyle()); syncSound(); return; }
   if (k === '`' || (e.shiftKey && k === 'd')) { devToggle(); return; }
   if (mode === 'title' && is('launch', k)) { e.preventDefault(); start(false); return; }
-  if (mode === 'ships') { const n = [1, 2, 3, 4].find((i) => is('ms' + i, k)); if (n) start(false, shipMode, MOTHERSHIP_KEYS[n - 1]); else if (is('launch', k)) { e.preventDefault(); start(false, shipMode, lastMother()); } else if (k === 'escape') setMode('title'); return; }
+  if (mode === 'ships') { const n = [1, 2, 3, 4, 5, 6].find((i) => is('ms' + i, k)); if (n) document.querySelector(`[data-ms="${MOTHERSHIP_KEYS[n - 1]}"]`).click(); else if (is('launch', k)) { e.preventDefault(); start(false, shipMode, lastMother()); } else if (k === 'escape') setMode('title'); return; }
   if ((mode === 'runwon' || mode === 'runlost') && is('again', k)) { again(); return; }
   if (mode === 'hangar') {
     const step = +document.querySelector('.hangar').dataset.step;
@@ -668,6 +674,7 @@ function hud(force) {
   const m = summary(sim);
   ui.lastHud = wall;
   put('ore', m.ore, 'textContent'); put('ore-flow', m.outFlow ? `+${m.outFlow.toFixed(1)}/s from outposts` : '', 'textContent'); put('crystal', m.crystal, 'textContent');
+  $('alloy-box').hidden = m.alloy === null; if (m.alloy !== null) put('alloy', m.alloy, 'textContent');
   put('fleet', `${m.fighters} · ${m.heavies} · ${m.elites}`, 'textContent');
   put('fl-n-fighter', m.fighters, 'textContent'); put('fl-n-heavy', m.heavies, 'textContent'); put('fl-n-elite', m.elites, 'textContent');
   put('miners', m.miners, 'textContent');
@@ -681,6 +688,8 @@ function hud(force) {
   const bossTag = !m.boss ? '' : m.enraged ? ' · last stand' : m.bossPhase === 2 ? (m.shieldUp > 0 ? ' · phase 2 · SHIELD UP' : ` · phase 2 · shield in ${Math.ceil(m.shieldIn)} s`) : ' · phase 1' + (m.regrowing ? ` · ${m.regrowing} spine${m.regrowing > 1 ? 's' : ''} regrowing` : '');
   put('core-label', (m.boss ? nm + bossTag : 'Hive outpost') + (m.spines ? ` · ${m.spines} ${m.mortars ? 'guns' : m.spines > 1 ? 'spines' : 'spine'}${m.boss ? '' : ' guard the core'}` : ' · core open'), 'textContent');
   const drones = sim.units.filter(u => u.kind === 'drone' && u.wave).length;
+  if (m.convoys > (ui.convoySeen || 0)) { const cv = sim.units.find(u => u.kind === 'convoy'); toast(`Hive convoy with ${cv ? cv.cargo : '?'} ore and escorts: kill it before it reaches the core` + (sim.mods.plunder ? ' (plunder it!)' : ''), 'warn'); }
+  ui.convoySeen = m.convoys;
   if (m.waves > ui.waveSeen) {
     ui.waveSeen = m.waves; const am = sim.units.filter(u => u.elite === 1 && u.wave).length, vi = sim.units.filter(u => u.elite === 2 && u.wave).length;
     toast(`Swarm of ${Math.round(sim.hive.waveSize / sim.level.hive.waveGrow)} drones incoming` + (am || vi ? ` · ${[am && am + ' amber', vi && vi + ' violet'].filter(Boolean).join(', ')} elite` : ''), 'warn');
@@ -697,7 +706,7 @@ function hud(force) {
   { const mc = buildCost(sim, 'miner'); $('b-miner').classList.toggle('off', m.ore < mc); put('miner-cost', mc + ' ore', 'textContent'); }
   const mo = mergeOptions(sim);
   $('b-merge').classList.toggle('off', !mo.length);
-  put('merge-what', mo.length ? (mo[mo.length - 1].to === 'elite' ? 'to Mk III, 1 crystal' : mo[mo.length - 1].to === 'fighter' ? '3 Swarmlings to Mk I' : 'to Mk II') : shipOf(sim).main === 'swarmling' ? 'need 3 Swarmlings' : 'need 2 alike', 'textContent');
+  put('merge-what', mo.length ? (mo[mo.length - 1].to === 'elite' ? (shipOf(sim).alloy ? `to Mk III, ${SMELTER.mk3} alloy` : 'to Mk III, 1 crystal') : mo[mo.length - 1].to === 'fighter' ? '3 Swarmlings to Mk I' : 'to Mk II') : shipOf(sim).main === 'swarmling' ? 'need 3 Swarmlings' : 'need 2 alike', 'textContent');
   const odPct = m.odLeft > 0 ? m.odLeft / m.odTotal * 100 : m.overdrive;
   $('od-ring').style.setProperty('--p', Math.round(odPct));
   const odLeftToFull = Math.ceil((OVERDRIVE.max - m.overdrive) / (OVERDRIVE.perSecond * (sim.mods.odRate || 1)));
@@ -800,7 +809,7 @@ async function boot() {
   for (const [id, k] of [['i-miner', 'miner'], ['i-hg-merge', 'heavy'], ['i-hg-build', 'fighter'], ['i-hg-auto', 'elite'], ['logo-ship', 'mother'], ['fl-fighter', 'fighter'], ['fl-heavy', 'heavy'], ['fl-elite', 'elite']]) {
     const el = $(id); if (el) el.src = spriteDataUrl(k, id === 'logo-ship' ? 4 : 2);
   }
-  R.warm(['mother', 'mother_bulwark', 'mother_carrier', 'mother_mind', 'fighter', 'heavy', 'elite', 'swarmling', 'dart', 'anvil', 'longbow', 'mender', 'drone', 'harvester', 'miner', 'brute', 'spine']);
+  R.warm(['mother', 'mother_bulwark', 'mother_carrier', 'mother_mind', 'mother_corsair', 'mother_foundry', 'raider', 'hook', 'convoy', 'hraider', 'fighter', 'heavy', 'elite', 'swarmling', 'dart', 'anvil', 'longbow', 'mender', 'drone', 'harvester', 'miner', 'brute', 'spine']);
   R.resize(); addEventListener('resize', () => { R.resize(); if (mode === 'map') drawRoutes($('map')); });
   newGame(Number(Q.get('seed') || 3), 'smart'); // title screen: the AI plays behind the menu
   setMode('title');
@@ -814,7 +823,7 @@ async function boot() {
   requestAnimationFrame(frame);
   // ---------- test hooks (used by tools/dl.py and the e2e tests) ----------
   window.__dl = {
-    overlay: () => (ui && ui.ov) || '', keyOf, cap, keyRows: () => KEYS.map((k) => ({ id: k.id, key: keyOf(k.id), scope: k.scope })), helpRows: () => helpRows(), rebind: (id, key) => { setBinding(id, key); kv.set('deepline.keys', JSON.stringify(getOverrides())); fillCaps(); if (ui.ov) ovRender(); }, setOre: (n) => { sim.player.ore = n; }, log: () => sim.log.map(c => ({ ...c })),
+    overlay: () => (ui && ui.ov) || '', keyOf, cap, keyRows: () => KEYS.map((k) => ({ id: k.id, key: keyOf(k.id), scope: k.scope })), helpRows: () => helpRows(), rebind: (id, key) => { setBinding(id, key); kv.set('deepline.keys', JSON.stringify(getOverrides())); fillCaps(); if (ui.ov) ovRender(); }, setOre: (n) => { sim.player.ore = n; }, setCrystal: (n) => { sim.player.crystal = n; }, log: () => sim.log.map(c => ({ ...c })),
     hangarStep: (n) => hangarStep(n), ready: true, version: 'run-2026-12-30', storage: () => kv.where, dev: (where, fleet) => { dev = true; syncDev(); devStart(where, fleet); }, upgrade: (part) => { const ok = hangarUpgrade(run, part); if (ok) hangarRefresh(); return ok; }, sound: () => ({ sfxVol: sfx.sfxVol, musicVol: sfx.musicVol, on: sfx.on, started: sfx.started, music: sfx.music, mood: sfx.mood, musicStyle: sfx.musicStyle, sfxStyle: sfx.sfxStyle }), run: () => run, save: () => (loadSave()), resume: () => start(true), hangar: (w) => hangarAct(w), pick: (i) => chooseReward(i), leave, node: (id) => { if (chooseNode(run, id)) { save(); enter(); return true; } return false; },
     pilot: () => ({ ...pilot, rank: rankOf(pilot.xp).rank }), setPilot: (xp) => { pilot.xp = xp; savePilot(); pilotHtml(); }, hard: (on) => { heatSel = on ? 1 : 0; pilotHtml(); }, heat: (n, m = '') => { heatSel = n; mutSel = m; pilotHtml(); },
     sendGhostForTest: () => sendGhost(),

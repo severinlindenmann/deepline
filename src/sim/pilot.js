@@ -1,10 +1,10 @@
 // Pilot rank across runs (PER-298). Pure: plain data in, plain data out; main.js keeps it in storage ('deepline.pilot').
-// Rank unlocks OPTIONS (side-grade cards, a harder hive), never raw power: a rank 1 pilot and a rank 4 pilot start a run
+// Rank unlocks OPTIONS (side-grade cards, motherships with other rules, a harder hive), never raw power: a rank 1 pilot and a rank 4 pilot start a run
 // with exactly the same ship.
 export const RANKS = [
   { rank: 1, name: 'Cadet',     xp: 0,   unlock: 'Everything you need to win.' },
-  { rank: 2, name: 'Wingman',   xp: 40,  unlock: 'Two side-grade cards: Glass cannons and Iron wall.' },
-  { rank: 3, name: 'Lancer',    xp: 120, unlock: 'A side-grade card: Quick draw.' },
+  { rank: 2, name: 'Wingman',   xp: 40,  unlock: 'Two side-grade cards: Glass cannons and Iron wall. The Foundry mothership.' },
+  { rank: 3, name: 'Lancer',    xp: 120, unlock: 'A side-grade card: Quick draw. The Corsair mothership.' },
   { rank: 4, name: 'Commander', xp: 250, unlock: 'Veteran hive: a harder run that gives double pilot xp.' },
 ];
 export const XP = { sector: 15, boss: 40, win: 50, lost: 5, veteran: 2 };
