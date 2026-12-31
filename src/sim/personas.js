@@ -5,7 +5,7 @@ import { hypot } from './dmath.js';
 import { createDuel, step, command, summary, mergeOptions, buildCost, isFighter, shipOf, craftBlocked } from './duel.js';
 import { UNITS } from './data.js';
 import { newRun, duelSetup, finishDuel, availableNodes, chooseNode, hangarUpgrade, hangarMerge, hangarBuild, pickCard, leaveHangar,
-  answerWish, wishCost, setOutpost, aiLevel, hangarAuto, buyCard, cardPrice, currentEvent, eventChoose, eventCanPay, autoCraft } from './run.js';
+  answerWish, wishCost, setOutpost, aiLevel, hangarAuto, buyCard, cardPrice, currentEvent, eventChoose, eventCanPay, autoCraft, cardScore, takeRelic, rerollCards, rerollCost, lockCard, relicOf } from './run.js';
 
 // ---------- the duel plan of a persona ----------
 // o: think (seconds between decisions), miners (wanted), minersFirst, merge, attackPower, keepAttack, ring (defend home), forms (Wall/Spear),
@@ -75,12 +75,11 @@ export function planBot(o) {
 // ---------- the hangar and map plan ----------
 // h: parts (order of mothership parts to buy), build (spend the rest on fighters), merge, cards ('first' | 'best' | 'last'),
 //    ai (chip level to buy), wish ('no' | 'smart'), relay (outposts as Relay), auto (one-click hangar), keep (ore kept back for wishes)
-const BEST_CARDS = ['chain', 'plate', 'salvage', 'twin', 'charge', 'hull', 'miner', 'cache', 'vein', 'quick', 'glass', 'iron'];
 function hangarPlan(run, h) {
   if (run.shop && !h.auto && h.cards !== 'first') { // trade post: the best card you can pay, as long as 40 ore stay for ships
     for (let guard = 0; guard < 3; guard++) {
       let best = -1;
-      run.offer.forEach((id, i) => { if (!run.sold.includes(id) && run.ore - cardPrice(id) >= 40 && (best < 0 || BEST_CARDS.indexOf(id) < BEST_CARDS.indexOf(run.offer[best]))) best = i; });
+      run.offer.forEach((id, i) => { if (!run.sold.includes(id) && run.ore - cardPrice(id) >= 40 && (best < 0 || cardScore(run, id) > cardScore(run, run.offer[best]))) best = i; });
       if (best < 0 || !buyCard(run, best)) break;
     }
   }
@@ -99,9 +98,15 @@ function hangarPlan(run, h) {
   }
   if (h.merge !== false) while (hangarMerge(run));
   if (h.build !== false) while (hangarBuild(run));
-  const order = h.cards === 'last' ? [...BEST_CARDS].reverse() : BEST_CARDS;
+  // relics (PER-323): 'first' takes the first one, 'best' the one bots like most, 'last' leaves them
+  const ro = run.relicOffer || [];
+  if (ro.length && h.cards !== 'last') takeRelic(run, h.cards === 'first' ? 0 : ro.reduce((b, id, k) => ((relicOf(id).bot || 0) > (relicOf(ro[b]).bot || 0) ? k : b), 0));
+  const sc = (id) => (h.cards === 'last' ? -1 : 1) * cardScore(run, id), best = () => run.offer.reduce((b, id, k) => (sc(id) > sc(run.offer[b]) ? k : b), 0);
+  // 'best' rerolls once when nothing on offer fits a family it holds and the ore stays above 60 after paying, and locks a good second card
+  if (h.cards === 'best' && !run.offerPicked && run.offer.length && cardScore(run, run.offer[best()]) < 9 && run.ore - rerollCost(run) >= 60) rerollCards(run);
   let pick = 0;
-  if (h.cards !== 'first') pick = run.offer.reduce((b, id, k) => { const a = order.indexOf(id), c = order.indexOf(run.offer[b]); return (a < 0 ? 99 : a) < (c < 0 ? 99 : c) ? k : b; }, 0);
+  if (h.cards !== 'first') pick = best();
+  if (h.cards === 'best' && run.offer.length > 1) { const rest = run.offer.map((id, k) => k).filter(k => k !== pick), k2 = rest.reduce((b, k) => (sc(run.offer[k]) > sc(run.offer[b]) ? k : b), rest[0]); if (sc(run.offer[k2]) >= 9) lockCard(run, k2); }
   pickCard(run, pick);
   if (h.merge !== false) while (hangarMerge(run));
   leaveHangar(run);
@@ -125,9 +130,9 @@ function mapPlan(run, m, route) {
   chooseNode(run, n.id);
 }
 // events: 'first' takes the first choice you can pay; otherwise the choice with the best value (ore 1, fighter 25, Mk II 60, crystal 60, card 100, a tougher hive costs 400 per share)
-// (PER-321: Mk III 120, a free part level 80, a card given up -100, a tier step of the next hive -300 per step, next-sector modifiers 30)
+// (PER-321: Mk III 120, a free part level 80, PER-323: a relic 110, a card given up -100, a tier step of the next hive -300 per step, next-sector modifiers 30)
 const fxValue = (fx) => { const nx = fx.next || {};
-  return (fx.ore || 0) + 25 * (fx.fighter || 0) + 60 * (fx.heavy || 0) + 120 * (fx.elite || 0) + 60 * (fx.crystal || 0) + (fx.card ? 100 : 0) + (fx.part ? 80 : 0) - 100 * (fx.cardLose || 0)
+  return (fx.ore || 0) + 25 * (fx.fighter || 0) + 60 * (fx.heavy || 0) + 120 * (fx.elite || 0) + 60 * (fx.crystal || 0) + (fx.card ? 100 : 0) + (fx.relic ? 110 : 0) + (fx.part ? 80 : 0) - 100 * (fx.cardLose || 0)
     - 400 * (nx.hiveHp || 0) - 300 * (nx.k || 0) + 30 * (nx.mods ? 1 : 0); };
 function eventPlan(run, h) {
   const e = currentEvent(run); let best = -1, bv = -1e9;

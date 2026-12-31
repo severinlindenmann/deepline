@@ -1,0 +1,36 @@
+/* Card families, set hints, level 2, lock, reroll and relics in the hangar and the card chips (PER-323). Linked last. */
+.card .fam { font-style: normal; }
+.card.fam-laser .fam { color: #ff7a7a; } .card.fam-swarm .fam { color: #8ee6a0; } .card.fam-shield .fam { color: #8fb8ff; }
+.card.fam-ore .fam { color: var(--ore); } .card.fam-overdrive .fam { color: #d59bff; }
+.card .set, .hangar #rewards .card .set { display: block; font-style: normal; font-size: 12px; color: var(--cyan); margin-top: 4px; }
+.card .lv { font-style: normal; font-size: .7em; padding: 0 4px; border: 1px solid currentColor; margin-left: 4px; vertical-align: middle; }
+.card.lvl2 { box-shadow: inset 0 0 0 1px rgba(255,255,255,.25); }
+.card .lock, .hangar #rewards .card > .lock { position: absolute; left: 6px; top: 6px; font: 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; padding: 2px 7px; border: 1px solid var(--line2); color: var(--dim); background: rgba(0,0,0,.45); cursor: pointer; }
+.card .lock:hover { color: var(--text); border-color: var(--text); }
+.card .lock.on { color: #10141f; background: var(--gold); border-color: var(--gold); }
+.card.locked { outline: 1px dashed var(--gold); }
+#hg-cardbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 8px; }
+#hg-cardbar .reroll { flex: 0 0 auto; display: flex; flex-direction: column; align-items: flex-start; padding: 6px 12px; }
+#hg-cardbar .reroll.off { opacity: .4; }
+.hg-lockline { margin: 0; flex: 1 1 200px; font-size: 13px; color: var(--dim); }
+.hg-lockline b { color: var(--gold); }
+#hg-relics:empty { display: none; }
+.relics { display: grid; grid-template-columns: 1fr 1fr auto; gap: 10px; margin: 6px 0 10px; align-items: stretch; }
+.relics .lbl { grid-column: 1 / -1; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--gold); }
+.relic { all: unset; cursor: pointer; display: flex; flex-direction: column; gap: 3px; padding: 10px 12px; border: 1px solid #c48a1a; background: rgba(196,138,26,.08); }
+.relic:hover { background: rgba(196,138,26,.18); }
+.relic b { font-size: 16px; color: var(--gold); } .relic .plus { color: var(--text); font-size: 13px; } .relic .minus { color: #ff8a7a; font-size: 13px; }
+.relics .relic-skip { display: flex; align-items: center; padding: 0 14px; }
+.chips i.set { border-style: dashed; color: var(--text); }
+.chips i.relic { border-color: #c48a1a; color: var(--gold); background: rgba(196,138,26,.1); }
+.chips i.fam-laser { box-shadow: inset 3px 0 #ff7a7a; } .chips i.fam-swarm { box-shadow: inset 3px 0 #8ee6a0; } .chips i.fam-shield { box-shadow: inset 3px 0 #8fb8ff; }
+.chips i.fam-ore { box-shadow: inset 3px 0 var(--ore); } .chips i.fam-overdrive { box-shadow: inset 3px 0 #d59bff; }
+@media (max-width: 760px) { .relics { grid-template-columns: 1fr; } .card .set { font-size: 11px; } }
+#hg-cardbar .reroll small { display: block !important; } @media (max-width: 760px) { .card .lock, .hangar #rewards .card > .lock { padding: 4px 8px; } }
+@media (max-width: 760px) {
+  #hg-cardbar { margin-top: 4px; gap: 8px; } #hg-cardbar .reroll { flex-direction: row; gap: 8px; align-items: baseline; padding: 4px 10px; min-height: 34px; height: auto; align-items: center; }
+  #hg-cardbar .reroll b { font-size: 13px; } .hg-lockline { font-size: 11px; } .hg-lockline:not(.has) { display: none; }
+  .hangar #hg-cardbar:not(:empty) + #map-cards2 { display: none; } /* phone: while the card bar shows, your cards wait for the map (the hangar fits one screen) */
+  .hangar #rewards { min-width: 0; } .hangar #rewards .card, .hangar #rewards .card > span:not(.art) { min-width: 0; max-width: 100%; box-sizing: border-box; }
+  .card .set, .hangar #rewards .card .set { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; margin-top: 1px; }
+}

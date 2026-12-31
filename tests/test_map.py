@@ -100,7 +100,7 @@ def test_event_node_shows_choices_and_applies_one(g):
 def test_event_choice_you_cannot_pay_is_refused(g):
     open_full(g)
     node = go_to_second_column(g, 'event')
-    g.js('() => { const r = window.__dl.run(); r.ore = 0; r.fleet = { fighter: 0, heavy: 0, elite: 0 }; r.seenEvents = ["distress", "derelict", "defector", "storm", "forge", "smuggler", "colony", "beacon", "graveyard", "oracle", "rift", "refugees", "nursery"]; }')
+    g.js('() => { const r = window.__dl.run(); r.ore = 0; r.fleet = { fighter: 0, heavy: 0, elite: 0 }; r.seenEvents = ["distress", "derelict", "defector", "storm", "forge", "smuggler", "colony", "beacon", "graveyard", "oracle", "rift", "refugees", "nursery", "vault"]; }')
     g.page.click(f'[data-node="{node}"]')
     assert g.js('window.__dl.run().event') == 'toll'
     g.key('1')                      # pay 60 ore: not possible with 0 ore
