@@ -1,13 +1,13 @@
 """PER-321: events with a picture and 2 to 3 choices with a price, and optional sector bounties.
 Unit checks of the run rules run in the page (pure sim modules); screens with real clicks and keys."""
 FULL = 'play=1&map=1&seed=12&hold=1&mode=full&bot=smart'
-RUN = "import('./src/sim/run.js')"
-DATA = "import('./src/sim/data.js')"
+RUN = "import('/src/sim/run.js')"
+DATA = "import('/src/sim/data.js')"
 
 
 def test_at_least_12_events_each_with_2_or_3_choices_and_a_picture(g):
     g.open(FULL)
-    info = g.js(f"""async () => {{ const D = await {DATA}, A = await import('./src/ui/eventart.js');
+    info = g.js(f"""async () => {{ const D = await {DATA}, A = await import('/src/ui/eventart.js');
       return D.EVENTS.map(e => ({{ id: e.id, n: e.choices.length, art: A.EVENT_ART_IDS.includes(e.id), url: A.eventArt(e.id).length,
         texts: e.choices.every(c => c.label && c.text), free: e.choices.some(c => !Object.keys(c.fx).length || Object.values(c.fx).every(v => v >= 0)) }})); }}""")
     assert len(info) >= 12, len(info)
@@ -98,7 +98,7 @@ def test_event_screen_shows_picture_choices_and_the_effect_on_the_map(g):
 
 def test_bounty_rules(g):
     g.open(FULL)
-    r = g.js(f"""async () => {{ const R = await {RUN}, D = await {DATA}, Du = await import('./src/sim/duel.js');
+    r = g.js(f"""async () => {{ const R = await {RUN}, D = await {DATA}, Du = await import('/src/sim/duel.js');
       const run = R.newRun(7, 3, 0, '', 'full'), out = {{}};
       out.first = run.map[0].map(n => R.bountyFor(run, n));
       const n = run.map[1].find(x => x.type === 'fight'); out.same = R.bountyFor(run, n).id === R.bountyFor(run, n).id;
@@ -124,7 +124,7 @@ def test_bounty_rules(g):
 
 def test_kept_bounty_pays_and_failed_one_does_not(g):
     g.open(FULL)
-    r = g.js(f"""async () => {{ const R = await {RUN}, D = await {DATA}, Du = await import('./src/sim/duel.js');
+    r = g.js(f"""async () => {{ const R = await {RUN}, D = await {DATA}, Du = await import('/src/sim/duel.js');
       const res = {{}};
       for (const goal of ['cold', 'steady']) {{
         const run = R.newRun(7, 3, 0, '', 'full'), n = run.map[1].find(x => x.type === 'fight');
