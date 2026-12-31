@@ -13,6 +13,9 @@ export const KEYS = [
   { id: 'form1', key: '1', scope: 'duel', group: 'Fight', text: 'Wall formation' },
   { id: 'form2', key: '2', scope: 'duel', group: 'Fight', text: 'Spear formation' },
   { id: 'form3', key: '3', scope: 'duel', group: 'Fight', text: 'Ring formation' },
+  { id: 'stance1', key: 'q', scope: 'duel', group: 'Fight', text: 'Aggressive stance: swarm and fight' },
+  { id: 'stance2', key: 'w', scope: 'duel', group: 'Fight', text: 'Protective stance: follow my lead' },
+  { id: 'stance3', key: 'e', scope: 'duel', group: 'Fight', text: 'Defensive stance: hover at the mothership' },
   { id: 'auto', key: 'a', scope: 'duel', group: 'Fight', text: 'Autopilot on or off' },
   { id: 'pause', key: 'p', scope: 'duel', group: 'Fight', text: 'Pause' },
   { id: 'starmap', key: 'g', scope: 'duel', group: 'Overlays', text: 'Star map' },
@@ -41,7 +44,7 @@ export const KEYS = [
 ];
 // Mouse and touch, shown in the help only (not keys).
 export const POINTER = [
-  { cap: 'Click', text: 'Send the fleet to a spot' },
+  { cap: 'Click', text: 'Send the fleet to a spot (ships in a fight break off)' },
   { cap: 'Right click', text: 'Miners home' },
 ];
 
@@ -68,9 +71,11 @@ export function helpRows() {
     if (k.id.startsWith('upg') && k.id !== 'upg1') continue;
     if (k.id.startsWith('card') && k.id !== 'card1') continue;
     if (k.id.startsWith('form') && k.id !== 'form1') continue;
+    if (k.id.startsWith('stance') && k.id !== 'stance1') continue;
     if (k.id.startsWith('step') && k.id !== 'step1') continue;
     if (k.id === 'node2') continue;
-    if (k.id === 'form1') push(k.group, [cap('form1'), cap('form2'), cap('form3')], 'Formation: wall, spear, ring');
+    if (k.id === 'stance1') push(k.group, [cap('stance1'), cap('stance2'), cap('stance3')], 'Stance: aggressive, protective, defensive');
+    else if (k.id === 'form1') push(k.group, [cap('form1'), cap('form2'), cap('form3')], 'Formation: wall, spear, ring');
     else if (k.id === 'step1') push(k.group, [cap('step1'), cap('step2'), cap('step3')], 'Hangar steps: fleet, parts, card');
     else if (k.id === 'card1') push(k.group, [1, 2, 3, 4].map((n) => cap('card' + n)), 'Take a card (card step)');
     else if (k.id === 'upg1') push(k.group, [cap('upg1') + '-' + cap('upg9')], 'Buy an upgrade (inventory open)');

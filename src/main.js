@@ -1,6 +1,8 @@
 // Game shell: screens, input, HUD, fixed-step loop, and the test hooks (window.__dl).
 import { buildCost, createDuel, step, command, summary, hash, mergeOptions, spawnHive, DT } from './sim/duel.js';
-import { TELEGRAPH, UNITS, OVERDRIVE, CARDS, TRAITS, ACT, NODE_TYPES, SHOP, sectorLevel, SHIP_PARTS, AI_WISHES, MARK, FORMATIONS, FORMATION_KEYS, ELITES, OUTPOST, HEAT, MUTATORS, FIELD_UPGRADES } from './sim/data.js';
+import { stanceOf } from './sim/stance.js';
+import { stanceSvg } from './render/stanceicons.js';
+import { TELEGRAPH, UNITS, OVERDRIVE, CARDS, TRAITS, ACT, NODE_TYPES, SHOP, sectorLevel, SHIP_PARTS, AI_WISHES, MARK, FORMATIONS, FORMATION_KEYS, STANCES, STANCE_KEYS, ELITES, OUTPOST, HEAT, MUTATORS, FIELD_UPGRADES } from './sim/data.js';
 import { RANKS, newPilot, migratePilot, rankOf, nextRank, sectorXp, lostXp, addXp, heatAvailable, heatWon, xpFactor } from './sim/pilot.js';
 import { newRun, chooseNode, duelSetup, finishDuel, pickCard, hangarMerge, hangarBuild, hangarMergeOptions, leaveHangar, availableNodes, currentNode, pressure, totalJumps, migrateRun, cleanGhost, ghostFor, hangarUpgrade, partCost, hangarAuto, suggestCard, buyCard, buyCrystal, cardPrice, currentEvent, eventChoose, eventCanPay, answerWish, wishCost, wishAffordable, aiLevel, outpostNet, outpostFlow, setOutpost } from './sim/run.js';
 import { makeAudio } from './audio.js';
@@ -350,6 +352,7 @@ function vsAct(c) {
   vs.cmd(c);
   if (c.type === 'auto') toast(Object.values(m.auto).every(Boolean) ? 'Autopilot OFF' : 'Autopilot ON');
   if (c.type === 'formation') toast(`${FORMATIONS[c.key].name}: ${FORMATIONS[c.key].text}`);
+  if (c.type === 'stance') toast(`${STANCES[c.key].name}: ${STANCES[c.key].text}`);
   return true;
 }
 function vsHud() {
@@ -379,6 +382,7 @@ function vsHud() {
   $('b-od').classList.toggle('ready', m.overdrive >= 100 && m.odLeft <= 0); $('b-od').classList.toggle('active', m.odLeft > 0); $('b-od').classList.toggle('off', m.overdrive < 100 && m.odLeft <= 0);
   for (const b of document.querySelectorAll('[data-form]')) b.classList.toggle('on', b.dataset.form === m.formation);
   put('fm-text', FORMATIONS[m.formation].text, 'textContent');
+  paintStance(m.stance);
   const box = $('queue'), kinds = m.queue.join(',');
   if (box.dataset.k !== kinds) { box.dataset.k = kinds; box.innerHTML = m.queue.map(k => `<i class="${k}"></i>`).join(''); }
   const html = m.power < 4 ? 'Build fighters and merge them. Press <b>A</b> and the autopilot builds, merges and attacks for you.' : 'Click the rival mothership to send the fleet. <b>R</b> pulls your miners home when ships come.';
@@ -423,6 +427,7 @@ function ovRender() {
 // Key caps (PER-345): every <kbd data-kbd="id"> shows the real binding; a touch device has no caps.
 function fillCaps() {
   for (const el of document.querySelectorAll('[data-kbd]')) { const t = cap(el.dataset.kbd); if (el.textContent !== t) el.textContent = t; }
+  for (const el of document.querySelectorAll('[data-kbd-list]')) { const t = el.dataset.kbdList.split(' ').map(cap).join(''); if (el.textContent !== t) el.textContent = t; }
   for (const b of document.querySelectorAll('.b-music')) b.title = (sfx.music ? 'Music on (' : 'Music off (') + cap('music') + ')';
 }
 const touchQ = matchMedia('(pointer: coarse)');
@@ -443,6 +448,15 @@ $('b-map').onclick = () => ovToggle('map'); $('b-inv').onclick = () => ovToggle(
 $('ov').addEventListener('pointerdown', (e) => { if (e.target === $('ov')) ovHide(); });
 $('ov-body').addEventListener('click', (e) => { const b = e.target.closest('[data-field]'); if (b && !b.disabled) ovBuy(b.dataset.field); });
 
+// Stance buttons and the name on the bar (PER-346).
+const STANCE_SHORT = { aggressive: 'Attack', protective: 'Follow', defensive: 'Guard' };
+function paintStance(key) {
+  const b = $('b-stance');
+  put('stance-now', STANCES[key].name, 'textContent');
+  if (b.dataset.k !== key) { b.dataset.k = key; $('stance-ico').innerHTML = stanceSvg(key); put('stance-lab', STANCE_SHORT[key], 'textContent'); b.classList.toggle('on', key !== 'aggressive'); }
+  b.title = STANCES[key].name + ': ' + STANCES[key].text + ' Tap to change the stance.';
+}
+
 // ---------- input ----------
 function act(c) {
   if (mode === 'versus') return vsAct(c);
@@ -452,6 +466,7 @@ function act(c) {
   if (ok && c.type === 'overdrive') ui.overdrives++;
   if (ok && c.type === 'auto') toast(Object.values(sim.player.auto).every(Boolean) ? 'Autopilot ON' : Object.values(sim.player.auto).some(Boolean) ? 'Autopilot ON for: ' + Object.keys(sim.player.auto).filter(k => sim.player.auto[k]).join(', ') : 'Autopilot OFF');
   if (ok && c.type === 'formation' && !c.auto) toast(`${FORMATIONS[c.key].name}: ${FORMATIONS[c.key].text}`);
+  if (ok && c.type === 'stance' && !c.auto) toast(`${STANCES[c.key].name}: ${STANCES[c.key].text}`);
   if (ok && c.type === 'retreat') toast(sim.player.recall ? 'Miners recalled to the repair field' : 'Miners back to work');
   if (!ok) sfx.play('nope');
   if (!ok) nudge(c.type === 'build' ? (c.kind === 'miner' ? 'b-miner' : 'b-fighter') : c.type === 'merge' ? 'b-merge' : c.type === 'overdrive' ? 'b-od' : null);
@@ -496,8 +511,9 @@ addEventListener('keydown', (e) => {
   if (is('close', k) || is('pause', k)) { e.preventDefault(); pauseToggle(); return; }
   if (pmOpen()) return;   // the pause menu is modal: nothing else reaches the game
   if (dev && ['k', 'l', 'o', 'u'].includes(k)) { devDuel({ k: 'win', l: 'lose', o: 'ore', u: 'od' }[k]); return; }
-  const f = [1, 2, 3].find((n) => is('form' + n, k));
+  const f = [1, 2, 3].find((n) => is('form' + n, k)), st = [1, 2, 3].find((n) => is('stance' + n, k));
   if (f) act({ type: 'formation', key: FORMATION_KEYS[f - 1] });
+  else if (st) act({ type: 'stance', key: STANCE_KEYS[st - 1] });
   else if (is('fighter', k)) act({ type: 'build', kind: 'fighter' });
   else if (is('miner', k)) act({ type: 'build', kind: 'miner' });
   else if (is('merge', k)) act({ type: 'merge' });
@@ -519,6 +535,7 @@ $('b-recall').onclick = () => act({ type: 'retreat' });
 $('b-od').onclick = () => act({ type: 'overdrive' });
 $('b-auto').onclick = () => { if (act({ type: 'auto', key: 'all' })) sfx.play('card'); };
 for (const b of document.querySelectorAll('[data-form]')) b.onclick = () => act({ type: 'formation', key: b.dataset.form });
+$('b-stance').onclick = () => { const cur = mode === 'versus' ? vs.summary().stance : sim.player && stanceOf(sim.player); act({ type: 'stance', key: STANCE_KEYS[(STANCE_KEYS.indexOf(cur) + 1) % 3] }); };
 $('hard').onclick = () => { const a = heatAvailable(pilot, HEAT.length); heatSel = heatSel >= a ? 0 : heatSel + 1; pilotHtml(); };
 $('mut').onclick = () => { const ids = ['', ...Object.keys(MUTATORS)]; mutSel = ids[(ids.indexOf(mutSel) + 1) % ids.length]; pilotHtml(); };
 $('won-harder').onclick = () => { heatSel = Math.min(HEAT.length - 1, (run.heat || 0) + 1); mutSel = ''; start(false); };
@@ -651,6 +668,7 @@ function hud(force) {
   $('b-od').classList.toggle('run', m.odLeft > 0);
   for (const b of document.querySelectorAll('[data-form]')) b.classList.toggle('on', b.dataset.form === m.formation);
   put('fm-text', FORMATIONS[m.formation].text, 'textContent');
+  paintStance(m.stance);
   $('b-od').classList.toggle('ready', m.overdrive >= 100 && m.odLeft <= 0);
   $('b-od').classList.toggle('active', m.odLeft > 0);
   $('b-od').classList.toggle('off', m.overdrive < 100 && m.odLeft <= 0);

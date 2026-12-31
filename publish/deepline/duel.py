@@ -34,7 +34,7 @@ def clean_cmd(c):
     if not isinstance(c, dict):
         return None
     t = c.get("type")
-    if t not in ("build", "merge", "order", "retreat", "overdrive", "formation", "auto"):
+    if t not in ("build", "merge", "order", "retreat", "overdrive", "formation", "stance", "auto"):
         return None
     out = {"type": t}
     for k in ("kind", "key"):

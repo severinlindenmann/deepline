@@ -79,6 +79,7 @@
   #formbox .lbl { font-size: 9px; }
   #formbox .row { display: flex; gap: 3px; }
   .fm { all: unset; cursor: pointer; position: relative; display: grid; justify-items: center; gap: 1px; min-width: 52px; padding: 4px 6px 3px; background: rgba(20,26,48,.9); border: 1px solid var(--line2); color: var(--dim); }
+  #stance-ico { display: grid; justify-items: center; } #stance-now { color: var(--cyan); font-weight: 600; } .fm.st { margin-right: 4px; min-width: 64px; } .fm.st kbd { padding: 0 2px !important; min-width: 0 !important; letter-spacing: -.08em; }
   .fm b { font: 600 10px var(--mono); letter-spacing: .04em; } .fm kbd { position: absolute; top: -6px; right: -4px; font: 600 9px var(--mono); background: var(--bg); border: 1px solid var(--line2); padding: 0 3px; color: var(--cyan); }
   .fm:hover { border-color: var(--cyan); } .fm.on { border-color: #ffd84a; color: #ffd84a; box-shadow: 0 0 10px rgba(255,216,74,.3); }
   #fm-text { font-size: 9.5px; color: var(--dim); width: 170px; line-height: 1.25; }
@@ -382,7 +383,7 @@
     #actions .act, #actions #b-od { min-width: 0; min-height: 46px; grid-template-columns: 26px auto; column-gap: 6px; padding: 5px 9px; } #actions .act small { display: none; } #sound-top .b-sound { padding: 5px 8px; }
     #actions .act b { font-size: 12px; } #b-od .ring { width: 30px; height: 30px; } #b-od .ring > span { width: 22px; height: 22px; }
     #actions .phone-only { display: grid; grid-template-columns: auto; justify-items: center; }
-    #formbox { padding-left: 5px; } #formbox .lbl, #fm-text { display: none; } .fm { min-width: 46px; min-height: 46px; } .fm b { display: none; }
+      #formbox { padding-left: 5px; } #formbox .lbl, #fm-text { display: none; } .fm { min-width: 46px; min-height: 46px; } .fm b { display: none; }
     #toast { top: auto; bottom: 120px; }
     #sound-top { top: 6px; right: 6px; }
     .steps { grid-template-columns: 1fr; gap: 6px; margin-top: 10px; } .st { grid-template-columns: 28px 1fr; column-gap: 10px; padding: 7px 10px; } .st svg { grid-row: span 2; } .st b { margin: 0; }
@@ -500,7 +501,7 @@
   #b-od b { font-size: 18px; color: var(--cream); } #b-od small { font-size: 14px; color: var(--parch); } #b-od kbd { grid-column: 1 / -1; align-self: end; justify-self: end; margin-top: 8px; }
   #b-od.ready { outline-color: var(--gold); animation: none; } #b-od.ready small { color: var(--gold) !important; } #b-od.run .ring { background: conic-gradient(var(--cream) calc(var(--p) * 1%), #16303c 0); }
   #b-od.off { opacity: 1; }
-  #formbox { display: block; padding: 10px 10px; border: 0; width: 236px; } #formbox .row { display: flex; gap: 6px; margin-top: 6px; }
+  #formbox { display: block; padding: 10px 10px; border: 0; width: 304px; } #formbox .row { display: flex; gap: 6px; margin-top: 6px; }
   .fm { all: unset; box-sizing: border-box; cursor: pointer; flex: 1; display: grid; justify-items: center; align-content: center; gap: 2px; min-height: 62px; background: var(--ink); border-radius: 3px; color: var(--dust); }
   .fm b { font: 500 14px var(--B); color: var(--parch); display: inline; } .fm kbd { font-size: 11px !important; line-height: 15px !important; margin-left: 4px; }
   .fm { grid-template-columns: auto auto; } .fm svg { grid-column: 1 / -1; } .fm b { justify-self: end; } .fm kbd { justify-self: start; }
@@ -630,10 +631,10 @@
     .chips2 .act, #b-auto { min-width: 0; height: 40px; padding: 0 8px; font-size: 13px; gap: 4px; } .chips2 .act b, #b-auto b { font-size: 13px; } .chips2 .act small { font-size: 12px; }
     #b-recall small, #b-merge small { display: none; }
     #b-od { width: 118px; grid-template-columns: 32px 1fr; padding: 8px; } #b-od .ring { width: 32px; height: 32px; } #b-od .ring > span { width: 20px; height: 20px; } #b-od b { font-size: 14px; } #b-od small { font-size: 11px; }
-    #formbox { width: 168px; } #formbox .gt { display: none; } #formbox .row { margin: 0; height: 100%; } .fm { min-height: 64px; } .fm b { font-size: 12px; } .fm svg { width: 16px; height: 20px; }
+    #formbox { width: 216px; } #formbox .gt { display: none; } #formbox .row { margin: 0; height: 100%; } .fm { min-height: 64px; } .fm b { font-size: 12px; } .fm svg { width: 16px; height: 20px; }
     #g-auto { width: auto; min-width: 70px; } #g-auto .gt { display: none; } #autobox { display: none; } #b-auto { height: 64px; justify-content: center; } #b-auto small { display: none; }
     #actions { flex-wrap: nowrap; width: 100%; } .grp, #b-od { min-width: 0; flex: 0 1 auto; } #g-fighters { flex: 1 1 236px; } #g-miners { flex: 1 1 180px; }
-    #b-od { width: 104px; flex: none; } #formbox { width: 150px; flex: none; } #g-auto { min-width: 66px; flex: none; } .cnt small { display: none; } .cnt .mk:nth-child(n) small { display: none; }
+    #b-od { width: 104px; flex: none; } #formbox { width: 236px; flex: none; } #g-auto { min-width: 66px; flex: none; } .cnt small { display: none; } .cnt .mk:nth-child(n) small { display: none; }
     h2 { font-size: 24px; } #map-title { font-size: 26px; }
     #map { padding-left: 74px; min-height: 230px; margin-top: 4px; } #map-you img { width: 64px; } #map-you span { display: none; }
     .mcol { gap: 8px; } .node .pl { width: 34px; height: 34px; } .mcol.now .node .pl { width: 52px; height: 52px; } .node b { font-size: 14px !important; } .mcol.now .node b { font-size: 17px !important; }
@@ -708,7 +709,7 @@
     #b-recall #recall-what { font-size: 13px; }
     #b-od { grid-column: 1 / 4; grid-row: 3; height: 46px; grid-template-columns: 30px 1fr; column-gap: 4px; padding: 0 2px; } #b-od .ring { width: 28px; height: 28px; } #b-od .ring > span { width: 18px; height: 18px; }
     #b-od b { font-size: 12px; } #b-od small { font-size: 10px; }
-    #formbox .row { grid-column: 4 / 10; grid-row: 3; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; height: 46px; }
+    #formbox .row { grid-column: 4 / 10; grid-row: 3; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; height: 46px; }
     #actions .fm { min-width: 0; min-height: 0; height: 46px; } #actions .fm b { display: block; font-size: 11px; }
     #g-auto #b-auto { grid-column: 10 / 13; grid-row: 3; height: 46px; width: auto; }
     #autobox { display: none; }
@@ -720,6 +721,7 @@
     #res { order: 2; background: none; outline: 0; clip-path: none; box-shadow: none; padding: 0; display: flex; gap: 10px; } #res > div { padding: 0; } #res b { font-size: 20px; }
     #objective { order: 3; width: 100%; flex: none; padding: 5px 10px; background: rgba(27,21,48,.78); } #obj-name { display: none; } #obj-text { font-size: 12px; margin: 0; }
   }
+  @media (max-width: 900px), (max-height: 520px) { .fm.st kbd { display: none !important; } } @media (max-height: 520px) { #formbox .fm.st b { display: none; } } /* small window: the three stance keys are in the help (H) and the tooltip */
   @media (max-height: 520px) and (min-width: 700px) {
     #actions { grid-template-columns: repeat(24, 1fr); }
     #g-fighters .cnt { grid-column: 1 / 13; } #g-miners .cnt { grid-column: 13 / 19; justify-self: start; }
@@ -849,7 +851,7 @@
   }
   @media (max-height: 520px) and (min-width: 700px) {
     #b-od { grid-template-columns: 26px 1fr; } #b-od .ring { width: 24px; height: 24px; } #b-od .ring > span { width: 16px; height: 16px; }
-    #formbox .row { grid-column: 17 / 21; } #g-auto #b-auto { grid-column: 21 / 25; } #b-od { grid-column: 14 / 17; }
+    #formbox .row { grid-column: 17 / 22; } #g-auto #b-auto { grid-column: 22 / 25; } #actions #b-auto b { font-size: 11px; } #b-od { grid-column: 14 / 17; }
     /* landscape phone: map, end screens, title fit in the screen height */
     [data-screen=map] .card-main.wide { padding: 4px 14px; } #map-sub { display: none; } #map-title { font-size: 18px; } #pressure { top: 6px; right: 14px; } #pressure-n { font-size: 18px; }
     #map { min-height: 0; height: calc(100vh - 92px); padding-left: 64px; margin-top: 4px; } #map-you img { width: 52px; } #map-you span { display: none; }
@@ -1082,7 +1084,8 @@
       <div class="cnt"><span class="mk"><img id="i-miner" alt=""><b id="miners">2</b><small>mining</small></span></div>
       <div class="chips2"><button class="act" id="b-miner"><b>Miner</b><small id="miner-cost">30 ore</small><kbd data-kbd="miner"></kbd></button><button class="act" id="b-recall"><b id="recall-what">Recall miners</b><small id="recall-sub">home, repair field</small><kbd data-kbd="recall"></kbd></button></div></div>
     <button class="act grp" id="b-od" title="Overdrive: your ships fly faster and fire twice as fast for 6 seconds. Use it when enemies are near."><span class="ring" id="od-ring"><span></span></span><b>Overdrive</b><small id="od-sub">charging</small><kbd data-kbd="od"></kbd></button>
-    <div class="grp" id="formbox"><div class="gt">Formation</div><div class="row">
+    <div class="grp" id="formbox"><div class="gt">Stance <b id="stance-now"></b> &middot; Formation</div><div class="row">
+      <button class="fm st" id="b-stance" title="Stance: tap to change."><span id="stance-ico"></span><b id="stance-lab">Attack</b><kbd data-kbd-list="stance1 stance2 stance3"></kbd></button>
       <button class="fm" data-form="wall" title="Wall: line abreast. Best against spines (55 % less damage from them)."><svg viewBox="-1 -1 14 18" width="22" height="28" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M5 1h2v2H5zM5 5h2v2H5zM5 9h2v2H5zM5 13h2v2H5z"/></svg><b>Wall</b><kbd data-kbd="form1"></kbd></button>
       <button class="fm" data-form="spear" title="Spear: arrow head. Best against the open core (40 % more damage on it), best with Overdrive."><svg viewBox="-1 -1 14 18" width="22" height="28" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M1 1h2v2H1zM4 4h2v2H4zM7 7h2v2H7zM4 10h2v2H4zM1 13h2v2H1z"/></svg><b>Spear</b><kbd data-kbd="form2"></kbd></button>
       <button class="fm" data-form="ring" title="Ring: circles the mothership. Best against swarms (hits them 20 % harder, takes 20 % less)."><svg viewBox="-1 -1 14 18" width="22" height="28" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M5 1h2v2H5zM9 3h2v2H9zM10 7h2v2h-2zM9 11h2v2H9zM5 13h2v2H5zM1 11h2v2H1zM0 7h2v2H0zM1 3h2v2H1z"/></svg><b>Ring</b><kbd data-kbd="form3"></kbd></button></div><div id="fm-text"></div></div>

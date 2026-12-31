@@ -50,7 +50,7 @@ def test_formation_numbers_are_a_trade_off(g):
     f = g.js("import('/src/sim/data.js').then(d => d.FORMATIONS)")
     assert f['spear']['dmg'] > f['wall']['dmg'] and f['spear']['taken'] > f['wall']['taken'], 'Spear hits harder and takes more'
     assert f['ring']['taken'] < f['wall']['taken'] < f['spear']['taken'], 'Ring is the toughest'
-    assert f['ring']['leash'] > 0 and not f['wall'].get('leash')
+    assert not f['ring'].get('leash') and not f['wall'].get('leash'), 'the leash is part of the stance now (STANCES)'
 
 
 def test_ring_guards_and_ignores_far_orders(g):
@@ -207,7 +207,7 @@ def test_pilot_rank_shows_on_the_title_and_grows(g):
 
 
 def test_a_won_sector_pays_xp_and_xp_is_kept_between_runs(g):
-    g.open('play=1&seed=12&bot=smart&hold=1')
+    g.open('play=1&seed=13&bot=smart&hold=1')  # seed 13: the smart bot wins it now that a retreat is a real retreat (PER-346); seed 12 loses
     g.js('window.__dl.setPilot(0)')
     s = g.step(420)
     assert s['phase'] == 'won'

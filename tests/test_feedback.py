@@ -84,7 +84,7 @@ def test_mothership_parts_upgrade_with_ore_and_change_the_duel(g):
 
 
 def test_won_sector_gives_salvage_ore_for_the_hangar(g):
-    g.open('play=1&seed=12&bot=smart&hold=1')
+    g.open('play=1&seed=13&bot=smart&hold=1')  # seed 13 (PER-346: seed 12 now loses to the real retreat)
     s = g.step(420)
     assert s['phase'] == 'won'
     left = s['ore']

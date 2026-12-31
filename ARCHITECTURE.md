@@ -18,6 +18,7 @@ The player acts only through `command(state, cmd)`; seed + command log replays a
 | change a number (cost, hp, damage, curve) | `src/sim/data.js` only, then `sh tools/balance.sh smoke` |
 | add or change a unit, card, trait, part, formation, mutator | its table in `data.js`; behaviour in `src/sim/duel.js` (`step`, `think`, `applyCmd`); sprite in `render/sprites.js` |
 | change run flow (map, hangar, cards, save) | `src/sim/run.js` |
+| change how the fleet fights or what a click does (stances) | `STANCES` in `data.js`, `src/sim/stance.js` (shared by duel.js and versus.js) |
 | change what a bot or persona does | `src/sim/bot.js`, `src/sim/personas.js` |
 | change drawing, effects, light | `src/render/*` (header line of each file says what it is) |
 | change a screen, button, HUD, CSS | `index.html` (HTML + all CSS, large: search, do not read it whole), `src/main.js` (HUD, screens), `src/ui/*` |
