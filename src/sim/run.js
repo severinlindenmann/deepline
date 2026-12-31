@@ -85,7 +85,7 @@ function buildMap(seed, mode) {
   for (let c = 0; c + 1 < cols.length; c++) linkColumns(r, cols[c], cols[c + 1]);
   cols[cols.length - 1][0].links = [];
   const w = makeRng(seed * 7919 + 71); // Wreckfields on their own generator (PER-341)
-  for (const col of cols) { const f = col.filter(n => n.type === 'fight'); if (f.length && w.next() < WRECKFIELDS.perColumn) f[w.int(0, f.length - 1)].trait = 'wreckfield'; }
+  for (const col of cols) { const f = col.filter(n => n.type === 'fight' && n.trait === WRECKFIELDS.from); if (f.length && w.next() < WRECKFIELDS.perColumn) f[w.int(0, f.length - 1)].trait = 'wreckfield'; }
   return cols;
 }
 
