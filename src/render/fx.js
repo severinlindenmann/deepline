@@ -100,6 +100,11 @@ export function makeFx() {
       case 'latch': burst(e.x, e.y, 8, GOLD, 40, 0.4, 1, 1); rings.push({ x: e.x, y: e.y, r: 3, v: 60, life: 0.4, max: 0.4, c: K.gold2 }); break; // a Hook grabs on
       case 'boarded': burst(e.x, e.y, 14, GOLD.concat(FIRE.slice(1)), 55, 0.5, 1, 1); break;
       case 'smelt': texts.push({ x: e.x, y: e.y - 26, s: '+' + e.n + ' alloy', c: K.cyan3, life: 1.1, max: 1.1 }); break;
+      // Scrapper (PER-341): scrap brought in, a Salvager cutting, a mine going off, a Flare burning out
+      case 'scrap': texts.push({ x: e.x, y: e.y - 10, s: '+' + e.n + ' scrap', c: K.gold2, life: 1.0, max: 1.0 }); if (e.from === 'crane') burst(e.x, e.y, 6, GOLD, 30, 0.4, 1, 1); break;
+      case 'salvage': burst(e.x, e.y, 5, GOLD.concat(FIRE.slice(1)), 35, 0.3, 1, 1); break;
+      case 'mine': flash = Math.max(flash, 0.06); rings.push({ x: e.x, y: e.y, r: 3, v: e.r * 4, life: 0.25, max: 0.25, c: K.fire3 }); burst(e.x, e.y, 16, FIRE, 70, 0.5, 1, 1); break;
+      case 'fizzle': burst(e.x, e.y, 6, FIRE.slice(1), 20, 0.5, 1, 1); break;
     }
   }
 

@@ -28,6 +28,7 @@ export function autoThink(s, api) {
     }
   }
   if (A.merge && api.options(s).length) api.merge(s);
+  if (A.merge && api.craftBlocked && api.craftBlocked(s, 'rebuild') === '') api.apply(s, { type: 'craft', id: 'rebuild' }); // Scrapper (PER-341): a wreck near home becomes a ship
   if (A.attack && s.t >= (P.manualUntil || 0)) {
     const o = P.order, near = s.units.filter(u => u.side === 1 && u.kind === 'drone' && dist(u, mother) < 130).length;
     const home = { x: mother.x + 40, y: mother.y }, elites = s.units.some(u => u.side === 1 && u.elite);

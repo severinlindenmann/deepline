@@ -103,7 +103,7 @@ def test_a_card_changes_the_next_duel(g):
     g.js('() => { const r = window.__dl.run(); r.cards = ["cache", "miner"]; }')
     g.page.click('.mcol.now .node:not([disabled]) >> nth=0')
     s = g.state()
-    assert s['ore'] == 110 and s['miners'] == 4, s   # 50 start ore + 60 cache, 2 miners + 2 extra
+    assert s['ore'] == 140 and s['miners'] == 4, s   # 50 start ore + 60 cache + 30 Ore set bonus (2 Ore cards, PER-323), 2 miners + 2 extra
 
 
 def test_lost_duel_ends_the_run(g):

@@ -21,6 +21,9 @@ export const NODE_TYPES = {
   boss:    { label: 'Act boss',    text: 'The hive heart.' },
 };
 
+// Wreckfields (PER-341): laid over a finished map with their own seeded generator, so the rest of every map stays as it was: in each fight column
+// with a Quiet sector, one Quiet sector becomes a Wreckfield with this chance (a Wreckfield plays like a Quiet sector, plus wrecks and a few guards).
+export const WRECKFIELDS = { perColumn: 0.6, from: 'quiet' };
 export const UNKNOWN_ODDS = { fight: 4, event: 3.5, elite: 1, shop: 1, dock: 1 };
 
 // Weights of node types in the middle columns (shop, dock and elite only from the third column; each at most once per column).
@@ -33,7 +36,7 @@ export const SHOP = { price: { common: 70, rare: 120, legendary: 200 }, partDisc
 export const DOCK = { fighters: 4, crystal: 1 };
 
 // Events: choices with a price. fx keys: ore, crystal and any ship kind (fighter, heavy, elite, ...: added, negative = paid),
-// card ('common'|'rare'|'any' = a free card), cardLose (give up your newest card), part ('hull'|'laser'|'field': one free level),
+// card ('common'|'rare'|'any' = a free card), relic (true = a free relic, PER-323), cardLose (give up your newest card), part ('hull'|'laser'|'field': one free level),
 // next (the next fight only: hiveHp +share of hive health, k +difficulty tier = "the hive jumps ahead", mods = duel modifiers like cards).
 // Every event has a picture (src/ui/eventart.js, by id) and 2 to 3 choices; the text of a choice says its whole effect.
 export const EVENTS = [
@@ -80,6 +83,10 @@ export const EVENTS = [
     { label: 'Trade a card', text: 'Give up your newest card, get a rare card.', fx: { cardLose: 1, card: 'rare' } },
     { label: 'Copy its data', text: 'Next sector: Overdrive fills 40 % faster.', fx: { next: { mods: { odRate: 1.4 } } } },
     { label: 'Sell it', text: '+40 ore.', fx: { ore: 40 } } ] },
+  { id: 'vault', name: 'Sealed vault', text: 'A vault from before the hive hangs in the dark. Its lock still works, and something inside hums.', choices: [
+    { label: 'Cut it open', text: 'A relic, but the noise carries: next sector 20 % tougher.', fx: { relic: true, next: { hiveHp: 0.2 } } },
+    { label: 'Sell the lock', text: '+50 ore.', fx: { ore: 50 } },
+    { label: 'Leave it', text: 'Nothing happens.', fx: {} } ] },
   { id: 'rift', name: 'Ion rift', text: 'A rift crackles across the lane. Ships that fly through come out charged, and scorched.', choices: [
     { label: 'Fly through', text: 'Next sector: fighters hit 25 % harder, but the mothership has 25 % less hull.', fx: { next: { mods: { dmg: 1.25, motherHp: 0.75 } } } },
     { label: 'Go around', text: 'Pay 30 ore of fuel. Safe.', fx: { ore: -30 } } ] },

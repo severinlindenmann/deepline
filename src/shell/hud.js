@@ -1,7 +1,7 @@
 // HUD: top and bottom bar, build queue, toasts, hive hints; run log (telemetry).
 // Part of the game shell, split out of main.js (PER-347): shared state is S, functions other parts call are in A (src/shell/state.js).
 import { S, A } from './state.js';
-import { buildCost, summary, mergeOptions, shipOf } from '../sim/duel.js';
+import { buildCost, summary, mergeOptions, shipOf, craftBlocked } from '../sim/duel.js';
 import { TELEGRAPH, OVERDRIVE, TRAITS, FORMATIONS, SMELTER } from '../sim/data.js';
 import { kv } from '../kv.js';
 import { BOUNTIES } from '../sim/data.js';
@@ -17,6 +17,7 @@ function hud(force) {
   S.ui.lastHud = S.wall;
   put('ore', m.ore, 'textContent'); put('ore-flow', m.outFlow ? `+${m.outFlow.toFixed(1)}/s from outposts` : '', 'textContent'); put('crystal', m.crystal, 'textContent');
   $('alloy-box').hidden = m.alloy === null; if (m.alloy !== null) put('alloy', m.alloy, 'textContent');
+  $('scrap-box').hidden = m.scrap === null; if (m.scrap !== null) { put('scrap', m.scrap, 'textContent'); $('b-rebuild').classList.toggle('off', craftBlocked(S.sim, 'rebuild') !== ''); } // Scrapper (PER-341)
   put('fleet', `${m.fighters} · ${m.heavies} · ${m.elites}`, 'textContent');
   put('fl-n-fighter', m.fighters, 'textContent'); put('fl-n-heavy', m.heavies, 'textContent'); put('fl-n-elite', m.elites, 'textContent');
   put('miners', m.miners, 'textContent');
@@ -48,7 +49,7 @@ function hud(force) {
   { const mc = buildCost(S.sim, 'miner'); $('b-miner').classList.toggle('off', m.ore < mc); put('miner-cost', mc + ' ore', 'textContent'); }
   const mo = mergeOptions(S.sim);
   $('b-merge').classList.toggle('off', !mo.length);
-  put('merge-what', mo.length ? (mo[mo.length - 1].to === 'elite' ? (shipOf(S.sim).alloy ? `to Mk III, ${SMELTER.mk3} alloy` : 'to Mk III, 1 crystal') : mo[mo.length - 1].to === 'fighter' ? '3 Swarmlings to Mk I' : 'to Mk II') : shipOf(S.sim).main === 'swarmling' ? 'need 3 Swarmlings' : 'need 2 alike', 'textContent');
+  put('merge-what', mo.length ? (mo[mo.length - 1].to === 'elite' ? (shipOf(S.sim).alloy ? `to Mk III, ${shipOf(S.sim).mk3 || SMELTER.mk3} alloy` : 'to Mk III, 1 crystal') : mo[mo.length - 1].to === 'fighter' ? '3 Swarmlings to Mk I' : 'to Mk II') : shipOf(S.sim).main === 'swarmling' ? 'need 3 Swarmlings' : 'need 2 alike', 'textContent');
   const odPct = m.odLeft > 0 ? m.odLeft / m.odTotal * 100 : m.overdrive;
   $('od-ring').style.setProperty('--p', Math.round(odPct));
   const odLeftToFull = Math.ceil((OVERDRIVE.max - m.overdrive) / (OVERDRIVE.perSecond * (S.sim.mods.odRate || 1)));

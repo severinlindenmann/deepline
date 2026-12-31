@@ -39,7 +39,9 @@ def test_old_builder_then_fighters_plan_is_clearly_beaten(g):
     # the old plan: many miners first, then only fighters. Before PER-332 it won 80 % of standard runs and all rich ones. Measured on the old 3-column act (PER-320: the full map has more fights and more cards, a different yardstick).
     with_fix = rate(g, 'allMiner', "['standard', 'bulwark']", 20, mode='classic')
     without = rate(g, 'allMiner', "['standard', 'bulwark']", 20, '{ minerStep: 0 }', mode='classic')
-    assert without >= with_fix + 0.2, f'the miner cost step must cost the old plan at least 20 points: {without} -> {with_fix}'
+    # PER-323: the 30 cards with set bonuses lift every plan (this one mostly through Shield cards from the bulwark start), so the
+    # gap shrank from 70 -> 37 % to 62 -> 47 %; it must stay at least 15 points
+    assert without >= with_fix + 0.15, f'the miner cost step must cost the old plan at least 15 points: {without} -> {with_fix}'
     assert with_fix <= 0.65, with_fix
 
 

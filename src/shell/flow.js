@@ -2,15 +2,16 @@
 // Part of the game shell, split out of main.js (PER-347): shared state is S, functions other parts call are in A (src/shell/state.js).
 import { S, A } from './state.js';
 import { summary } from '../sim/duel.js';
-import { CARDS, TRAITS, NODE_TYPES, SHOP, OUTPOST, HEAT, MOTHERSHIPS, MOTHERSHIP_KEYS, COMBAT_KINDS } from '../sim/data.js';
+import { TRAITS, NODE_TYPES, SHOP, OUTPOST, HEAT, MOTHERSHIPS, MOTHERSHIP_KEYS, COMBAT_KINDS } from '../sim/data.js';
 import { RANKS, rankOf, sectorXp, lostXp, addXp, heatWon } from '../sim/pilot.js';
 import { bountyFor } from '../sim/run.js';
 import { nextText } from '../ui/bounty.js';
 import { newRun, chooseNode, duelSetup, finishDuel, availableNodes, currentNode, pressure, totalJumps, cleanGhost, ghostFor, buyCrystal, cardPrice, outpostNet, outpostFlow, motherOf } from '../sim/run.js';
 import { kv } from '../kv.js';
 import { spriteDataUrl } from '../render/sprites.js';
-import { planetUrl, drawRoutes, cardArt } from '../ui/look.js';
+import { planetUrl, drawRoutes } from '../ui/look.js';
 import { nodeCard } from '../ui/nodecard.js';
+import { cardButton, cardBar, relicOffer, cardChips } from '../ui/cardui.js';
 import { cap } from '../ui/keys.js';
 import { Q, $, put, sfx, savePilot, save, loadSave, newGame, setMode } from './core.js';
 // ---------- the run: title -> map -> duel -> hangar -> map ... -> boss ----------
@@ -29,7 +30,7 @@ function sendGhost() {
 }
 // A new run first asks for the mothership (PER-339), unless the address names one (?mother=bulwark) or the game starts at once (?play=1).
 S.shipMode = 'full';
-const NAMES = { fighter: 'Fighter', swarmling: 'Swarm x3', dart: 'Dart', anvil: 'Anvil', longbow: 'Longbow', mender: 'Mender', raider: 'Raider', hook: 'Hook', heavy: 'Mk II', elite: 'Mk III', miner: 'Miner' };
+const NAMES = { fighter: 'Fighter', swarmling: 'Swarm x3', dart: 'Dart', anvil: 'Anvil', longbow: 'Longbow', mender: 'Mender', raider: 'Raider', hook: 'Hook', salvager: 'Salvager', minelayer: 'Minelayer', flare: 'Flare', heavy: 'Mk II', elite: 'Mk III', miner: 'Miner' };
 // Motherships past the first four open with pilot rank (MOTHERSHIPS.rank). A named mothership in the address (?mother=, tests) and dev mode skip the lock.
 const rankNow = () => rankOf(S.pilot.xp).rank;
 const shipOpen = (id) => !(MOTHERSHIPS[id].rank > rankNow()) || Q.get('dev') === '1' || !!Q.get('mother') || S.dev;
@@ -93,7 +94,7 @@ function duelEnd() {
   }
   save(); enter();
 }
-const chips = (ids) => ids.map(id => { const c = CARDS.find(x => x.id === id); return `<i class="${c.rarity}" title="${c.text}">${c.name}</i>`; }).join('');
+const chips = (ids, relics = []) => cardChips(ids, relics);
 function nodeLabel(n) {
   const t = TRAITS[n.trait] || {};
   if (n.boss) return 'Act boss';
@@ -136,7 +137,7 @@ function renderMap() {
   const net = outpostNet(S.run);
   $('net-line').textContent = net.length ? `Outpost network: ${net.length} outpost${net.length === 1 ? '' : 's'}, ${Math.max(0, net.length - 1)} link${net.length === 2 ? '' : 's'}, ${outpostFlow(S.run).toFixed(1)} ore per second in every duel` : 'Take a sector and it becomes an outpost that sends you ore.';
   $('net').innerHTML = net.map((o, i) => `${i ? '<i class="nlink"></i>' : ''}<span class="nd">${o.name}<small>${OUTPOST[o.type].name} · ${o.flow.toFixed(1)}/s</small></span>`).join('');
-  $('map-cards').innerHTML = (S.run.cards.length ? '<span class="lbl" style="width:100%;text-align:center">Your cards</span>' : '') + chips(S.run.cards);
+  $('map-cards').innerHTML = (S.run.cards.length ? '<span class="lbl" style="width:100%;text-align:center">Your cards</span>' : '') + chips(S.run.cards, S.run.relics);
 }
 // Autopilot switch: a big ON / OFF state (PER-314), also on the phone button
 function autoState(m) {
@@ -162,12 +163,21 @@ function renderHangar() {
 }
 function renderRewards() {
   const shop = !!S.run.shop;
-  $('rewards').innerHTML = S.run.offer.map((id, i) => { const r = CARDS.find(c => c.id === id), sold = shop && (S.run.sold || []).includes(id); return `<button class="card ${r.rarity} ${sold ? 'sold' : ''}" data-r="${i}">${cardArt(id)}<b>${r.name}</b><span>${r.text}</span><small>${r.rarity.charAt(0).toUpperCase() + r.rarity.slice(1)}${shop ? ` · ${sold ? 'bought' : cardPrice(id) + ' ore'}` : ''}</small><kbd>${cap('card' + (i + 1))}</kbd></button>`; }).join('')
+  $('rewards').innerHTML = S.run.offer.map((id, i) => { const sold = shop && (S.run.sold || []).includes(id); return cardButton(S.run, id, i, { shop, sold, price: shop ? (sold ? 'bought' : cardPrice(id) + ' ore') : '' }); }).join('')
     + (shop ? `<button class="act" id="shop-crystal"><b>Crystal</b><small>${SHOP.crystal} ore · up to ${SHOP.crystalMax} here</small></button>` : '')
     + (!S.run.offer.length ? '<p class="hg-explain">No card here. Spend your ore on ships and parts, then fly on.</p>' : '');
   for (const b of document.querySelectorAll('[data-r]')) b.onclick = () => A.chooseReward(+b.dataset.r);
+  for (const l of document.querySelectorAll('[data-lock]')) l.onclick = (e) => { e.stopPropagation(); A.cardLock(+l.dataset.lock); };
+  renderCardBar();
   const cb = $('shop-crystal'); if (cb) cb.onclick = () => { if (buyCrystal(S.run)) { sfx.play('upgrade'); A.hangarRefresh(); renderRewards(); save(); } else { sfx.play('nope'); A.nudge(null, cb); } };
   A.syncReward();
 }
 
-Object.assign(A, { hasApi, sendGhost, NAMES, lastMother, again, start, enter, startDuel, duelEnd, chips, renderMap, autoState, hangarStep, renderHangar, renderRewards });
+// PER-323: relics of an elite sector above the cards, reroll and lock below them
+function renderCardBar() {
+  $('hg-relics').innerHTML = relicOffer(S.run);
+  for (const b of document.querySelectorAll('[data-relic]')) b.onclick = () => A.relicPick(+b.dataset.relic);
+  $('hg-cardbar').innerHTML = cardBar(S.run);
+  const rr = $('hg-reroll'); if (rr) rr.onclick = () => A.cardReroll();
+}
+Object.assign(A, { renderCardBar, hasApi, sendGhost, NAMES, lastMother, again, start, enter, startDuel, duelEnd, chips, renderMap, autoState, hangarStep, renderHangar, renderRewards });
