@@ -12,7 +12,7 @@ import re, urllib.parse, argparse, functools, http.server, importlib.util, json,
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 BRAVE = os.environ.get('DL_BROWSER', '/Applications/Brave Browser.app/Contents/MacOS/Brave Browser')
-OUT = pathlib.Path(os.environ.get('DL_OUT', '/Volumes/Scratch/Personal/deepline'))
+OUT = pathlib.Path(os.environ.get('DL_OUT') or ('/Volumes/Scratch/Personal/deepline' if sys.platform == 'darwin' else str(ROOT / 'tmp' / 'out')))  # PER-377: no /Volumes on an extra-power Mac
 ARGS = ['--use-mock-keychain', '--password-store=basic', '--disable-gpu-sandbox', '--disable-gpu', '--disable-dev-shm-usage', '--window-size=1280,800']
 
 
@@ -42,7 +42,16 @@ def serve(port=0):
 
 def browser(p, headed=False):
     guard()
-    return p.chromium.launch(executable_path=BRAVE, headless=not headed, args=ARGS)
+    eng = os.environ.get('DL_ENGINE', 'chromium')  # PER-377: chromium | firefox | webkit; on Linux (an extra-power Mac) Playwright's own build
+    if eng == 'chromium' and os.path.exists(BRAVE):
+        return p.chromium.launch(executable_path=BRAVE, headless=not headed, args=ARGS)
+    return getattr(p, eng).launch(headless=not headed, **({'args': [x for x in ARGS if 'keychain' not in x and 'password-store' not in x]} if eng == 'chromium' else {}))
+
+
+def local_only(fn):
+    """Mark a test that needs this Mac (real Brave, WebKit next to it, the publish app): skipped on a Linux extra-power Mac (PER-377)."""
+    fn.local_only = True
+    return fn
 
 
 class Game:
@@ -237,13 +246,74 @@ def e2e_parallel(a):
     return 1 if bad or passed != total else 0
 
 
+def e2e_remote(a):
+    """--remote N (PER-377): N shards, each an extra-power run, all at once; extra-power puts each on the least busy Mac (a waiting run counts as load), so both Macs
+    get work, and runs a shard here if no Mac answers. The plan travels in an env var (tmp/ is not copied). Output of the shards is merged like --jobs."""
+    import subprocess
+    from concurrent.futures import ThreadPoolExecutor
+    ep = os.environ.get('DL_EXTRA_POWER', '/Volumes/2TB_M2/Personal/.agents/skills/extra-power/extra-power')
+    pw = os.environ.get('DL_REMOTE_PLAYWRIGHT', 'playwright==1.64.1')  # the version whose browsers are installed on the Macs
+    t0 = time.time()
+    names = []
+    for f in sorted((ROOT / 'tests').glob('test_*.py')):
+        names += [f'{f.stem}.{m}' for m in re.findall(r'^def (test_\w+)', f.read_text(), re.M) if not a.k or a.k in m]
+    times = json.loads(TIMES.read_text()) if TIMES.exists() else {}
+    load, plan = [0.0] * a.remote, {}
+    for n in sorted(names, key=lambda n: -times.get(n, 2)):
+        j = load.index(min(load)); plan[n] = j; load[j] += times.get(n, 2)
+    engines = [e for e in (a.engines or os.environ.get('DL_ENGINE', 'chromium')).split(',') if e]  # PER-377: the QA matrix = the suite once per Playwright engine (chromium, firefox, webkit)
+    def one(job):
+        eng, i = job
+        cmd = ['bash', ep, 'run', '--name', f'dl-e2e-{eng}-{i}', '--ref', f'Deepline e2e {eng} shard {i}/{a.remote}', '--', 'env', 'DL_LIMIT_ACTIVE=1', f'DL_ENGINE={eng}', 'DL_PLAN=' + json.dumps(plan),
+               'uv', 'run', '--quiet', '--with', pw, 'python', 'tools/dl.py', 'e2e', '--shard', f'{i}/{a.remote}', '-v'] + (['-k', a.k] if a.k else []) + (['--bundle'] if a.bundle else [])
+        env = dict(os.environ)
+        if eng == 'firefox' and os.environ.get('DL_FIREFOX_SKIP', 'extra-power-battlepad.nb.severin.io'):  # PER-377: Firefox is installed on alcmb0004 only (1 Jan 2027: asked Management to add it on battlepad); extra-power skips the names in PICK_SKIP
+            env['PICK_SKIP'] = os.environ.get('DL_FIREFOX_SKIP', 'extra-power-battlepad.nb.severin.io')
+        for attempt in range(3):  # a Mac may switch off or restart mid-run (battlepad did, 1 Jan 2027): a shard that dies without its summary line runs again, and extra-power picks a Mac that answers
+            r = subprocess.run(cmd, capture_output=True, text=True, cwd=str(ROOT), env=env)
+            out = r.stdout + r.stderr
+            if ' passed in ' in out or attempt == 2: break
+            print(f'[{eng}] shard {i} died without a result (attempt {attempt + 1}): running it again', flush=True)
+        return eng, r.returncode, out
+    jobs = [(e, i) for e in engines for i in range(a.remote)]
+    with ThreadPoolExecutor(len(jobs)) as ex:
+        results = list(ex.map(one, jobs))
+    total = passed = bad = 0
+    took = {}
+    per = {}
+    for eng, rc, out in results:
+        bad += rc != 0
+        for line in out.splitlines():
+            m = re.match(r'PASS (\S+) \(([\d.]+) s\)', line)
+            if m and eng == engines[0]: took[m.group(1)] = float(m.group(2))
+            if line.startswith('FAIL') or line.startswith('     ') or 'Traceback' in line:
+                print(f'[{eng}] {line}')
+            if ' of ' in line and ' passed in ' in line:
+                x, y = line.split(' of ')[0], line.split(' of ')[1].split()[0]
+                passed += int(x); total += int(y)
+                q = per.setdefault(eng, [0, 0]); q[0] += int(x); q[1] += int(y)
+        if rc != 0 and not any(' passed in ' in l for l in out.splitlines()):
+            print(f'[{eng}] shard died: ' + ' | '.join(out.strip().splitlines()[-3:]))
+    if len(engines) > 1:
+        for eng, (x, y) in per.items(): print(f'MATRIX {eng}: {x} of {y} passed')
+    if took:
+        TIMES.parent.mkdir(exist_ok=True)
+        TIMES.write_text(json.dumps({**times, **took}, indent=0, sort_keys=True))
+    print(f'{passed} of {total} passed in {time.time() - t0:.1f} s ({a.remote} shards on extra power)')
+    return 1 if bad or passed != total else 0
+
+
 def cmd_e2e(a):
+    if a.remote and not a.shard:
+        return e2e_remote(a)  # the parent only starts the shards on the Macs
     from playwright.sync_api import sync_playwright
     if a.bundle:
         import subprocess
         if not a.shard:  # a shard child gets the build its parent made
             subprocess.run([sys.executable, str(ROOT / 'tools' / 'bundle.py'), str(ROOT / 'dist')], check=True)
         Game.PAGE = 'dist/index.html'
+    if a.remote and not a.shard:
+        return e2e_remote(a)
     if a.jobs > 1 and not a.shard:
         return e2e_parallel(a)
     tests = []
@@ -253,10 +323,12 @@ def cmd_e2e(a):
         spec.loader.exec_module(mod)
         for n in dir(mod):
             if n.startswith('test_') and (not a.k or a.k in n or a.k in f.stem):
+                if getattr(getattr(mod, n), 'local_only', False) and sys.platform != 'darwin': continue
+                if os.environ.get('DL_ENGINE', 'chromium') in getattr(getattr(mod, n), 'skip_engines', ()): continue
                 tests.append((f.stem, n, getattr(mod, n)))
     if a.shard:  # 'i/n': this process's part of the suite (PER-347): the plan of e2e_parallel, else every n-th test
         i, n_ = map(int, a.shard.split('/'))
-        plan = json.loads(PLAN.read_text()) if PLAN.exists() else {}
+        plan = json.loads(os.environ['DL_PLAN']) if os.environ.get('DL_PLAN') else json.loads(PLAN.read_text()) if PLAN.exists() else {}
         tests = [t for k, t in enumerate(tests) if plan.get(f'{t[0]}.{t[1]}', k % n_) == i]
     took = {}
     srv, base = serve()
@@ -333,7 +405,7 @@ def main():
     s.add_argument('--max', type=int, default=600); s.add_argument('--level', type=int, default=1); s.add_argument('--json', action='store_true'); s.add_argument('--ai', type=int, default=0, help='AI chip level the bot buys (whole runs)'); s.add_argument('--net', default='on', help='outposts: on (drill), relay, off'); s.add_argument('--run', action='store_true', help='whole runs (map, 3 duels, boss) instead of one duel')
     f = sp.add_parser('formations'); f.add_argument('--seeds', type=int, default=6); f.add_argument('--json', action='store_true')
     q = sp.add_parser('personas'); q.add_argument('--personas', default='main', help='comma list, main (all but ablations) or all'); q.add_argument('--scenarios', default='main'); q.add_argument('--seeds', default='1-10'); q.add_argument('--net', default='on'); q.add_argument('--tweak', default='', help='numbers of data.js to set for this run, e.g. ECON.minerStep=10;UNITS.fighter.cost=30'); q.add_argument('--json', action='store_true'); q.add_argument('--out', help='write the full result with every run as JSON')
-    e = sp.add_parser('e2e'); e.add_argument('-k'); e.add_argument('--headed', action='store_true'); e.add_argument('-v', '--verbose', action='store_true'); e.add_argument('--bundle', action='store_true', help='test the one-file build in dist/'); e.add_argument('--jobs', type=int, default=1, help='run the suite in N parallel browsers (PER-347)'); e.add_argument('--shard', help='i/n: run only every n-th test (used by --jobs)')
+    e = sp.add_parser('e2e'); e.add_argument('-k'); e.add_argument('--headed', action='store_true'); e.add_argument('-v', '--verbose', action='store_true'); e.add_argument('--bundle', action='store_true', help='test the one-file build in dist/'); e.add_argument('--jobs', type=int, default=1, help='run the suite in N parallel browsers (PER-347)'); e.add_argument('--shard', help='i/n: run only every n-th test (used by --jobs)'); e.add_argument('--engines', help='with --remote: comma list of chromium,firefox,webkit (the QA matrix); default chromium'); e.add_argument('--remote', type=int, default=0, help='N shards on the extra-power Macs at once, merged (PER-377)')
     h = sp.add_parser('sheet'); h.add_argument('out')
     h = sp.add_parser('shot'); h.add_argument('out'); h.add_argument('--w', type=int, default=1280); h.add_argument('--h', type=int, default=720)
     h.add_argument('--scale', type=float, default=1); h.add_argument('--query', default='')

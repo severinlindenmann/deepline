@@ -123,6 +123,8 @@ def test_frame_time_stays_low(g):
     assert p['frames'] > 30, p
     assert p['avgMs'] < 8, f'too slow: {p}'
 
+test_frame_time_stays_low.local_only = True  # frame time means nothing on a shared VM without a GPU (PER-377)
+
 
 @phone
 def test_phone_layout_shows_all_actions(g):
