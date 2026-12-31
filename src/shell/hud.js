@@ -8,7 +8,7 @@ import { BOUNTIES } from '../sim/data.js';
 import { bountyState } from '../sim/run.js';
 import { bountyHud, nextText } from '../ui/bounty.js';
 import { cap } from '../ui/keys.js';
-import { currentObjective, OBJECTIVES, touchText } from '../ui/tutorial.js';
+import { currentObjective, OBJECTIVES, keyText } from '../ui/tutorial.js';
 import { Q, $, put, sfx, TOUCH } from './core.js';
 // ---------- HUD ----------
 function hud(force) {
@@ -64,7 +64,7 @@ function hud(force) {
   syncQueue();
   const tut = S.run && S.run.jump === 0 && !Q.get('bot');
   const o = tut || !S.run ? currentObjective(m, S.ui) : null;
-  const html = o ? (TOUCH ? touchText(o.text) : o.text) : tut ? 'Outpost clear.' : sectorText(m);
+  const html = o ? keyText(o.text, TOUCH) : tut ? 'Outpost clear.' : sectorText(m);
   if (html !== S.ui.shownObjective) { S.ui.shownObjective = html; $('obj-text').innerHTML = html; $('objective').classList.remove('pop'); void $('objective').offsetWidth; $('objective').classList.add('pop'); }
   put('obj-list', OBJECTIVES.filter(x => S.ui.seen.has(x.id)).map(x => `<li class="${S.ui.done.has(x.id) ? 'done' : x === o ? 'now' : ''}"></li>`).join(''));
   { const b = S.sim.bounty && BOUNTIES.find(x => x.id === S.sim.bounty.id), nx = S.run && !S.sim.level.boss ? nextText(S.run) : [];

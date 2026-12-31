@@ -167,3 +167,16 @@ def test_tutorial_says_tap_on_touch_screens(g):
     for text in out:
         assert 'Press' not in text, text
     assert 'Tap <b>Fighter</b>' in out[0] and 'Tap <b>Merge</b>' in out[1]
+
+
+def test_tutorial_keys_come_from_the_key_list(g):
+    """PER-358: tutorial key hints are the real bindings (PER-345), so a rebound key shows in the objective."""
+    g.open('play=1')
+    if '/dist/' in g.page.url:
+        return  # the one-file build has no separate modules to import
+    out = g.js("""async () => { const t = await import('./src/ui/tutorial.js'), k = await import('./src/ui/keys.js');
+      const a = t.OBJECTIVES.map(o => t.keyText(o.text)); k.setBinding('fighter', 'g'); const b = t.keyText(t.OBJECTIVES[0].text); k.setBinding('fighter', null);
+      return { a, b }; }""")
+    assert 'Press <b>F</b>' in out['a'][0] and 'Press <b>M</b>' in out['a'][1] and 'Press <b>Space</b>' in ' '.join(out['a'])
+    assert 'Press <b>G</b>' in out['b']
+    assert not any('{' in t for t in out['a']), out['a']
