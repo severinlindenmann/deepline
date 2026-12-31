@@ -1,5 +1,5 @@
 """Deepline QA matrix (PER-357): browser x viewport x scenario, scripts do the clicking, detectors fail the run.
-Run through the limiter (ARCHITECTURE.md):  sh tools/qa.sh [quick|full|nightly] [--browsers brave,webkit,firefox,chrome] [--viewports a,b] [-k scenario] [--out FILE.json]
+Run through the limiter (ARCHITECTURE.md):  sh tools/qa.sh [quick|full|nightly] [--browsers brave,chromium,webkit,firefox,chrome] [--remote] [--viewports a,b] [-k scenario] [--out FILE.json]
 Detectors (every scenario): console errors and warnings, page errors, unhandled rejections, failed requests (>=400, failed), frames over 50 ms
 (share of frames), NaN / undefined / Infinity text, text or controls outside the viewport, blank canvas, JS heap growth.
 A failure prints the browser, viewport, scenario, seed and the reason, so it reproduces: sh tools/qa.sh -k <scenario> --browsers <b> --viewports <v> --seed <n>."""
@@ -244,6 +244,7 @@ def launch(p, name):
     if name == 'chrome':
         if not pathlib.Path(CHROME).exists(): return None
         return p.chromium.launch(executable_path=CHROME, headless=False, args=dl.ARGS)
+    if name == 'chromium': return p.chromium.launch(headless=True, args=[a for a in dl.ARGS if 'keychain' not in a and 'password-store' not in a] + ['--js-flags=--expose-gc'])  # Playwright's own build: what an extra-power Mac runs (PER-377)
     if name == 'webkit': return p.webkit.launch()
     if name == 'firefox': return p.firefox.launch()
     raise SystemExit('unknown browser ' + name)

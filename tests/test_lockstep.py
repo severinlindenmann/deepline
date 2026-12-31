@@ -16,3 +16,6 @@ def test_same_hash_in_two_browsers(g):
     assert len(set(digests.values())) == 1, f'browsers disagree: {digests}'
     assert all(v['replayOk'] for v in ran.values()), f'replay from the command log differs: {ran}'
     assert next(iter(digests.values())) == GOLDEN, f'hash changed (rules changed?): {digests}'
+
+
+test_same_hash_in_two_browsers.local_only = True  # needs this Mac (Brave + WebKit side by side / the publish app): skipped on an extra-power Mac (PER-377)
