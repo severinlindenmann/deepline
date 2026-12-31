@@ -6,7 +6,7 @@ import { outpostNet, outpostFlow, pressure, totalJumps, partCost } from '../sim/
 import { fieldCost, fieldBlocked } from '../sim/duel.js';
 import { spriteDataUrl } from '../render/sprites.js';
 import { planetUrl, cardArt } from './look.js';
-import { cap, helpRows } from './keys.js';
+import { cap, capNote, helpRows } from './keys.js';
 
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -34,7 +34,7 @@ export function forecast(node, jump, heat = 0) {
   if (L.armor > 0) tips.push('Small guns lose to armour: merge into Mk II and Mk III.');
   if (el.violet > 0) tips.push('Violet shields soak shots: save Overdrive for the swarm, kill them near your repair field.');
   else if (el.amber > 0) tips.push('Amber drones are tough: focus fire with the Spear formation.');
-  if (h.waveStart >= 4 && !node.boss) tips.push('Big swarms: Ring formation protects the mothership, recall the miners (R).');
+  if (h.waveStart >= 4 && !node.boss) tips.push(`Big swarms: Ring formation protects the mothership, recall the miners${capNote('recall')}.`);
   if (!tips.length) tips.push('A light hive: build miners first, then fighters, then break the spines.');
   return { L, facts, foes, tips, trait: TRAITS[node.trait] || null };
 }

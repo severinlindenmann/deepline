@@ -41,3 +41,6 @@ def test_two_browsers_play_one_live_duel_to_the_end(g):
     assert r.returncode == 0, (r.stdout[-800:], r.stderr[-800:])
     out = json.loads([l for l in r.stdout.splitlines() if l.startswith('{')][-1])
     assert out['agree'] == [True, True] and out['hash'][0] == out['hash'][1] and out['winner'][0] == out['winner'][1], out
+
+
+test_two_browsers_play_one_live_duel_to_the_end.local_only = True  # needs this Mac (Brave + WebKit side by side / the publish app): skipped on an extra-power Mac (PER-377)

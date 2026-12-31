@@ -12,7 +12,7 @@ problems = []
 def run(tag, w, h, touch):
     with sync_playwright() as p:
         b = dl.browser(p)
-        ctx = b.new_context(viewport={'width': w, 'height': h}, has_touch=touch)
+        ctx = b.new_context(viewport={'width': w, 'height': h}, has_touch=touch, is_mobile=touch)
         pg = ctx.new_page(); g = dl.Game(pg, base, tag); g.open('hold=1&bot=smart&seed=3')
         n = [0]
         def snap(name, check=True):
@@ -25,28 +25,38 @@ def run(tag, w, h, touch):
         snap('title')
         if pg.locator('#hard').is_visible(): click('#hard'); snap('veteran-on'); click('#hard')
         pg.keyboard.press('Escape')
-        click('#start'); snap('map')
+        click('#start'); snap('ships')          # PER-339: the mothership choice
+        click('[data-ms=prospector]'); snap('map')
         for jump in range(3):
-            click('.mcol.now .node:not([disabled]) >> nth=0'); g.step(1)
-            snap(f'duel{jump+1}-start')
+            click('.mcol.now .node:not([disabled]) >> nth=0'); snap(f'map{jump+1}-card')   # PER-349: first click shows the planet card
+            if g.js('window.__dl.mode()') == 'map': click('.mcol.now .node.peek')
+            g.step(1); snap(f'duel{jump+1}-start')
             for bsel in ['#b-miner', '#b-fighter', '#b-fighter', '#b-fighter']:
                 click(bsel); g.step(3)
             click('[data-form=spear]'); g.step(2); snap(f'duel{jump+1}-formation-spear')
             click('#b-merge'); click('#b-od'); g.step(2); snap(f'duel{jump+1}-merge-overdrive')
             click('#b-auto' if touch else '#autobox [data-auto=build]'); g.step(20); snap(f'duel{jump+1}-autopilot')
-            if jump == 0 and not touch:
-                pg.keyboard.press('p'); snap('pause'); pg.keyboard.press('p')
+            if jump == 0:
+                if not touch:
+                    pg.keyboard.press('g'); snap('starmap', False); pg.keyboard.press('Escape')
+                    pg.keyboard.press('i'); snap('inventory', False); pg.keyboard.press('Escape')
+                    pg.keyboard.press('h'); snap('keys', False); pg.keyboard.press('Escape')
+                    pg.keyboard.press('p'); snap('pause', False); pg.keyboard.press('p')
+                else:
+                    click('#b-pause'); snap('pause', False); click('#resume')
             s = g.step(420)
             if s['phase'] != 'won':
                 g.js('window.__dl.finish()'); snap('run-lost'); print(tag, 'lost in duel', jump+1); return
             assert g.js('window.__dl.finish()') == 'hangar'
-            snap(f'hangar{jump+1}-fleet')
-            click('#hg-next'); snap(f'hangar{jump+1}-parts')
-            click('#hg-next'); snap(f'hangar{jump+1}-card')
-            click('[data-screen=hangar] [data-r] >> nth=0'); snap(f'map{jump+2}')
+            snap(f'hangar{jump+1}')
+            click('[data-screen=hangar] [data-r] >> nth=0'); snap(f'hangar{jump+1}-card-taken')
             if pg.locator('#hg-go').is_visible(): click('#hg-go')
-        click('.node.boss'); g.step(1); snap('boss-start')
-        s = g.step(450); snap('boss-end')
+            mode = g.js('window.__dl.mode()'); snap(f'after-hangar{jump+1}-{mode}')
+            if mode != 'map': print(tag, 'after hangar', mode); pg.keyboard.press('Escape')
+        click('.node.boss'); snap('boss-card')
+        if g.js('window.__dl.mode()') == 'map': click('.node.boss.peek')
+        g.step(1); snap('boss-start')
+        s = g.step(450); g.js('window.__dl.finish()'); pg.wait_for_timeout(1200); snap('run-end')
         print(tag, 'final', g.js('window.__dl.mode()'), s.get('phase'), 'errors', g.errors or 'none')
         if g.errors: problems.append(f'{tag}: errors {g.errors}')
         b.close()

@@ -139,11 +139,19 @@ def run(profile, cmd, timeout=None, slot=None):
     return rc
 
 
-# Pure node jobs (no browser) may run on the owner's spare MacBooks (extra power, Linux VMs) when one answers (PER-360).
-# 'extra' = a heavy node job (balance full/search/tune/sens), 'extra-test' = the sim unit tests. No Mac on: the local profile, with its slot.
-EXTRA = {'extra': 'full', 'extra-test': 'test'}
+# Work that may run on the owner's spare MacBooks (extra power, Linux VMs) when one answers (PER-360, PER-377).
+# Forced by name: 'extra' (balance full/search/tune/sens), 'extra-test' (sim unit tests), 'extra-smoke' (balance smoke on request),
+# 'extra-e2e' / 'extra-qa' (browser suites with Playwright's own Linux Chromium/Firefox/WebKit, shards on both Macs).
+# Automatic: the e2e suite (dl.py e2e) goes to a Mac whenever one answers; smoke goes only when the host is busy (load per core over DL_REMOTE_LOAD) or the heavy slot is taken.
+# Always local: 'browser' (real Brave/Chrome, interactive) and 'measure'. No Mac on, or --local, or EXTRA_POWER=off: the local profile with its slot.
+EXTRA = {'extra': 'full', 'extra-test': 'test', 'extra-smoke': 'smoke', 'extra-e2e': 'e2e', 'extra-qa': 'qa'}
+AUTO_ALWAYS = ('e2e',)  # only the dl.py e2e suite; a QA matrix may use real Chrome or devices, so it goes remote only when asked (extra-qa)
+AUTO_WHEN_BUSY = ('smoke',)  # the gate only prints; 'full' and 'test' stay local (they write baselines/files here, or take seconds)
+LOCAL_ONLY = ('browser', 'measure')
 EXTRA_POWER = os.environ.get('DL_EXTRA_POWER', '/Volumes/2TB_M2/Personal/.agents/skills/extra-power/extra-power')
 EXTRA_WORKERS = 4  # the VM shares its 10 processors with other jobs (one job per 2 processors)
+REMOTE_SHARDS = int(os.environ.get('DL_REMOTE_SHARDS', '4'))  # e2e shards at once on the Macs (extra-power spreads them: a Mac runs one job per 2 CPUs and 4 GB)
+REMOTE_LOAD = float(os.environ.get('DL_REMOTE_LOAD', '0.5'))  # host load average per core above which smoke/full/test go to a Mac
 
 
 def extra_on():
@@ -154,6 +162,48 @@ def extra_on():
         return False
 
 
+def slot_free():
+    """True when a heavy-job slot can be taken right now (no waiting)."""
+    LOCKS.mkdir(parents=True, exist_ok=True)
+    for i in range(SLOTS):
+        f = open(LOCKS / f'slot-{i}.lock', 'a+')
+        try:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB); fcntl.flock(f, fcntl.LOCK_UN); f.close(); return True
+        except OSError:
+            f.close()
+    return False
+
+
+def route(name, local=False, nested=False, on=None, load=None, free=None):
+    """The routing decision, pure (tested in test_limit.py): returns ('remote'|'local', why). on / load / free are callables or values for tests."""
+    val = lambda x, f: x() if callable(x) else (f() if x is None else x)
+    if local: return 'local', '--local'
+    if nested: return 'local', 'already inside a limited job'
+    if os.environ.get('EXTRA_POWER') == 'off': return 'local', 'EXTRA_POWER=off'
+    if name in LOCAL_ONLY: return 'local', 'needs this Mac (real Brave/Chrome, interactive)'
+    if name not in EXTRA and name not in AUTO_ALWAYS and name not in AUTO_WHEN_BUSY: return 'local', 'not a remote profile'
+    if not val(on, extra_on): return 'local', 'no extra-power Mac answers'
+    if name in EXTRA or name in AUTO_ALWAYS: return 'remote', 'a Mac answers'
+    ld = val(load, lambda: os.getloadavg()[0] / CORES)
+    if ld > REMOTE_LOAD: return 'remote', f'host load {ld:.2f} per core is over {REMOTE_LOAD}'
+    if not val(free, slot_free): return 'remote', 'the heavy slot is taken'
+    return 'local', 'host is quiet and the slot is free'
+
+
+def remote_command(base, cmd):
+    """The command as it runs on the Mac: e2e suites become N remote shards (the parent here only starts them and merges), the rest is sent as it is."""
+    if base == 'e2e' and 'dl.py' in ' '.join(cmd) and ' e2e' in ' '.join(cmd):
+        out, skip = [], False
+        for k, w in enumerate(cmd):
+            if skip: skip = False; continue
+            if w == '--jobs': skip = True; continue
+            out.append(w)
+        return out + ['--remote', str(REMOTE_SHARDS)], True  # True = the command itself starts the remote runs
+    pw = os.environ.get('DL_REMOTE_PLAYWRIGHT', 'playwright==1.64.1')  # the Macs have the browsers of this version only
+    cmd = [pw if w == 'playwright' and k and cmd[k - 1] == '--with' else w for k, w in enumerate(cmd)]
+    return ['bash', EXTRA_POWER, 'run', '--name', f'deepline-{base}', '--', 'env', 'DL_LIMIT_ACTIVE=1', f'DL_WORKERS={EXTRA_WORKERS}', f'DL_PROFILE={base}', *cmd], False
+
+
 def main(argv):
     if argv[:1] == ['--profiles']:
         for k, v in PROFILES.items(): print(k, v)
@@ -162,14 +212,19 @@ def main(argv):
         sys.exit(__doc__)
     i = argv.index('--'); head, cmd = argv[:i], argv[i + 1:]
     timeout = int(head[head.index('--timeout') + 1]) if '--timeout' in head else None
-    if head[0] in EXTRA:
-        local = EXTRA[head[0]]
-        if '--local' not in head and os.environ.get('DL_LIMIT_ACTIVE') != '1' and extra_on():
-            print(f'limit: {head[0]}: running on extra power (no local slot needed)', file=sys.stderr, flush=True)
-            remote = ['bash', EXTRA_POWER, 'run', '--name', 'deepline', '--', 'env', 'DL_LIMIT_ACTIVE=1', f'DL_WORKERS={EXTRA_WORKERS}', f'DL_PROFILE={head[0]}', *cmd]
-            return run(local, remote, timeout, False)
-        print(f'limit: {head[0]}: no extra-power Mac on, running here as {local}', file=sys.stderr, flush=True)
-        head[0] = local
+    name = head[0]
+    base = EXTRA.get(name, name)
+    if base in PROFILES and (name in EXTRA or name in AUTO_ALWAYS or name in AUTO_WHEN_BUSY or name in LOCAL_ONLY):
+        remote = None
+        where, why = route(name, local='--local' in head, nested=os.environ.get('DL_LIMIT_ACTIVE') == '1')
+        if where == 'remote':
+            remote, self_run = remote_command(base, cmd)
+            if name in AUTO_ALWAYS and not self_run: remote = None
+        if where == 'remote' and remote:
+            print(f'limit: {name}: on extra power ({why})' + (f', {REMOTE_SHARDS} shards' if self_run else ''), file=sys.stderr, flush=True)
+            return run(base, remote, timeout, False)  # for e2e the parent here only starts the shards and merges: no slot, no browser; the local caps still watch it
+        if name in EXTRA and where == 'local': print(f'limit: {name}: running here as {base} ({why})', file=sys.stderr, flush=True)
+        head[0] = base
     if head[0] not in PROFILES: sys.exit(f'limit: unknown profile {head[0]}; known: {", ".join(list(PROFILES) + list(EXTRA))}')
     return run(head[0], cmd, timeout, False if '--no-slot' in head else None)
 

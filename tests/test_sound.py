@@ -67,3 +67,6 @@ def test_sound_and_music_on_keep_frame_time_low(g):
     assert p['frames'] > 30, p
     assert p['avgMs'] < 8, f'too slow with sound: {p}'
     assert not errors, errors
+
+
+test_sound_and_music_on_keep_frame_time_low.local_only = True  # frame time means nothing on a shared VM without a GPU (PER-377)
