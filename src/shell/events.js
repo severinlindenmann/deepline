@@ -108,7 +108,7 @@ function hangarAct(what) {
 }
 function leave() { if (leaveHangar(S.run)) { save(); A.enter(); } }
 function runEnd(won) {
-  A.sendGhost();
+  A.hallSave(); A.sendGhost();
   const s = S.run.stats, box = won ? $('won-stats') : $('lost-stats');
   const last = S.run.history[S.run.history.length - 1];
   $(won ? 'won-fleet' : 'lost-fleet').innerHTML = fleetPicture(S.run.fleet, motherOf(S.run).look);
@@ -118,7 +118,8 @@ function runEnd(won) {
   if (!won) $('lost-tip').textContent = s.merged === 0 ? 'Merge early: one heavy fighter beats two small ones.' : s.lost > 8 ? 'Recall the miners (R) when a swarm comes near them. Press R again to send them back.' : 'Kill the hive harvesters first: fewer drones later.';
   if (won) { const nx = Math.min(HEAT.length - 1, (S.run.heat || 0) + 1), can = nx > (S.run.heat || 0) && nx <= heatAvailable(S.pilot, HEAT.length); $('won-harder').hidden = !can; $('won-harder').textContent = can ? `Again, harder: ${HEAT[nx].name}` : ''; if (can) $('won-hard-text').textContent = HEAT[nx].text; $('won-hard-text').hidden = !can; }
   if (won) $('won-cards').innerHTML = A.chips(S.run.cards, S.run.relics); else $('lost-sub').textContent = `Lost in ${last ? last.name : 'the dark'} · jump ${S.run.jump + 1} of ${totalJumps(S.run)}`;
-  if (!won) { const snap = S.retrySnap && JSON.parse(S.retrySnap); $('lost-retry').hidden = !(snap && snap.jump === 0); }
+  if (!won) { const snap = S.retrySnap && JSON.parse(S.retrySnap); $('lost-retry').hidden = !(snap && snap.jump === 0) || !!(S.run.daily && S.run.daily.counts); } // the daily's first try has no retry
+  A.shareShow(won ? 'won-share' : 'lost-share');
   setMode(won ? 'runwon' : 'runlost');
 }
 $('lost-retry').onclick = () => { if (!S.retrySnap) return; S.run = migrateRun(JSON.parse(S.retrySnap)); save(); A.enter(); };

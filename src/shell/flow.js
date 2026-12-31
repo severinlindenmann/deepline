@@ -18,15 +18,15 @@ import { Q, $, put, sfx, savePilot, save, loadSave, newGame, setMode } from './c
 // Ghost fleets (PER-295): at the end of a run the final fleet goes to the server; a new run asks for another player's fleet.
 const hasApi = () => kv.where === 'server' || !!window.DEEPLINE_VERSION; // the released app has api/ghost; the dev server does not
 function pid() { let p = kv.get('deepline.pid'); if (!p) { p = Array.from({ length: 12 }, () => 'abcdefghjkmnpqrstuvwxyz23456789'[(Math.random() * 31) | 0]).join(''); kv.set('deepline.pid', p); } return p; }
-async function fetchGhost() {
+async function fetchGhost(day) {
   if (!hasApi() || Q.get('ghost') === 'off') return null;
-  try { const r = await fetch('api/ghost?pid=' + pid(), { cache: 'no-store' }); const j = await r.json(); return cleanGhost(j.ghost); } catch (e) { return null; }
+  try { const r = await fetch('api/ghost?pid=' + pid() + (day ? '&day=' + day : ''), { cache: 'no-store' }); const j = await r.json(); return cleanGhost(j.ghost); } catch (e) { return null; }
 }
 function sendGhost() {
   if (!hasApi() || S.run.dev || S.run.ghostSent || Q.get('bot')) return;
-  const f = S.run.fleet; if (!COMBAT_KINDS.some(k => f[k] > 0)) return;
-  S.run.ghostSent = true; save();
-  fetch('api/ghost', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pid: pid(), name: rankOf(S.pilot.xp).name, rank: rankOf(S.pilot.xp).rank, jump: S.run.jump, won: S.run.phase === 'won', fleet: f }) }).catch(() => {});
+  const best = A.bestRun && A.bestRun(), f = best ? best.fleet : S.run.fleet; if (!COMBAT_KINDS.some(k => f[k] > 0)) return;
+  S.run.ghostSent = true; save(); // PER-326: your best fleet of the Hall of fleets goes out as your ghost
+  fetch('api/ghost', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pid: pid(), name: rankOf(S.pilot.xp).name, rank: rankOf(S.pilot.xp).rank, jump: best ? best.jump : S.run.jump, won: best ? best.won : S.run.phase === 'won', fleet: f }) }).catch(() => {});
 }
 // A new run first asks for the mothership (PER-339), unless the address names one (?mother=bulwark) or the game starts at once (?play=1).
 S.shipMode = 'full';
@@ -56,11 +56,13 @@ function start(resume, runMode, mother) {
   const rank = rankOf(S.pilot.xp).rank, m = runMode || Q.get('mode') || 'full';
   S.run = resume ? loadSave() : newRun(seed, rank, S.heatSel, S.mutSel, m, mother, S.pilot.lab);
   if (!S.run) S.run = newRun(seed, rank, S.heatSel, S.mutSel, m, mother, S.pilot.lab);
-  if (!('ghost' in S.run)) {
-    S.run.ghost = Q.get('fakeghost') ? cleanGhost({ name: 'Test pilot', rank: 1, fleet: { fighter: 4, heavy: 1, elite: 0 } }) : null;
-    if (!S.run.ghost && !Q.get('fakeghost')) { const mine = S.run; fetchGhost().then(g => { if (g && S.run === mine && !mine.ghost) { mine.ghost = g; save(); } }); }
-  }
-  save(); enter();
+  meetGhost(); save(); enter();
+}
+// A new run asks the server for a rival's fleet; the daily run asks for a fleet flown the same day (PER-326)
+function meetGhost() {
+  if ('ghost' in S.run) return;
+  S.run.ghost = Q.get('fakeghost') ? cleanGhost({ name: 'Test pilot', rank: 1, fleet: { fighter: 4, heavy: 1, elite: 0 } }) : null;
+  if (!S.run.ghost && !Q.get('fakeghost')) { const mine = S.run; fetchGhost(mine.daily && mine.daily.day).then(g => { if (g && S.run === mine && !mine.ghost) { mine.ghost = g; save(); } }); }
 }
 function enter() {
   if (S.run.phase === 'map') {
@@ -187,4 +189,4 @@ function renderCardBar() {
   $('hg-cardbar').innerHTML = cardBar(S.run);
   const rr = $('hg-reroll'); if (rr) rr.onclick = () => A.cardReroll();
 }
-Object.assign(A, { renderCardBar, hasApi, sendGhost, NAMES, lastMother, again, start, enter, startDuel, duelEnd, chips, renderMap, autoState, hangarStep, renderHangar, renderRewards });
+Object.assign(A, { renderCardBar, hasApi, pid, meetGhost, sendGhost, NAMES, lastMother, again, start, enter, startDuel, duelEnd, chips, renderMap, autoState, hangarStep, renderHangar, renderRewards });

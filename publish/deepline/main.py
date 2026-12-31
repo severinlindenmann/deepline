@@ -19,15 +19,17 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from store import open_store, GhostStore
+from store import open_store, GhostStore, DailyStore
 from duel import Duels
 
 STATIC = Path(os.environ.get("STATIC_DIR") or Path(__file__).resolve().parent / "static")  # STATIC_DIR: tests serve a fresh build
 STORE = open_store(os.environ.get("DATA_DIR", ".data"))
 GHOSTS = GhostStore(os.environ.get("DATA_DIR", ".data"))
+DAILY = DailyStore(os.environ.get("DATA_DIR", ".data"))  # daily run board (PER-326)
 DUELS = Duels()  # live 1v1 duels (PER-309), in memory only
 PID = re.compile(r"^[a-z0-9]{8,40}$")
 KEY = re.compile(r"^deepline\.[a-z0-9_.-]{1,40}$")
+DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 VER = re.compile(r"^/versions/(v\d{1,4})/(index\.html)?$")
 
 
@@ -65,6 +67,31 @@ def clean_ghost(d) -> dict | None:
     return {"pid": pid, "name": name, "rank": rank, "jump": jump, "won": bool(d.get("won")), "fleet": fleet}
 
 
+def clean_daily(d) -> dict | None:
+    """A daily run result (PER-326): the ghost fields (an empty fleet is allowed here) plus the day, sectors, total and time."""
+    if not isinstance(d, dict) or not isinstance(d.get("fleet"), dict):
+        return None
+    g = clean_ghost({**d, "fleet": {**d["fleet"], "fighter": 1}})  # same checks; the real fleet is set below
+    try:
+        g and g.update(fleet={k: max(0, min(30, int(d["fleet"].get(k, 0)))) for k in ("fighter", "heavy", "elite")})
+        day = str(d["day"])
+        sectors = max(0, min(9, int(d.get("sectors", 0))))
+        total = max(1, min(9, int(d.get("total", 7))))
+        time = max(0, min(36000, int(d.get("time", 0))))
+    except (KeyError, TypeError, ValueError):
+        return None
+    if not g or not DAY.match(day):
+        return None
+    return {**g, "day": day, "sectors": sectors, "total": total, "time": time}
+
+
+def board(day: str, pid: str) -> dict:
+    rows = sorted(DAILY.day(day), key=lambda r: (-r["won"], -r["sectors"], r["time"]))
+    mine = next((i + 1 for i, r in enumerate(rows) if r["pid"] == pid), 0)
+    keys = ("name", "rank", "won", "sectors", "total", "time", "fleet")
+    return {"day": day, "count": len(rows), "mine": mine, "board": [{**{k: r[k] for k in keys}, "you": r["pid"] == pid} for r in rows[:20]]}
+
+
 class App(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
@@ -90,10 +117,19 @@ class App(BaseHTTPRequestHandler):
         if path.endswith("/api/ghost"):
             q = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
             pid = (q.get("pid") or [""])[0]
-            others = [g for g in GHOSTS.all() if g["pid"] != pid]
+            day = (q.get("day") or [""])[0]
+            # the daily run meets a fleet of another pilot who flew the same day (first tries); else any saved ghost
+            daily = [g for g in DAILY.day(day) if g["pid"] != pid and sum(g["fleet"].values()) > 0] if DAY.match(day) else []
+            others = daily or [g for g in GHOSTS.all() if g["pid"] != pid]
             g = random.choice(others) if others else None
             body = json.dumps({"ghost": g and {k: g[k] for k in ("name", "rank", "jump", "won", "fleet")}, "count": len(others)})
             return self.send(200, body.encode(), "application/json", {"Cache-Control": "no-store"})
+        if path.endswith("/api/daily"):
+            q = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+            day = (q.get("day") or [""])[0]
+            if not DAY.match(day):
+                return self.json({"error": "bad day"}, 400)
+            return self.json(board(day, (q.get("pid") or [""])[0]))
         if path.endswith("/api/duel/list"):
             return self.json({"open": DUELS.waiting()})
         if path.endswith("/api/kv"):
@@ -126,6 +162,17 @@ class App(BaseHTTPRequestHandler):
             what = p.rsplit("/", 1)[-1]
             out = DUELS.open(d.get("name")) if what == "open" else DUELS.join(d.get("room"), d.get("name")) if what == "join" else DUELS.sync(d) if what == "sync" else {"error": "not found"}
             return self.json(out, 400 if "error" in out else 200)
+        if p.endswith("/api/daily"):
+            length = int(self.headers.get("Content-Length") or 0)
+            if length > 4000:
+                return self.send(413, b"too large")
+            try:
+                r = clean_daily(json.loads(self.rfile.read(length) or b"{}"))
+            except ValueError:
+                r = None
+            if not r:
+                return self.json({"error": "bad result"}, 400)
+            return self.json({"kept": DAILY.put(r), **board(r["day"], r["pid"])})
         if urllib.parse.urlsplit(self.path).path.endswith("/api/ghost"):
             length = int(self.headers.get("Content-Length") or 0)
             if length > 4000:

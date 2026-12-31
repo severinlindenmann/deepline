@@ -57,5 +57,38 @@ class GhostStore:
             tmp.replace(self.file)
 
 
+class DailyStore:
+    """Daily runs (PER-326): the first try of each browser (pid) per day, one JSON list in DATA_DIR/daily.json.
+    A second result of the same pid and day is not kept (first try counts); only the newest KEEP_DAYS days stay."""
+    KEEP_DAYS = 14
+
+    def __init__(self, folder: str):
+        Path(folder).mkdir(parents=True, exist_ok=True)
+        self.file = Path(folder) / "daily.json"
+        self.lock = threading.Lock()
+
+    def all(self) -> list:
+        try:
+            d = json.loads(self.file.read_text())
+            return d if isinstance(d, list) else []
+        except (FileNotFoundError, json.JSONDecodeError):
+            return []
+
+    def day(self, day: str) -> list:
+        return [x for x in self.all() if x.get("day") == day]
+
+    def put(self, r: dict) -> bool:
+        with self.lock:
+            d = self.all()
+            if any(x.get("pid") == r["pid"] and x.get("day") == r["day"] for x in d):
+                return False
+            days = sorted({x.get("day", "") for x in d} | {r["day"]})[-self.KEEP_DAYS:]
+            d = [x for x in d if x.get("day") in days] + [r]
+            tmp = self.file.with_suffix(".tmp")
+            tmp.write_text(json.dumps(d))
+            tmp.replace(self.file)
+            return True
+
+
 def open_store(folder: str) -> Store:
     return Store(folder)
