@@ -39,10 +39,10 @@ export function aiThink(s, api) {
   if (opts.length) {
     const w = s.mods.aiMerge || 0;
     if (w >= 1 || (w > 0 && (P.aiMergeN = (P.aiMergeN || 0) + 1) % 2 === 0)) { if (api.merge(s)) say(s, 'Merged two ships'); }
-    else if (s.t >= (P.aiHintAt || 0)) { P.aiHintAt = s.t + AI.hintEvery; P.hint = { text: mergeHint(opts[opts.length - 1]), until: s.t + 8 }; s.events.push({ type: 'ai', t: s.t, text: P.hint.text, hint: true }); }
+    else if (s.t >= (P.aiHintAt || 0)) { P.aiHintAt = s.t + AI.hintEvery; P.hint = { text: mergeHint(opts[opts.length - 1], s.evo), until: s.t + 8 }; s.events.push({ type: 'ai', t: s.t, text: P.hint.text, hint: true }); }
   }
 }
 function say(s, text) { s.player.aiActs = (s.player.aiActs || 0) + 1; s.events.push({ type: 'ai', t: s.t, text }); }
 
 // The hint names the ships (PER-322): 2 Mk I → Swarmer, 2 Lancer + crystal → Lancer III.
-const mergeHint = (m) => `Merge ready: ${m.n || 2} ${MARK[m.from] || m.from}${m.crystal ? ' + crystal' : ''} → ${MARK[m.to] || m.to} (M)`;
+const mergeHint = (m, evo = {}) => `Merge ready: ${m.n || 2} ${MARK[m.from] || m.from}${m.crystal ? " + crystal" : ""} → ${MARK[evo[m.to] || m.to] || m.to} (M)`; // names the evolution when a card or part makes one (PER-322)

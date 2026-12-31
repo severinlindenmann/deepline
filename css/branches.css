@@ -38,6 +38,7 @@
 @media (max-width: 560px) {
   .hg-acts { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; } /* Merge | Build | the three branches as icons, one row */
   .hg-acts #hg-branch { grid-column: auto; display: flex; gap: 3px; margin: 0; }
+  .hg-acts #hg-merge, .hg-acts #hg-build { grid-template-columns: 18px 1fr auto; column-gap: 5px; padding: 4px 6px; } .hg-acts #hg-merge img, .hg-acts #hg-build img { width: 18px; } .hg-acts #hg-merge b, .hg-acts #hg-build b { font-size: 14px; white-space: nowrap; }
   .hg-branch .hb { display: flex; align-items: center; justify-content: center; padding: 2px; min-width: 34px; min-height: 38px; }
   .hg-branch .hb img { height: 22px; width: 30px; object-fit: contain; }
   .hg-branch .hb b, .hg-branch .hb small, .hg-branch .hb .evos, .hg-branch .hb em { display: none; } /* the name is the tooltip; the Merge button names the branch */
