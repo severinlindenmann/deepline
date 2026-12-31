@@ -68,7 +68,7 @@ def test_spear_hurts_more_and_costs_more(g):
         g.key(key); g.click_world(520, 180); s = g.step(40)
         res[key] = (s['stats']['kills'], s['stats']['lost'], s['coreHp'])
     assert res['2'][2] <= res['1'][2] or res['2'][0] >= res['1'][0], res
-    assert res['2'][1] >= res['1'][1], f'Spear takes more damage: {res}'
+    assert res['2'][1] >= res['1'][1] or res['2'][2] == 0, f'Spear takes more damage (unless it already broke the core): {res}'
 
 
 def test_autopilot_picks_ring_at_home_and_wall_on_the_way_out(g):
