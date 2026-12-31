@@ -44,6 +44,20 @@ All of them in one command: `sh tools/check.sh [browsers]`. Size and token numbe
 3. `sh tools/nodetest.sh` : node tests of the sim, no browser (`tests/node/*.mjs`), parallel, 2.5 s. `rules.mjs` checks the project rules (sim pure, layers, no shell cycles). `golden.mjs` replays 4 whole-run duels + 1 autopilot duel and checks the digest pinned as `GOLDEN` in `tests/test_lockstep.py`; it must stay equal in every refactor (change it only when the rules change on purpose).
 4. Whole browser suite: `uv run --with playwright python tools/dl.py e2e --jobs 4` runs it in 4 parallel browsers, shards balanced by the test times of the last run (`tmp/e2e-times.json`): about 50 s instead of about 180 s one after the other (125 tests, 31 Dec, busy machine).
 
+## Limits for workers and browsers (PER-360)
+BATTLEBOX also runs orch and other helpers, so no Deepline job may use the whole machine. **Never start workers or browsers by hand: always through `tools/limit.sh <profile> -- <command>`** (`tools/limit.py`). `dl.browser()` refuses to start outside it (`DL_ALLOW_UNLIMITED=1` only for a person at the keyboard).
+| Profile | Used by | Workers | Brave | Total RAM / per process | Time | Slot |
+|---|---|---|---|---|---|---|
+| `test` | `tools/nodetest.sh` | cores/4 | 0 | 6 GB / 2 GB | 10 min | no |
+| `smoke` | `balance.sh smoke`, `repro` | cores/4 | 0 | 6 GB / 2 GB | 20 min | yes |
+| `full` | `balance.sh full/compare/sens/search/tune` | cores/2 | 0 | 10 GB / 2 GB | 3 h | yes |
+| `e2e` | `tools/e2e.sh`, `check.sh`, QA suite | 2 | max 2 | 6 GB / 1.5 GB | 30 min | yes |
+| `browser` | one-off `dl.py shot`, playtest, gifs ... | 1 | 1 | 4 GB / 1.5 GB | 30 min | yes |
+- Every job runs niced (`nice 15`, `taskpolicy -b`), in its own process group. A watchdog samples the process tree every second and kills a process over its RSS cap, the whole job over the total cap, the process-count cap or the time. The group is killed on exit, Ctrl-C and SIGTERM, so no python or Brave stays behind. Peak procs, RSS, CPU and Brave count print as a `LIMIT ...` line (also in `/Volumes/Scratch/Personal/deepline-locks/stats.jsonl`): put it on the ticket.
+- Host-wide: 2 heavy slots across all tickets (`DL_SLOTS`, fcntl locks in `/Volumes/Scratch/Personal/deepline-locks`; a dead job frees its slot by itself). A job without a free slot waits and says who holds one. Inside a limited job a nested `limit.sh` takes no second slot and keeps the outer caps.
+- `tools/reap.sh` (runs at the start of every limited job; `--dry` only lists) kills Deepline orphans older than 30 minutes: headless Brave with the mock-keychain flag, python/node processes of a Deepline checkout whose parent is gone. Nothing else.
+- Balance workers come from `DL_WORKERS` (without it 2), `check.sh` and `e2e.sh` never start more than 2 browsers. `python3 tools/test_limit.py` tests the limiter (part of `check.sh`).
+
 ## Habits that keep tickets cheap
 - Numbers: `python3 tools/magic_numbers.py [file]` lists numbers in sim code that are not in `src/sim/data/` (410 on 31 Dec 2026). When your ticket changes such a line, move its number into a data table (golden trace and balance baseline must stay identical); never move them all at once.
 - Read `tools/api.py` output and this page first; open only the file you change.
