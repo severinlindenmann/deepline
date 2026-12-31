@@ -103,25 +103,25 @@ The Scrapper (`MOTHERSHIPS.scrapper`, pilot rank 5, the new rank Ace): every shi
 crane lifts wrecks within 70 px by itself, Salvagers fetch the rest; scrap pays for crafting (`CRAFT`: Scrap press 1 scrap + 1 ore to 1 alloy, Wreck rebuild
 3 scrap in a duel, Armour plating 4 alloy and Overclock 3 scrap + 2 alloy once per run in the hangar). Mk III costs 3 alloy instead of a crystal. Weakness: no fights,
 no scrap; miners carry 90 %. Minelayer (`MINES`: a mine every 5 s, 20 damage in 26 px, at most 5 out) for Scrapper and Bulwark; Flare (a 10 s decoy that
-lures flying hive ships, no loss when it burns out) for Prospector, Carrier and Corsair. Trait `wreckfield`: 9 old wrecks of 3 scrap, fewer rocks, 3 guards.
-Persona `crafter` (Scrapper), scenario `wreckRoad`; crafter is in the smoke and factions plans with the band 25 to 70 %.
+lures flying hive ships, no loss when it burns out) for Prospector, Carrier and Corsair. Trait `wreckfield`: plays like a Quiet sector (17 rocks, weak hive)
+plus 9 old wrecks of 3 scrap and 3 guards. Persona `crafter` (Scrapper), scenario `wreckRoad`; crafter is in the smoke and factions plans, band 25 to 70 %.
 
 | Mothership | persona | seeds 1-40 | seeds 41-80 |
 |---|---|---|---|
-| Prospector | mixed | 70 % | 50 % |
-| Bulwark | defensive | 48 % | |
-| Carrier | aggressive | 43 % | |
-| Mind | mindIdle | 50 % | |
-| Corsair | pirate | 40 % | |
+| Prospector | mixed | 65 % | 55 % |
+| Bulwark | defensive | 50 % | |
+| Carrier | aggressive | 45 % | |
+| Mind | mindIdle | 53 % | |
+| Corsair | pirate | 38 % | |
 | Foundry | miner | 53 % | |
-| Scrapper | crafter | 40 % | 38 % |
+| Scrapper | crafter | 43 % | 35 % |
 
-What the numbers taught:
-- Putting `wreckfield` into the trait pool reshuffled every map: smart fell from 40 to 27 % and autopilot plus Overdrive rose to 43 % (above smart) in smoke, with no rule
-  changed. Wreckfields are now laid over a finished map with their own generator (`WRECKFIELDS.perColumn` 0.3, map.js), so every other node stays as it was:
-  smart 37 %, boost 33 %, all 21 targets in band. The old act has none.
-- Scrapper with miners at 80 %: 33 % (seeds 1-40); at 90 %: 40 and 38 %. The crane does most of the work (the fleet fights near home); the persona's plan is
+What the numbers taught (40-seed runs with `tmp` scripts; the old main compared seed by seed from a `git archive` of origin/main):
+- Putting `wreckfield` into the trait pool reshuffled every map: smart fell from 40 to 27 % and autopilot plus Overdrive rose to 43 % (above smart), with no rule changed.
+  Wreckfields are laid over a finished map with their own generator instead (`WRECKFIELDS`, map.js), so every other node stays as it was.
+- A Wreckfield in place of any node still cost smart 6 of 18 wins (45 to 30 %): it took the Rich sectors smart heads for. Now a Wreckfield only replaces a Quiet
+  sector (`WRECKFIELDS.from`, chance 0.6 per column with one, about 1 per map) and plays like one, so for the other motherships it is the same stop with a few guards:
+  smart 16 of 40 (main 18), boost 15 (main 16), Prospector 26 (main 27). The old act has none.
+- Scrapper with miners at 80 %: 33 % (seeds 1-40); at 90 %: about 40 %. The crane does most of the work (the fleet fights near home); the persona's plan is
   the autopilot's `auto` cycle plus Wreck rebuild and the one-click crafting (`autoCraft`: Overclock, plating, then the press).
-- Prospector at 70 % on seeds 1-40 is seed luck of the new maps (50 % on seeds 41-80); its rules did not change (the Flare is in its build list, not in its persona's plan).
-- Smoke baseline updated on purpose: two won-run times moved past the limit (smart at Heat 3, idle on quick runs), both from the new Wreckfield nodes.
-
+- Prospector sits high (main alone: 27 of 40 = 68 % after PER-321's events); not changed here.
