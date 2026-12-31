@@ -1,5 +1,5 @@
 """The one limiter for every Deepline job that starts workers or browsers (PER-360).
-Usage: sh tools/limit.sh <profile> [--timeout S] [--no-slot] -- command ...      (profiles: python3 tools/limit.py --profiles)
+Usage: sh tools/limit.sh <profile> [--timeout S] [--no-slot] [--local] -- command ...   (extra / extra-test: on an extra-power Mac when one is on)      (profiles: python3 tools/limit.py --profiles)
 What it does, in this order:
   1. reaps old Deepline leftovers (tools/reap.py)
   2. takes the host-wide slot (heavy profiles, 1 by default; fcntl locks in the lock dir, so a dead job frees its slot by itself; waiting jobs queue and say who holds it)
@@ -139,6 +139,21 @@ def run(profile, cmd, timeout=None, slot=None):
     return rc
 
 
+# Pure node jobs (no browser) may run on the owner's spare MacBooks (extra power, Linux VMs) when one answers (PER-360).
+# 'extra' = a heavy node job (balance full/search/tune/sens), 'extra-test' = the sim unit tests. No Mac on: the local profile, with its slot.
+EXTRA = {'extra': 'full', 'extra-test': 'test'}
+EXTRA_POWER = os.environ.get('DL_EXTRA_POWER', '/Volumes/2TB_M2/Personal/.agents/skills/extra-power/extra-power')
+EXTRA_WORKERS = 4  # the VM shares its 10 processors with other jobs (one job per 2 processors)
+
+
+def extra_on():
+    if os.environ.get('EXTRA_POWER') == 'off' or not os.path.exists(EXTRA_POWER): return False
+    try:
+        return ': ON' in subprocess.run(['bash', EXTRA_POWER, 'status'], capture_output=True, text=True, timeout=25).stdout
+    except Exception:
+        return False
+
+
 def main(argv):
     if argv[:1] == ['--profiles']:
         for k, v in PROFILES.items(): print(k, v)
@@ -147,7 +162,15 @@ def main(argv):
         sys.exit(__doc__)
     i = argv.index('--'); head, cmd = argv[:i], argv[i + 1:]
     timeout = int(head[head.index('--timeout') + 1]) if '--timeout' in head else None
-    if head[0] not in PROFILES: sys.exit(f'limit: unknown profile {head[0]}; known: {", ".join(PROFILES)}')
+    if head[0] in EXTRA:
+        local = EXTRA[head[0]]
+        if '--local' not in head and os.environ.get('DL_LIMIT_ACTIVE') != '1' and extra_on():
+            print(f'limit: {head[0]}: running on extra power (no local slot needed)', file=sys.stderr, flush=True)
+            remote = ['bash', EXTRA_POWER, 'run', '--name', 'deepline', '--', 'env', 'DL_LIMIT_ACTIVE=1', f'DL_WORKERS={EXTRA_WORKERS}', f'DL_PROFILE={head[0]}', *cmd]
+            return run(local, remote, timeout, False)
+        print(f'limit: {head[0]}: no extra-power Mac on, running here as {local}', file=sys.stderr, flush=True)
+        head[0] = local
+    if head[0] not in PROFILES: sys.exit(f'limit: unknown profile {head[0]}; known: {", ".join(list(PROFILES) + list(EXTRA))}')
     return run(head[0], cmd, timeout, False if '--no-slot' in head else None)
 
 
