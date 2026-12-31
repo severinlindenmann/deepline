@@ -12,10 +12,10 @@ import { turnOf, turned, TURN_FRAMES } from './turn.js';
 import { buildBackground, makeLiveSky } from './background.js';
 import { repairField } from '../sim/duel.js';
 
-const PIPS = { fighter: [1, K.cyan3], heavy: [2, K.cyan2], elite: [3, K.gold2], lancer: [2, K.cyan2], bulwark: [2, K.cyan2], swarmer: [2, K.cyan2], lancer3: [3, K.gold2], bulwark3: [3, K.gold2], swarmer3: [3, K.gold2], arclancer: [3, K.gold2], raillancer: [3, K.gold2], warden: [3, K.gold2], bastion: [3, K.gold2], brood: [3, K.gold2], hornet: [3, K.gold2] }; // ship level marks: Mk I, II, III
+const PIPS = { fighter: [1, K.cyan3], heavy: [2, K.cyan2], elite: [3, K.gold2], lancer: [2, K.cyan2], bulwark: [2, K.cyan2], swarmer: [2, K.cyan2], lancer3: [3, K.gold2], bulwark3: [3, K.gold2], swarmer3: [3, K.gold2], arclancer: [3, K.gold2], raillancer: [3, K.gold2], warden: [3, K.gold2], citadel: [3, K.gold2], matron: [3, K.gold2], hornet: [3, K.gold2] }; // ship level marks: Mk I, II, III
 
 // ships that turn to their heading (the mothership, the hive core and the spines stay put)
-const TURNS = new Set(['fighter', 'heavy', 'elite', 'miner', 'drone', 'harvester', 'swarmling', 'dart', 'anvil', 'longbow', 'mender', 'raider', 'hook', 'convoy', 'salvager', 'minelayer', 'flare', 'hauler', 'merc', 'lancer', 'bulwark', 'swarmer', 'lancer3', 'bulwark3', 'swarmer3', 'arclancer', 'raillancer', 'warden', 'bastion', 'brood', 'hornet']);
+const TURNS = new Set(['fighter', 'heavy', 'elite', 'miner', 'drone', 'harvester', 'swarmling', 'dart', 'anvil', 'longbow', 'mender', 'raider', 'hook', 'convoy', 'salvager', 'minelayer', 'flare', 'hauler', 'merc', 'lancer', 'bulwark', 'swarmer', 'lancer3', 'bulwark3', 'swarmer3', 'arclancer', 'raillancer', 'warden', 'citadel', 'matron', 'hornet']);
 const TAU = Math.PI * 2, wrap = (a) => { a %= TAU; return a > Math.PI ? a - TAU : a < -Math.PI ? a + TAU : a; };
 
 const UNITR = (u) => (UNITS[u.kind] ? UNITS[u.kind].radius : 5) + (u.elite || 0);
@@ -256,7 +256,7 @@ export function makeRenderer(screen) {
       if (u.kind === 'flare') light.push([u.x, u.y, K.fire3, 10 + Math.sin(t * 20 + u.id) * 3]); // a Flare burns bright: the swarm sees it
       // Mender: a faint gold ring of its repair reach while it mends
       if (u.kind === 'mender' && u.side === 0) { g.strokeStyle = K.gold2; g.globalAlpha = 0.18; g.beginPath(); g.arc(Math.round(u.x), Math.round(u.y), UNITS.mender.healRange, 0, Math.PI * 2); g.stroke(); g.globalAlpha = 1; }
-      // PER-322: Warden ward (a faint cyan ring of its reach), Bastion aura (a faint gold ring)
+      // PER-322: Warden ward (a faint cyan ring of its reach), Citadel aura (a faint gold ring)
       if (u.side === 0 && UNITS[u.kind].ward) { g.strokeStyle = K.cyan2; g.globalAlpha = 0.14; g.beginPath(); g.arc(Math.round(u.x), Math.round(u.y), UNITS[u.kind].ward.range, 0, Math.PI * 2); g.stroke(); g.globalAlpha = 1; }
       if (u.side === 0 && UNITS[u.kind].aura) { g.strokeStyle = K.gold2; g.globalAlpha = 0.14; g.beginPath(); g.arc(Math.round(u.x), Math.round(u.y), UNITS[u.kind].aura.range, 0, Math.PI * 2); g.stroke(); g.globalAlpha = 1; }
       if ((u.kind === 'elite' || (u.side === 0 && mkOf(u.kind) === 3)) && u.shield > 0) {

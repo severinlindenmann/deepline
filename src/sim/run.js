@@ -340,7 +340,7 @@ export function finishDuel(run, s) {
   if (run.ai && run.ai.sulk > 0) run.ai.sulk--;
   if (s.phase !== 'won') { run.phase = 'lost'; return run; }
   const fleet = emptyFleet();
-  for (const u of s.units) if (u.side === 0 && isFighter(u) && !UNITS[u.kind].hired && !u.temp) fleet[u.kind]++; // temp: split pieces and Brood ships, this fight only (PER-322)
+  for (const u of s.units) if (u.side === 0 && isFighter(u) && !UNITS[u.kind].hired && !u.temp) fleet[u.kind]++; // temp: split pieces and Matron ships, this fight only (PER-322)
   run.salvage = (MUTATORS[run.mutator] || {}).noSalvage ? 0 : Math.round((SALVAGE.base + SALVAGE.perJump * (n.k ?? run.jump)) * (n.type === 'elite' ? ELITE.salvage : 1) * (runMods(run).salvageMult || 1));
   run.auto = { ...s.player.auto }; run.formation = s.player.formation; run.branch = s.player.branch || run.branch;
   found(run, s.player.stats.evolved || []);

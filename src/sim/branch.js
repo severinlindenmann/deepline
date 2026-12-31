@@ -80,7 +80,7 @@ export function pickMerge(opts, branch) {
 // Per step: aura ships mend, spawn ships build. Called by duel.js step().
 export function branchStep(s, DT, api) {
   const auras = s.units.filter(u => u.side === 0 && UNITS[u.kind].aura);
-  // aura (Bastion): a hurt ship close to one is mended by the strongest one only (several Bastions do not stack)
+  // aura (Citadel): a hurt ship close to one is mended by the strongest one only (several Citadels do not stack)
   if (auras.length) for (const o of s.units) {
     if (o.side !== 0 || o.kind === 'mother' || o.hp >= o.maxhp) continue;
     let h = 0; for (const a of auras) { const A = UNITS[a.kind].aura; if (a !== o && A.heal > h && api.dist(o, a) < A.range) h = A.heal; }

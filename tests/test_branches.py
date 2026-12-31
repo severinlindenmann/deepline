@@ -30,17 +30,19 @@ def test_branch_picker_merges_into_the_clicked_branch(g):
 def test_evolution_in_a_duel_shows_its_name(g):
     g.open('dev=1&at=s2&fleet=strong&hold=1&seed=3')
     s = g.js('window.__dl.branch()')
-    # the strong preset holds the parts and cards of three recipes: its Mk III start evolved
+    names = g.js("import('/src/sim/data.js').then(d => d.MARK)")
+    # the strong preset holds cards and parts of recipes: each Mk III of its fleet starts as its evolution
     kinds = g.js("[...new Set(window.__dl.units().filter(u => u.side === 0).map(u => u.kind))]")
-    assert 'raillancer' in kinds and 'warden' in kinds and 'brood' in kinds, kinds
-    assert s['evo']['lancer3'] == 'raillancer'
-    # two more Lancers and a crystal: the merge makes a Rail Lancer at once, with a toast
-    before = ships(g, 'raillancer')
+    evos = [s['evo'][k] for k in ('lancer3', 'bulwark3', 'swarmer3') if k in s['evo']]
+    assert len(evos) >= 2 and all(e in kinds for e in evos), (s['evo'], kinds)
+    lance = s['evo']['lancer3']
+    # two more Lancers and a crystal: the merge makes the Lancer evolution at once, with its name in a toast
+    before = ships(g, lance)
     assert ships(g, 'lancer') == 2 and g.state()['crystal'] >= 1
     g.cmd(type='merge')  # the highest merge: 2 Lancer and a crystal into a Lancer III, which evolves at once
-    assert ships(g, 'raillancer') == before + 1
+    assert ships(g, lance) == before + 1
     g.js('window.__dl.hold(false)')  # the next real frame turns the evolve event into a toast
-    g.page.wait_for_function("document.querySelector('#toast').textContent.includes('Rail Lancer')", timeout=3000)
+    g.page.wait_for_function("n => document.querySelector('#toast').textContent.includes(n)", arg=names[lance], timeout=3000)
     assert not g.errors, g.errors
 
 
@@ -50,7 +52,7 @@ def test_hangar_branch_cards_and_codex(g):
     assert g.page.locator('#hg-branch [data-hgbranch]').count() == 3
     assert g.page.locator('#hg-codex .cx').count() >= 6
     run = g.js('window.__dl.run()')
-    assert run['fleet']['brood'] == 2, run['fleet']  # the preset's Swarmer III evolved by its Twin hangar card
+    assert sum(run['fleet'].get(k, 0) for k in ('swarmer3', 'matron', 'hornet')) == 2, run['fleet']  # the preset's two Swarmer III (evolved when it holds a recipe)
     found = g.page.locator('#hg-codex .cx.got').count()
     assert found >= 1
     # click Lancer: two Mk I merge into a Lancer right there

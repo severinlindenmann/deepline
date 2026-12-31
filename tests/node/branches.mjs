@@ -44,8 +44,8 @@ must(mkOf('lancer') === 2 && mkOf('bulwark3') === 3 && mkOf('hornet') === 3 && m
 // 4. Recipes: card or part, the first that fits; evolveFleet moves the run's Mk III and records the find.
 {
   must(evoMap(['chain'], {}).lancer3 === 'arclancer' && evoMap([], { laser: 1 }).lancer3 === 'raillancer', 'lancer recipes');
-  must(evoMap(['hull'], {}).bulwark3 === 'warden' && evoMap([], { hull: 1 }).bulwark3 === 'warden' && evoMap([], { field: 2 }).bulwark3 === 'bastion' && !evoMap([], { field: 1 }).bulwark3, 'bulwark recipes');
-  must(evoMap(['twin'], {}).swarmer3 === 'brood' && evoMap(['plate'], {}).swarmer3 === 'hornet', 'swarmer recipes');
+  must(evoMap(['hull'], {}).bulwark3 === 'warden' && evoMap([], { hull: 1 }).bulwark3 === 'warden' && evoMap([], { field: 2 }).bulwark3 === 'citadel' && !evoMap([], { field: 1 }).bulwark3, 'bulwark recipes');
+  must(evoMap(['twin'], {}).swarmer3 === 'matron' && evoMap(['plate'], {}).swarmer3 === 'hornet', 'swarmer recipes');
   const run = newRun(5, 1, 0, '', 'full'); run.phase = 'hangar'; run.fleet.swarmer3 = 2; run.cards = ['plate'];
   must(evolveFleet(run)[0] === 'hornet' && run.fleet.hornet === 2 && run.fleet.swarmer3 === 0 && run.found.includes('hornet'), 'hangar evolution');
   const p = { codex: { 'ship:dart': 1 } }; must(addCodex(p, run.found).length === 1 && addCodex(p, run.found).length === 0 && p.codex['ship:hornet'] === 1 && p.codex['ship:dart'] === 1, 'codex adds once, keeps the rest');
@@ -63,7 +63,7 @@ must(mkOf('lancer') === 2 && mkOf('bulwark3') === 3 && mkOf('hornet') === 3 && m
   run.phase = 'map'; run.nodeId = run.map[0][0].id; run.phase = 'duel';
   const d = duelSetup(run); must(d.opts.branch === 'swarmer' && d.opts.evo.lancer3 === 'arclancer', 'duel setup carries branch and recipes');
 }
-// 6. Traits: a Swarmer splits into Swarmlings, an Arc Lancer shot jumps 4 times, a Warden wards, a Bastion mends, a Brood builds temp ships.
+// 6. Traits: a Swarmer splits into Swarmlings, an Arc Lancer shot jumps 4 times, a Warden wards, a Citadel mends, a Matron builds temp ships.
 {
   const s = createDuel(quiet, 3, { fleet: { swarmer: 1 } });
   const sw = mine(s, 'swarmer')[0]; sw.hp = -1; sw.dead = true; step(s);
@@ -75,17 +75,17 @@ must(mkOf('lancer') === 2 && mkOf('bulwark3') === 3 && mkOf('hornet') === 3 && m
   let chains = 0; for (let i = 0; i < 240 && !chains; i++) { step(a); chains = a.events.filter(e => e.type === 'chain' && e.arc).length; a.events.length = 0; for (const u of a.units) if (u.kind === 'drone') { u.vx = u.vy = 0; } }
   must(chains >= UNITS.arclancer.arc, 'arc shot jumps on to more enemies: ' + chains);
   const w = createDuel(quiet, 3, { fleet: { warden: 1, fighter: 1 } }); must(w.wards, 'a warden marks the duel');
-  const b = createDuel(quiet, 3, { fleet: { bastion: 1, fighter: 1 } }), f = mine(b, 'fighter')[0], bs = mine(b, 'bastion')[0];
+  const b = createDuel(quiet, 3, { fleet: { citadel: 1, fighter: 1 } }), f = mine(b, 'fighter')[0], bs = mine(b, 'citadel')[0];
   f.x = bs.x + 10; f.y = bs.y; f.hp = 5; for (let i = 0; i < 60; i++) { step(b); f.x = bs.x + 10; f.y = bs.y; }
-  must(f.hp > 5, 'bastion mends a ship close to it');
-  const br = createDuel(quiet, 3, { fleet: { brood: 1 } }); for (let i = 0; i < 60 * 40; i++) step(br);
+  must(f.hp > 5, 'citadel mends a ship close to it');
+  const br = createDuel(quiet, 3, { fleet: { matron: 1 } }); for (let i = 0; i < 60 * 40; i++) step(br);
   const spawned = br.units.filter(u => u.temp);
-  must(spawned.length >= 1 && spawned.length <= UNITS.brood.spawn.cap, 'brood builds temp ships up to its cap: ' + spawned.length);
+  must(spawned.length >= 1 && spawned.length <= UNITS.matron.spawn.cap, 'matron builds temp ships up to its cap: ' + spawned.length);
   must(!mergeOptions(br).some(m => m.from === 'fighter') || mine(br, 'fighter').filter(u => !u.temp).length >= 2, 'temp ships never merge');
 }
 // 7. The run keeps no temp ships; ghosts fold branch ships into Mk I/II/III.
 {
-  const run = newRun(9, 1, 0, '', 'full'); run.nodeId = run.map[0][0].id; run.phase = 'duel'; run.fleet.brood = 1;
+  const run = newRun(9, 1, 0, '', 'full'); run.nodeId = run.map[0][0].id; run.phase = 'duel'; run.fleet.matron = 1;
   const d = duelSetup(run), s = createDuel(d.level, d.seed, d.opts);
   for (let i = 0; i < 60 * 40; i++) step(s);
   const temps = s.units.filter(u => u.temp).length; s.phase = 'won';
@@ -97,7 +97,7 @@ must(mkOf('lancer') === 2 && mkOf('bulwark3') === 3 && mkOf('hornet') === 3 && m
 }
 // 8. Determinism: same seed and commands give the same hash with branches and evolutions.
 {
-  const play = () => { const s = createDuel(LEVELS[1], 11, { fleet: { fighter: 6, swarmer3: 1 }, crystal: 2, evo: { lancer3: 'raillancer', swarmer3: 'brood' } });
+  const play = () => { const s = createDuel(LEVELS[1], 11, { fleet: { fighter: 6, swarmer3: 1 }, crystal: 2, evo: { lancer3: 'raillancer', swarmer3: 'matron' } });
     for (let i = 0; i < 60 * 60; i++) { if (i === 60) command(s, { type: 'merge', branch: 'lancer' }); if (i === 120) command(s, { type: 'merge', branch: 'lancer' }); if (i === 200) command(s, { type: 'merge' }); if (i === 300) command(s, { type: 'branch', branch: 'bulwark' }); step(s); }
     return hash(s); };
   must(play() === play(), 'same game, same hash');

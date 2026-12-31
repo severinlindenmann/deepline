@@ -87,7 +87,7 @@ function oldWrecks(s, W) {
 }
 // A ship that dies leaves a wreck (Scrapper); the oldest goes when there are too many.
 function leaveWreck(s, u) {
-  if (!s.wrecks || !s.mods.wrecks || u.kind === 'mother' || u.kind === 'core' || UNITS[u.kind].life || u.arrived || u.v === 'mite' || u.temp) return; // temp: split pieces and Brood ships (PER-322)
+  if (!s.wrecks || !s.mods.wrecks || u.kind === 'mother' || u.kind === 'core' || UNITS[u.kind].life || u.arrived || u.v === 'mite' || u.temp) return; // temp: split pieces and Matron ships (PER-322)
   s.wrecks.push({ id: s.nextId++, x: u.x, y: u.y, scrap: WRECKS.scrap[u.kind] || (u.side === 0 && WRECKS.scrap[['', '', 'heavy', 'elite'][mkOf(u.kind)]]) || WRECKS.base, until: s.t + WRECKS.life, kind: u.kind, side: u.side });
   if (s.wrecks.length > WRECKS.max) s.wrecks.shift();
 }
@@ -102,7 +102,7 @@ function add(s, kind, side, x, y) {
   const u = { id: s.nextId++, kind, side, x, y, vx: 0, vy: 0, hp: d.hp, maxhp: d.hp, shield: d.shield || 0,
     cd: s.rng.range(0, 0.4), target: 0, state: 'seek', cargo: 0, cargoKind: 'ore', rockId: 0, mineT: 0,
     face: side === 0 ? 1 : -1, aimT: 0, lock: 0, elite: 0, fx: 0, fy: 0, flash: 0, wave: false, born: s.t, slot: s.rng.next() * Math.PI * 2 };
-  if (UNITS[kind].spawn) u.spawnT = UNITS[kind].spawn.every; // PER-322: Brood Swarmer
+  if (UNITS[kind].spawn) u.spawnT = UNITS[kind].spawn.every; // PER-322: Swarm Matron
   if (UNITS[kind].ward) s.wards = true; // a Warden is in the duel: hurt() looks for it
   if (side === 1 && s.level.hiveHp && kind !== 'core') u.hp = u.maxhp = Math.round(u.maxhp * s.level.hiveHp * (s.bounty && s.bounty.on ? 1 + BOUNTY.hiveHp : 1));
   if (side === 0 && FIGHTERS.includes(kind) && s.mods.fighterHp) u.hp = u.maxhp = Math.round(u.maxhp * s.mods.fighterHp);
@@ -277,7 +277,7 @@ export function mergeOptions(s, branch) {
   const out = [], br = branch || branchOf(s);
   for (const m of MERGES) {
     if (!branchFits(m, br)) continue;
-    const n = s.units.filter(u => u.side === 0 && u.kind === m.from && !u.temp).length, c = mergeCost(s, m); // temp: a Brood Swarmer's ship, never merged
+    const n = s.units.filter(u => u.side === 0 && u.kind === m.from && !u.temp).length, c = mergeCost(s, m); // temp: a Swarm Matron's ship, never merged
     if (n >= (m.n || 2) && s.player.crystal >= c.crystal && s.player.ore >= alloyOre(s, c.alloy)) out.push(m);
   }
   return out;

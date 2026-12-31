@@ -15,7 +15,7 @@ export const BRANCH_KEYS = ['lancer', 'bulwark', 'swarmer'];
 // Mk III of each branch; an evolution is its Mk III plus what the recipe adds (so tuning a Mk III moves its evolutions with it).
 const LANCER3 = { hp: 120, speed: 56, radius: 8, range: 84, dmg: 17, rate: 0.52, shield: 40, pierce: true };
 const BULWARK3 = { hp: 230, speed: 50, radius: 9, range: 54, dmg: 11, rate: 0.47, shield: 40, armor: 2, taunt: 70 };
-const SWARMER3 = { hp: 150, speed: 60, radius: 8, range: 62, dmg: 16, rate: 0.5, shield: 30, chain: 1, split: { kind: 'fighter', n: 2 } };
+const SWARMER3 = { hp: 160, speed: 60, radius: 8, range: 62, dmg: 16, rate: 0.5, shield: 30, chain: 1, split: { kind: 'fighter', n: 2 } };
 export const BRANCH_UNITS = {
   lancer:   { hp: 56, speed: 54, radius: 6, range: 74, dmg: 11, rate: 0.64, pierce: true },
   bulwark:  { hp: 90, speed: 48, radius: 7, range: 48, dmg: 7,  rate: 0.6,  armor: 1, taunt: 30 },
@@ -25,12 +25,12 @@ export const BRANCH_UNITS = {
   arclancer:  { ...LANCER3, dmg: 14, rate: 0.6, arc: 2 },
   raillancer: { ...LANCER3, hp: 110, speed: 52, range: 130, dmg: 46, rate: 1.0, shield: 30, standoff: 0.9 },
   warden:     { ...BULWARK3, taunt: 90, ward: { range: 42, taken: 0.88 } },
-  bastion:    { ...BULWARK3, aura: { range: 44, heal: 1 } },
-  brood:      { ...SWARMER3, dmg: 15, spawn: { kind: 'fighter', every: 15, cap: 3 } },
+  citadel:    { ...BULWARK3, aura: { range: 44, heal: 1 } },
+  matron:      { ...SWARMER3, dmg: 15, spawn: { kind: 'fighter', every: 15, cap: 3 } },
   hornet:     { ...SWARMER3, speed: 72, dmg: 15, rate: 0.42 },
 };
 // Fleet power of each (autopilot and bots attack at a power): Mk II 3, Mk III 8, an evolution 10.
-export const BRANCH_TIER = { lancer: 3, bulwark: 3, swarmer: 3, lancer3: 8, bulwark3: 8, swarmer3: 8, arclancer: 10, raillancer: 10, warden: 10, bastion: 10, brood: 10, hornet: 10 };
+export const BRANCH_TIER = { lancer: 3, bulwark: 3, swarmer: 3, lancer3: 8, bulwark3: 8, swarmer3: 8, arclancer: 10, raillancer: 10, warden: 10, citadel: 10, matron: 10, hornet: 10 };
 // A chain shot of an `arc` ship: every jump does this share of the last one and looks this far for the next target.
 export const ARC = { fall: 0.25, reach: 45 };
 
@@ -39,8 +39,8 @@ export const EVOLUTIONS = [
   { id: 'arclancer',  name: 'Arc Lancer',    from: 'lancer3',  needs: [{ card: 'chain' }],                    text: 'Its shot jumps on to 2 more enemies.' },
   { id: 'raillancer', name: 'Rail Lancer',   from: 'lancer3',  needs: [{ part: 'laser', level: 1 }],          text: 'A rail gun: the longest reach, one heavy shot a second.' },
   { id: 'warden',     name: 'Warden', from: 'bulwark3', needs: [{ card: 'hull' }, { part: 'hull', level: 1 }], text: 'Draws more fire, and ships close to it take 12 % less.' },
-  { id: 'bastion',    name: 'Bastion',       from: 'bulwark3', needs: [{ part: 'field', level: 2 }],          text: 'Mends every ship close to it while it fights.' },
-  { id: 'brood',      name: 'Brood Swarmer', from: 'swarmer3', needs: [{ card: 'twin' }],                     text: 'Builds a free Mk I every 15 s in a fight (up to 3).' },
+  { id: 'citadel',    name: 'Citadel',       from: 'bulwark3', needs: [{ part: 'field', level: 2 }],          text: 'Mends every ship close to it while it fights.' },
+  { id: 'matron',      name: 'Swarm Matron', from: 'swarmer3', needs: [{ card: 'twin' }],                     text: 'Builds a free Mk I every 15 s in a fight (up to 3).' },
   { id: 'hornet',     name: 'Hornet Queen',  from: 'swarmer3', needs: [{ card: 'plate' }],                    text: 'Fast, with quick chain shots. Bursts into 2 Mk I when destroyed.' },
 ];
 // Names on buttons and in the hangar.

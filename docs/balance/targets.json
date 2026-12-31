@@ -90,8 +90,8 @@
      "evoArc",
      "evoRail",
      "evoWarden",
-     "evoBastion",
-     "evoBrood",
+     "evoCitadel",
+     "evoMatron",
      "evoHornet"
     ],
     "scenarios": [
@@ -178,14 +178,14 @@
      "evoArc",
      "evoRail",
      "evoWarden",
-     "evoBastion",
-     "evoBrood",
+     "evoCitadel",
+     "evoMatron",
      "evoHornet",
      "noArc",
      "noRail",
      "noWarden",
-     "noBastion",
-     "noBrood",
+     "noCitadel",
+     "noMatron",
      "noHornet"
     ],
     "scenarios": [

@@ -174,8 +174,8 @@ export const PERSONAS = {
   evoArc:       { note: 'Lancer with Chain lasers: Arc Lancer', branch: 'lancer', gift: { cards: ['chain'] }, d: SMART, h: SMART_H, m: ['rich'] },
   evoRail:      { note: 'Lancer with the laser turret upgraded: Rail Lancer', branch: 'lancer', gift: { ship: { laser: 1 } }, d: SMART, h: SMART_H, m: ['rich'] },
   evoWarden:    { note: 'Bulwark with Reinforced hull: Warden', branch: 'bulwark', gift: { cards: ['hull'] }, d: SMART, h: SMART_H, m: ['rich'] },
-  evoBastion:   { note: 'Bulwark with the repair field at level 3: Bastion', branch: 'bulwark', gift: { ship: { field: 2 } }, d: SMART, h: SMART_H, m: ['rich'] },
-  evoBrood:     { note: 'Swarmer with Twin hangar: Brood Swarmer', branch: 'swarmer', gift: { cards: ['twin'] }, d: SMART, h: SMART_H, m: ['rich'] },
+  evoCitadel:   { note: 'Bulwark with the repair field at level 3: Citadel', branch: 'bulwark', gift: { ship: { field: 2 } }, d: SMART, h: SMART_H, m: ['rich'] },
+  evoMatron:     { note: 'Swarmer with Twin hangar: Swarm Matron', branch: 'swarmer', gift: { cards: ['twin'] }, d: SMART, h: SMART_H, m: ['rich'] },
   evoHornet:    { note: 'Swarmer with Heavy plating: Hornet Queen', branch: 'swarmer', gift: { cards: ['plate'] }, d: SMART, h: SMART_H, m: ['rich'] },
   // Controls: the same branch and gift with evolutions switched off, so the evolutions plan shows what each evolution adds.
   passive:      { note: 'Does nothing', d: { idle: true }, h: { parts: [], build: false, merge: false, cards: 'first' }, m: 'first' },
@@ -213,7 +213,7 @@ export const PERSONAS = {
   slow:           { ablate: 'reaction speed', note: 'smart decides only every 3 s', d: { ...SMART, think: 3 }, h: SMART_H, m: ['rich'] },
 };
 // Controls (PER-322): the same branch and gift as an evolution persona with evolutions switched off, so the evolutions plan shows what each evolution adds.
-for (const k of ['evoArc', 'evoRail', 'evoWarden', 'evoBastion', 'evoBrood', 'evoHornet']) PERSONAS['no' + k.slice(3)] = { ...PERSONAS[k], noEvo: true, note: 'control: ' + PERSONAS[k].note + ', never evolves' };
+for (const k of ['evoArc', 'evoRail', 'evoWarden', 'evoCitadel', 'evoMatron', 'evoHornet']) PERSONAS['no' + k.slice(3)] = { ...PERSONAS[k], noEvo: true, note: 'control: ' + PERSONAS[k].note + ', never evolves' };
 
 // ---------- scenarios: different starting situations ----------
 // fix(run) changes a fresh run. Numbers go through the same mods as cards and wishes (mergeMods), nothing is hard-coded in the sim.
