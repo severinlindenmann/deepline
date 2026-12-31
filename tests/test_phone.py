@@ -28,7 +28,9 @@ def tap_run(g, size):
     assert g.js('window.__dl.mode()') == 'map'
     check_screen(g, w, h, 'map')
     for jump in range(3):
-        g.page.tap('.mcol.now .node:not([disabled]) >> nth=0')
+        g.page.tap('.mcol.now .node:not([disabled]) >> nth=0')  # PER-349: first tap shows the card, second jumps
+        assert g.js('window.__dl.mode()') == 'map'
+        g.page.tap('.mcol.now .node.peek')
         assert g.js('window.__dl.mode()') == 'play'
         check_screen(g, w, h, f'duel {jump}')
         # real taps on the action buttons and on the field
@@ -55,7 +57,8 @@ def tap_run(g, size):
         g.page.tap('#hg-go')
         assert g.js('window.__dl.mode()') == 'map'
         check_screen(g, w, h, f'map {jump}')
-    g.page.tap('.node.boss')
+    g.page.tap('.node.boss')   # PER-349: first tap shows the card
+    g.page.tap('.node.boss.peek')
     g.step(0.1)
     check_screen(g, w, h, 'boss')
     s = g.step(450)

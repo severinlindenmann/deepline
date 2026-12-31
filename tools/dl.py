@@ -8,7 +8,7 @@ Run from the deepline folder:
 
 No node is needed: Playwright for Python brings its own driver, the browser is the installed Brave.
 """
-import urllib.parse, argparse, functools, http.server, importlib.util, json, os, pathlib, socketserver, sys, threading, time, traceback
+import re, urllib.parse, argparse, functools, http.server, importlib.util, json, os, pathlib, socketserver, sys, threading, time, traceback
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 BRAVE = os.environ.get('DL_BROWSER', '/Applications/Brave Browser.app/Contents/MacOS/Brave Browser')
@@ -174,12 +174,34 @@ def cmd_personas(a):
     return 0
 
 
+TIMES = ROOT / 'tmp' / 'e2e-times.json'   # seconds per test from the last runs (not in git), so shards get equal work
+PLAN = ROOT / 'tmp' / 'e2e-plan.json'
+
+
+def save_times(took, shard):
+    f = TIMES.with_name(f"e2e-times-{shard.split('/')[0]}.json") if shard else TIMES
+    f.parent.mkdir(exist_ok=True)
+    old = json.loads(f.read_text()) if f.exists() and not shard else {}
+    f.write_text(json.dumps({**old, **took}, indent=0, sort_keys=True))
+
+
 def e2e_parallel(a):
     """--jobs N: N child processes, each with its own server and browser, each runs every N-th test."""
     import subprocess
     if a.bundle:
         subprocess.run([sys.executable, str(ROOT / 'tools' / 'bundle.py'), str(ROOT / 'dist')], check=True)
     t0 = time.time()
+    # longest tests first, each to the shard with the least work so far (tests never seen count 2 s)
+    names = []
+    for f in sorted((ROOT / 'tests').glob('test_*.py')):
+        names += [f'{f.stem}.{m}' for m in re.findall(r'^def (test_\w+)', f.read_text(), re.M) if not a.k or a.k in m]
+    times = json.loads(TIMES.read_text()) if TIMES.exists() else {}
+    load, plan = [0.0] * a.jobs, {}
+    for n in sorted(names, key=lambda n: -times.get(n, 2)):
+        j = load.index(min(load)); plan[n] = j; load[j] += times.get(n, 2)
+    PLAN.parent.mkdir(exist_ok=True); PLAN.write_text(json.dumps(plan))
+    for i in range(a.jobs):
+        TIMES.with_name(f'e2e-times-{i}.json').unlink(missing_ok=True)
     procs = []
     for i in range(a.jobs):
         cmd = [sys.executable, str(pathlib.Path(__file__)), 'e2e', '--shard', f'{i}/{a.jobs}'] + (['-k', a.k] if a.k else []) + (['--bundle'] if a.bundle else []) + (['-v'] if a.verbose else [])
@@ -195,6 +217,13 @@ def e2e_parallel(a):
                 x, y = line.split(' of ')[0], line.split(' of ')[1].split()[0]
                 passed += int(x); total += int(y)
         bad += pr.returncode != 0
+    PLAN.unlink(missing_ok=True)
+    merged = json.loads(TIMES.read_text()) if TIMES.exists() else {}
+    for i in range(a.jobs):
+        f = TIMES.with_name(f'e2e-times-{i}.json')
+        if f.exists():
+            merged.update(json.loads(f.read_text())); f.unlink()
+    TIMES.write_text(json.dumps(merged, indent=0, sort_keys=True))
     print(f'{passed} of {total} passed in {time.time() - t0:.1f} s ({a.jobs} parallel browsers)')
     return 1 if bad or passed != total else 0
 
@@ -216,9 +245,11 @@ def cmd_e2e(a):
         for n in dir(mod):
             if n.startswith('test_') and (not a.k or a.k in n or a.k in f.stem):
                 tests.append((f.stem, n, getattr(mod, n)))
-    if a.shard:  # 'i/n': every n-th test, so n processes share the suite (PER-347)
+    if a.shard:  # 'i/n': this process's part of the suite (PER-347): the plan of e2e_parallel, else every n-th test
         i, n_ = map(int, a.shard.split('/'))
-        tests = tests[i::n_]
+        plan = json.loads(PLAN.read_text()) if PLAN.exists() else {}
+        tests = [t for k, t in enumerate(tests) if plan.get(f'{t[0]}.{t[1]}', k % n_) == i]
+    took = {}
     srv, base = serve()
     fails = 0
     t0 = time.time()
@@ -233,7 +264,8 @@ def cmd_e2e(a):
                 fn(g)
                 if g.errors:
                     raise AssertionError('browser errors: ' + ' | '.join(g.errors[:5]))
-                print(f'PASS {mod}.{n} ({time.time() - t:.1f} s)')
+                took[f'{mod}.{n}'] = round(time.time() - t, 2)
+                print(f'PASS {mod}.{n} ({took[f"{mod}.{n}"]:.1f} s)')
             except Exception as e:
                 fails += 1
                 f = g.shot('FAILED')
@@ -243,6 +275,7 @@ def cmd_e2e(a):
             ctx.close()
         b.close()
     srv.shutdown()
+    save_times(took, a.shard)
     print(f'{len(tests) - fails} of {len(tests)} passed in {time.time() - t0:.1f} s')
     return 1 if fails else 0
 

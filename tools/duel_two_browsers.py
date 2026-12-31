@@ -57,6 +57,13 @@ def run(url=None, speed=6, headed=False, timeout=240, shots=None):
             assert t_b > t_a, ('the live duel must not pause behind the map', t_a, t_b)
             if shots: c.screenshot(path=f'{shots}/duel-map-open.png')
             c.keyboard.press('g'); assert c.evaluate('window.__dl.overlay()') == ''
+            # PER-350: P opens the settings only; the live duel keeps running behind it
+            c.keyboard.press('p'); assert c.evaluate('window.__dl.pauseMenu().open') and c.evaluate('window.__dl.mode()') == 'versus', 'settings open, still a live duel'
+            assert c.evaluate("document.getElementById('pm-run').hidden") and c.evaluate("document.getElementById('pm-speed-line').hidden"), 'no restart, menu or speed in a live duel'
+            t_c = c.evaluate('window.__dl.vs().m.t'); c.wait_for_timeout(int(3000 / speed)); t_d = c.evaluate('window.__dl.vs().m.t')
+            assert t_d > t_c, ('the live duel must not pause behind the settings', t_c, t_d)
+            if shots: c.screenshot(path=f'{shots}/duel-settings-open.png')
+            c.keyboard.press('Escape'); assert not c.evaluate('window.__dl.pauseMenu().open')
             c.wait_for_timeout(int(6000 / speed)); c.keyboard.press('a')
             c.wait_for_timeout(int(30000 / speed))
             box = c.locator('#screen').bounding_box(); c.mouse.click(box['x'] + box['width'] * 0.8, box['y'] + box['height'] * 0.5)

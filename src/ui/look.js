@@ -2,7 +2,6 @@
 // hangar ship picture. Drawing only; reads run data, never changes it. Colours come from the one palette.
 import { K } from '../render/palette.js';
 import { spriteDataUrl } from '../render/sprites.js';
-import { NODE_TYPES } from '../sim/data.js';
 
 const RAMPS = {
   rich: [K.ash0, K.ore0, K.ore1, K.ore3], quiet: [K.pl1, K.pl3, K.pl4, K.pl6], nest: [K.hive2, K.hive5, K.hive7, K.hive9],
@@ -68,16 +67,6 @@ export function drawRoutes(mapEl) {
   for (const [id, a] of Object.entries(nodes)) for (const to of (a.dataset.to || '').split(' ').filter(Boolean)) if (nodes[to]) line(at(a), at(nodes[to]), a.classList.contains('visited') && nodes[to].classList.contains('visited') ? 'flown' : 'idle', false);
   if (you && now) { const yb = you.getBoundingClientRect(), p = [yb.right - box.left + mapEl.scrollLeft - 4, yb.top + yb.height / 2 - box.top + mapEl.scrollTop]; for (const n of now.querySelectorAll('.node:not([disabled])')) line(p, at(n), 'hot', true); }
   mapEl.insertAdjacentHTML('afterbegin', `<svg id="map-lines" width="${sw}" height="${sh}" aria-hidden="true">${lines}</svg>`);
-}
-
-// what a sector holds, for the hover card
-export function nodeDetail(t, boss, extra, type = 'fight') {
-  if (type === 'unknown') return `Unknown signal. It could be a fight, an event, a trade post, a repair dock or an elite guard.${extra}`;
-  if (type === 'shop' || type === 'dock' || type === 'event') return `${NODE_TYPES[type].text}${extra}`;
-  if (boss) return `The hive heart: a core, spines that grow back and mortars. Three phases: shield and guards below two thirds, last stand at a quarter.${extra}`;
-  const f = t.field || {}, cards = t.cards || 3;
-  const eliteNote = type === 'elite' ? `<b>Elite guard:</b> harder, bigger salvage. After a win: a rare card.<br>` : '';
-  return `${eliteNote}${t.text}<br><span class="dl">Rocks</span> ${f.rocks ?? '?'} &nbsp; <span class="dl">Crystal</span> ${f.crystals ?? '?'}<br><span class="dl">After a win</span> ${cards} cards to choose and an outpost.${extra}`;
 }
 
 // card art: the game's own ships on a slice of sky

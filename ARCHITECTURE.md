@@ -29,7 +29,7 @@ The player acts only through `command(state, cmd)`; seed + command log replays a
 1. `sh tools/balance.sh smoke` : about 630 whole runs on all cores, 15 s (0.2 s if nothing changed); required after any change in `src/sim/`.
 2. `uv run --with playwright python tools/dl.py e2e [-k name]` : browser tests in headless Brave; use `-k` while working, whole suite before the PR.
 3. `sh tools/nodetest.sh` : node tests of the sim, no browser (`tests/node/*.mjs`), parallel, 2.5 s. `golden.mjs` replays 4 whole-run duels + 1 autopilot duel and checks the digest pinned as `GOLDEN` in `tests/test_lockstep.py`; it must stay equal in every refactor (change it only when the rules change on purpose).
-4. Whole browser suite: `uv run --with playwright python tools/dl.py e2e --jobs 4` runs it in 4 parallel browsers (about half the time of one).
+4. Whole browser suite: `uv run --with playwright python tools/dl.py e2e --jobs 4` runs it in 4 parallel browsers, shards balanced by the test times of the last run (`tmp/e2e-times.json`): about 50 s instead of about 180 s one after the other (125 tests, 31 Dec, busy machine).
 
 ## Habits that keep tickets cheap
 - Read `tools/api.py` output and this page first; open only the file you change.

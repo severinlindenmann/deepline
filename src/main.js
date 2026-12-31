@@ -12,7 +12,8 @@ import { makeFx } from './render/fx.js';
 import { spriteDataUrl } from './render/sprites.js';
 import { currentObjective, OBJECTIVES, touchText } from './ui/tutorial.js';
 import { duelApi, makeLockstep } from './ui/versus.js';
-import { planetUrl, drawRoutes, nodeDetail, cardArt, hangarShip, fleetPicture } from './ui/look.js';
+import { planetUrl, drawRoutes, cardArt, hangarShip, fleetPicture } from './ui/look.js';
+import { nodeCard } from './ui/nodecard.js';
 import { toGame, mergeOptions as vsMergeOptions } from './sim/versus.js';
 import { mapHtml, inventoryHtml, versusMapHtml, helpHtml } from './ui/overlays.js';
 import { is, cap, keyOf, setOverrides, getOverrides, setBinding, KEYS, helpRows } from './ui/keys.js';
@@ -25,7 +26,7 @@ const BOTS = { smart: smartBot, passive: passiveBot, rush: rushBot, idle: idleBo
 const screen = $('screen'), R = makeRenderer(screen), sfx = makeAudio();
 
 let hold = Q.get('hold') === '1';
-let sim, fx, ui, bot = null, mode = 'title', acc = 0, freeze = 0, last = 0, wall = 0, speed = Number(Q.get('speed') || 1);
+let sim, fx, ui, bot = null, mode = 'title', acc = 0, freeze = 0, last = 0, wall = 0, speed = 1;
 const perf = { frames: 0, ms: 0, worst: 0, sim: 0, hud: 0, draw: 0, log: [] }; // log: per frame [gap, work, sim, hud, draw] ms, when window.__dlPerfLog is on
 
 let run = null;
@@ -133,6 +134,10 @@ function nodeLabel(n) {
   if (n.type === 'elite') return 'Elite · ' + t.label;
   return NODE_TYPES[n.type].label;
 }
+let touchPointer = false; // set by the last pointer on the screen (PER-349)
+function nodeSheet() { let e = document.getElementById('node-sheet'); if (!e) { e = document.createElement('div'); e.id = 'node-sheet'; e.className = 'ncard'; e.hidden = true; document.body.appendChild(e); } return e; }
+function unpeek() { for (const o of document.querySelectorAll('.node.peek')) o.classList.remove('peek'); const e = document.getElementById('node-sheet'); if (e) e.hidden = true; }
+document.addEventListener('pointerdown', (e) => { touchPointer = e.pointerType === 'touch'; if (!e.target.closest('.node')) unpeek(); }, true);
 function renderMap() {
   const jump = run.jump, avail = availableNodes(run).map(n => n.id), boss = run.map.length - 1;
   const visited = run.history.map(h => h.node);
@@ -143,13 +148,23 @@ function renderMap() {
     const cls = c < jump ? 'taken' : c === jump ? 'now' : '';
     return `<div class="mcol ${cls}"><div class="lbl">${c === boss ? 'Boss' : 'Sector ' + (c + 1)}${c < jump ? (col.some(n => visited.includes(n.id) && (n.type === 'fight' || n.type === 'elite')) ? ' · your outpost' : ' · passed') : ''}</div>` + col.map(n => {
       const t = TRAITS[n.trait] || {}, won = visited.includes(n.id), type = n.boss ? 'boss' : n.type || 'fight', fightish = type === 'fight' || type === 'elite';
-      const d = nodeDetail(t, n.boss, ghostFor(run, n) ? `<br>Ghost fleet of ${run.ghost.name} guards it.` : '', type);
+      const d = nodeCard(n, type, nodeLabel(n), ghostFor(run, n) ? `<br>Ghost fleet of ${run.ghost.name} guards it.` : '');
       const pic = won ? 'won' : n.boss ? 'boss' : fightish && type === 'fight' ? n.trait : type;
-      return `<button class="node ${type} ${fightish ? n.trait || '' : ''} ${won ? 'visited' : ''}" data-node="${n.id}" data-to="${(n.links || []).join(' ')}" ${avail.includes(n.id) ? '' : 'disabled'}><img class="pl" src="${planetUrl(pic, c === jump ? 9 : 7)}" alt=""><b>${n.name}</b><span class="tag">${nodeLabel(n)}</span><small>${d}</small>${avail.includes(n.id) ? `<kbd>${cap('node' + (avail.indexOf(n.id) + 1))}</kbd>` : ''}</button>`;
+      return `<button class="node ${type} ${fightish ? n.trait || '' : ''} ${won ? 'visited' : ''}" data-node="${n.id}" data-to="${(n.links || []).join(' ')}" ${avail.includes(n.id) ? '' : 'disabled'}><img class="pl" src="${planetUrl(pic, c === jump ? 9 : 7)}" alt=""><b>${n.name}</b><span class="tag">${nodeLabel(n)}</span><small class="ncard">${d}</small>${avail.includes(n.id) ? `<kbd>${cap('node' + (avail.indexOf(n.id) + 1))}</kbd>` : ''}</button>`;
     }).join('') + '</div>';
   }).join('');
   requestAnimationFrame(() => { const cur = $('map').querySelector('.mcol.now'); if (cur && $('map').scrollWidth > $('map').clientWidth) $('map').scrollLeft = Math.max(0, cur.offsetLeft - 8); drawRoutes($('map')); });
-  for (const b of document.querySelectorAll('[data-node]')) b.onclick = () => { if (chooseNode(run, b.dataset.node)) { sfx.play('jump'); save(); enter(); } };
+  // PER-349: on touch the first tap on a sector shows its detail card (a sheet at the bottom of the screen), the second tap jumps; mouse and keys jump at once
+  unpeek();
+  for (const b of document.querySelectorAll('[data-node]')) {
+    b.onmouseenter = b.onfocus = () => { if (touchPointer) return; const sh = nodeSheet(), r = b.getBoundingClientRect(); sh.innerHTML = b.querySelector('small.ncard').innerHTML; sh.className = 'ncard float'; sh.hidden = false; const w = sh.offsetWidth, h = sh.offsetHeight; sh.style.left = Math.max(8, r.right + 10 + w > innerWidth ? r.left - w - 10 : r.right + 10) + 'px'; sh.style.top = Math.max(8, Math.min(r.top, innerHeight - h - 8)) + 'px'; };
+    b.onmouseleave = b.onblur = () => { if (!touchPointer) nodeSheet().hidden = true; };
+  }
+  for (const b of document.querySelectorAll('[data-node]')) b.onclick = () => {
+    if (touchPointer && !b.classList.contains('peek')) { unpeek(); b.classList.add('peek'); const sh = nodeSheet(); sh.className = 'ncard'; sh.style.left = sh.style.top = ''; sh.innerHTML = b.querySelector('small.ncard').innerHTML; sh.hidden = false; return; }
+    unpeek(); nodeSheet().hidden = true;
+    if (chooseNode(run, b.dataset.node)) { sfx.play('jump'); save(); enter(); }
+  };
   const net = outpostNet(run);
   $('net-line').textContent = net.length ? `Outpost network: ${net.length} outpost${net.length === 1 ? '' : 's'}, ${Math.max(0, net.length - 1)} link${net.length === 2 ? '' : 's'}, ${outpostFlow(run).toFixed(1)} ore per second in every duel` : 'Take a sector and it becomes an outpost that sends you ore.';
   $('net').innerHTML = net.map((o, i) => `${i ? '<i class="nlink"></i>' : ''}<span class="nd">${o.name}<small>${OUTPOST[o.type].name} · ${o.flow.toFixed(1)}/s</small></span>`).join('');
@@ -446,7 +461,7 @@ function nudge(id, node) { const el = node || (id && $(id)); if (!el) return; el
 
 addEventListener('keydown', (e) => {
   if (e.repeat) return;
-  if (e.target && /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
+  if (e.target && /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) && e.target.type !== 'range') return;
   if (!kbUsed) { kbUsed = true; syncTouch(); }
   const k = e.key.toLowerCase();
   if (ui.ov === 'help') { if (is('close', k) || is('help', k)) ovHide(); return; }   // the key list is open: it only closes
@@ -478,8 +493,8 @@ addEventListener('keydown', (e) => {
     if (mode === 'play' && ui.ov === 'inv') { const n = [1, 2, 3, 4, 5, 6, 7, 8, 9].find((i) => is('upg' + i, k)); const u = n && FIELD_UPGRADES[n - 1]; if (u) ovBuy(u.id); }
     if (mode === 'play') return;
   }
-  if (mode === 'versus' && (is('close', k) || is('pause', k))) return; // a live duel cannot pause
-  if (is('close', k) || is('pause', k)) { setMode(mode === 'paused' ? 'play' : 'paused'); return; }
+  if (is('close', k) || is('pause', k)) { e.preventDefault(); pauseToggle(); return; }
+  if (pmOpen()) return;   // the pause menu is modal: nothing else reaches the game
   if (dev && ['k', 'l', 'o', 'u'].includes(k)) { devDuel({ k: 'win', l: 'lose', o: 'ore', u: 'od' }[k]); return; }
   const f = [1, 2, 3].find((n) => is('form' + n, k));
   if (f) act({ type: 'formation', key: FORMATION_KEYS[f - 1] });
@@ -519,13 +534,75 @@ $('dev-go').onclick = () => devStart($('dev-where').value, $('dev-fleet').value)
 $('continue').onclick = () => start(true);
 $('hg-merge').onclick = () => hangarAct('merge'); $('hg-build').onclick = () => hangarAct('build'); $('hg-go').onclick = leave;
 for (const b of document.querySelectorAll('[data-again]')) b.onclick = () => start(false);
-$('resume').onclick = () => setMode('play');
+// ---------- pause menu (PER-350) ----------
+// Single-player: pauses the game (mode 'paused', the loop skips its steps). Live duel: time cannot stop, so the same menu
+// opens as settings only (sound, music, keys) and the duel runs on behind it.
+const SPEEDS = [0.5, 1, 2, 3];
+function pmOpen() { return !$('pausescr').hidden; }
+function pmSync() {
+  const vsm = mode === 'versus', menuMode = !!$('pausescr') && pmOpen();
+  put('pm-title', vsm ? 'Settings' : 'Paused', 'textContent');
+  put('pm-note', vsm ? 'The live duel runs on. You cannot pause it.' : run && run.dev ? 'Dev run: not saved.' : '', 'textContent');
+  $('pm-run').hidden = vsm; $('pm-speed-line').hidden = vsm; $('pm-auto-line').hidden = vsm; if (vsm) $('pm-confirm').hidden = true;
+  put('resume', (vsm ? 'Back to the duel' : 'Resume') + ' <kbd data-kbd="pause"></kbd>');
+  $('pm-sfx').value = Math.round(sfx.sfxVol * 100); $('pm-mus').value = Math.round(sfx.musicVol * 100);
+  put('pm-sfx-n', Math.round(sfx.sfxVol * 100) + '%', 'textContent'); put('pm-mus-n', Math.round(sfx.musicVol * 100) + '%', 'textContent');
+  put('pm-snd', (sfx.on ? 'Sound on' : 'Sound muted') + ' <kbd data-kbd="sound"></kbd>'); $('pm-snd').classList.toggle('off', !sfx.on);
+  put('pm-music', (sfx.music ? 'Music on' : 'Music off') + ' <kbd data-kbd="music"></kbd>'); $('pm-music').classList.toggle('off', !sfx.music);
+  for (const b of document.querySelectorAll('[data-speed]')) b.classList.toggle('on', Number(b.dataset.speed) === speed);
+  const on = !vsm && sim && Object.values(sim.player.auto).some(Boolean);
+  put('pm-auto', (on ? 'Autopilot ON' : 'Autopilot off') + ' <kbd data-kbd="auto"></kbd>'); $('pm-auto').classList.toggle('hot', !!on);
+  const tag = $('speedtag'); tag.textContent = speed + 'x speed'; tag.classList.toggle('show', speed !== 1);
+  fillCaps();
+}
+function pmConfirm(kind) {
+  const el = $('pm-confirm'); el.hidden = !kind; el.dataset.kind = kind || '';
+  put('pm-ask', kind === 'restart' ? 'Restart this sector from the start? Progress in this fight is lost.' : kind === 'menu' ? 'Back to the menu? The run stays saved; this fight starts again when you continue.' : '', 'textContent');
+  if (kind) $('pm-yes').focus();
+}
+function pauseOpen() {
+  if (mode === 'versus') { $('pausescr').hidden = false; pmSync(); $('resume').focus(); return; }
+  if (mode !== 'play') return;
+  setMode('paused'); pmConfirm(''); pmSync(); $('resume').focus();
+}
+function pauseClose() {
+  pmConfirm('');
+  if (mode === 'versus') { $('pausescr').hidden = true; return; }
+  if (mode === 'paused') setMode('play');
+  document.activeElement && document.activeElement.blur && document.activeElement.blur();
+}
+function pauseToggle() {
+  if (mode !== 'play' && mode !== 'paused' && mode !== 'versus') return;
+  if (pmOpen()) { if (!$('pm-confirm').hidden) { pmConfirm(''); return; } pauseClose(); } else pauseOpen();
+}
+$('resume').onclick = pauseClose; $('b-pause').onclick = pauseToggle;
+$('pm-restart').onclick = () => pmConfirm('restart'); $('pm-menu').onclick = () => pmConfirm('menu'); $('pm-no').onclick = () => pmConfirm('');
+$('pm-yes').onclick = () => {
+  const kind = $('pm-confirm').dataset.kind; pmConfirm('');
+  if (kind === 'restart' && run) { setMode('play'); startDuel(); toast('Sector restarted'); }
+  else if (kind === 'menu') backToMenu();
+};
+function backToMenu() {
+  save();   // the run is saved when each sector starts; a dev run is never saved
+  newGame((Math.random() * 1e6) | 0, 'smart'); setMode('title');
+  const sv = loadSave(); $('continue').hidden = !sv;
+  if (sv) $('continue').textContent = `Continue run · jump ${sv.jump + 1} of ${totalJumps()}`;
+}
+$('pm-sfx').oninput = (e) => { sfx.unlock(); sfx.setSfxVol(e.target.value / 100); put('pm-sfx-n', e.target.value + '%', 'textContent'); };
+$('pm-sfx').onchange = (e) => { sfx.play('card'); e.target.blur(); };
+$('pm-mus').oninput = (e) => { sfx.unlock(); sfx.setMusicVol(e.target.value / 100); put('pm-mus-n', e.target.value + '%', 'textContent'); };
+$('pm-mus').onchange = (e) => e.target.blur();
+$('pm-snd').onclick = () => soundToggle(); $('pm-music').onclick = () => musicToggle();
+for (const b of document.querySelectorAll('[data-speed]')) b.onclick = () => { setSpeed(Number(b.dataset.speed)); };
+function setSpeed(x) { speed = SPEEDS.includes(x) ? x : 1; kv.set('deepline.speed', String(speed)); if (pmOpen()) pmSync(); else put('speedtag', speed + 'x speed', 'textContent'), $('speedtag').classList.toggle('show', speed !== 1); }
+$('pm-auto').onclick = () => { if (sim && command(sim, { type: 'auto', key: 'all' })) { sfx.play('card'); } pmSync(); };
+$('pm-keys').onclick = () => ovToggle('help');
 for (const b of document.querySelectorAll('.b-sound:not(.b-music):not(.b-style):not(#b-help-top)')) b.onclick = soundToggle;
-function soundToggle() { sfx.unlock(); const on = sfx.toggle(); syncSound(); toast(on ? 'Sound on' : 'Sound off'); }
+function soundToggle() { sfx.unlock(); const on = sfx.toggle(); syncSound(); if (pmOpen()) pmSync(); toast(on ? 'Sound on' : 'Sound off'); }
 for (const b of document.querySelectorAll('.b-music')) b.onclick = musicToggle;
 for (const b of document.querySelectorAll('[data-mstyle]')) b.onclick = () => { sfx.unlock(); toast('Music style: ' + sfx.setMusicStyle(b.dataset.mstyle)); syncSound(); };
 for (const b of document.querySelectorAll('[data-sstyle]')) b.onclick = () => { sfx.unlock(); toast('Sound style: ' + sfx.setSfxStyle(b.dataset.sstyle)); syncSound(); };
-function musicToggle() { sfx.unlock(); const on = sfx.toggleMusic(); syncSound(); toast(on ? 'Music on' : 'Music off'); }
+function musicToggle() { sfx.unlock(); const on = sfx.toggleMusic(); syncSound(); if (pmOpen()) pmSync(); toast(on ? 'Music on' : 'Music off'); }
 function syncSound() {
   for (const b of document.querySelectorAll('[data-mstyle]')) b.classList.toggle('on', b.dataset.mstyle === sfx.musicStyle);
   for (const b of document.querySelectorAll('[data-sstyle]')) b.classList.toggle('on', b.dataset.sstyle === sfx.sfxStyle);
@@ -625,7 +702,7 @@ function frame(now) {
     else if (!vs && wall - vsListT > 2) vsList();
   }
   if (mode === 'versus' || mode === 'vsend') {
-    vs.update(dt * speed, dt);
+    vs.update(dt * (Q.get('speed') ? speed : 1), dt);   // a saved game speed never reaches a live duel
     const view = vs.view();
     for (const e of vs.drain()) { fx.onEvent(e, view); if (mode === 'versus') sfx.onEvent(e); }
     fx.takeStop(); fx.update(dt); t1 = performance.now();
@@ -662,7 +739,7 @@ function frame(now) {
 }
 
 async function boot() {
-  await loadKv(); sfx.readMuted(); loadPilot(); pilotHtml();
+  await loadKv(); sfx.readMuted(); { const sp = Number(Q.get('speed') || kv.get('deepline.speed') || 1); speed = Q.get('speed') ? sp : [0.5, 1, 2, 3].includes(sp) ? sp : 1; } loadPilot(); pilotHtml();
   try { setOverrides(JSON.parse(kv.get('deepline.keys') || '{}')); } catch (e) { setOverrides({}); }
   fillCaps(); syncTouch(); touchQ.addEventListener && touchQ.addEventListener('change', syncTouch);
   for (const [id, k] of [['i-miner', 'miner'], ['i-hg-merge', 'heavy'], ['i-hg-build', 'fighter'], ['i-hg-auto', 'elite'], ['logo-ship', 'mother'], ['fl-fighter', 'fighter'], ['fl-heavy', 'heavy'], ['fl-elite', 'elite']]) {
@@ -683,12 +760,13 @@ async function boot() {
   // ---------- test hooks (used by tools/dl.py and the e2e tests) ----------
   window.__dl = {
     overlay: () => (ui && ui.ov) || '', keyOf, cap, keyRows: () => KEYS.map((k) => ({ id: k.id, key: keyOf(k.id), scope: k.scope })), helpRows: () => helpRows(), rebind: (id, key) => { setBinding(id, key); kv.set('deepline.keys', JSON.stringify(getOverrides())); fillCaps(); if (ui.ov) ovRender(); }, setOre: (n) => { sim.player.ore = n; }, log: () => sim.log.map(c => ({ ...c })),
-    hangarStep: (n) => hangarStep(n), ready: true, version: 'run-2026-12-30', storage: () => kv.where, dev: (where, fleet) => { dev = true; syncDev(); devStart(where, fleet); }, upgrade: (part) => { const ok = hangarUpgrade(run, part); if (ok) hangarRefresh(); return ok; }, sound: () => ({ on: sfx.on, started: sfx.started, music: sfx.music, mood: sfx.mood, musicStyle: sfx.musicStyle, sfxStyle: sfx.sfxStyle }), run: () => run, save: () => (loadSave()), resume: () => start(true), hangar: (w) => hangarAct(w), pick: (i) => chooseReward(i), leave, node: (id) => { if (chooseNode(run, id)) { save(); enter(); return true; } return false; },
+    hangarStep: (n) => hangarStep(n), ready: true, version: 'run-2026-12-30', storage: () => kv.where, dev: (where, fleet) => { dev = true; syncDev(); devStart(where, fleet); }, upgrade: (part) => { const ok = hangarUpgrade(run, part); if (ok) hangarRefresh(); return ok; }, sound: () => ({ sfxVol: sfx.sfxVol, musicVol: sfx.musicVol, on: sfx.on, started: sfx.started, music: sfx.music, mood: sfx.mood, musicStyle: sfx.musicStyle, sfxStyle: sfx.sfxStyle }), run: () => run, save: () => (loadSave()), resume: () => start(true), hangar: (w) => hangarAct(w), pick: (i) => chooseReward(i), leave, node: (id) => { if (chooseNode(run, id)) { save(); enter(); return true; } return false; },
     pilot: () => ({ ...pilot, rank: rankOf(pilot.xp).rank }), setPilot: (xp) => { pilot.xp = xp; savePilot(); pilotHtml(); }, hard: (on) => { heatSel = on ? 1 : 0; pilotHtml(); }, heat: (n, m = '') => { heatSel = n; mutSel = m; pilotHtml(); },
     sendGhostForTest: () => sendGhost(),
-    vs: () => vs && { st: { ...vs.st }, m: vs.summary(), hash: vs.hash(), turns: vs.turns(), log: vs.s.log.length, seed: vs.s.seed }, vsOk: () => vsOk, lobby: () => lobby(), vsOpen: () => vsOpen(), vsJoin: (r) => vsJoin(r), setSpeed: (x) => { speed = x; }, mode: () => mode, level: (id) => sectorLevel(run.map.flat().find(n => n.id === id), run.jump + 1, run.heat || 0), rarity: (id) => CARDS.find(c => c.id === id).rarity, start: (m) => start(false, m), eventPick: (i) => eventPick(i), state: () => summary(sim), hash: () => hash(sim),
+    vs: () => vs && { st: { ...vs.st }, m: vs.summary(), hash: vs.hash(), turns: vs.turns(), log: vs.s.log.length, seed: vs.s.seed }, vsOk: () => vsOk, lobby: () => lobby(), vsOpen: () => vsOpen(), vsJoin: (r) => vsJoin(r), setSpeed: (x) => { speed = x; }, pauseMenu: () => ({ open: pmOpen(), mode }), speed: () => speed, mode: () => mode, level: (id) => sectorLevel(run.map.flat().find(n => n.id === id), run.jump + 1, run.heat || 0), rarity: (id) => CARDS.find(c => c.id === id).rarity, start: (m) => start(false, m), eventPick: (i) => eventPick(i), state: () => summary(sim), hash: () => hash(sim),
     step: (seconds) => { const n = Math.round(seconds / DT); for (let i = 0; i < n && (sim.phase === 'play' || i < 200); i++) { if (bot) for (const c of bot(sim)) command(sim, c); step(sim); } for (const e of sim.events) fx.onEvent(e, sim); sim.events.length = 0; if (mode === 'play') hud(true); return summary(sim); },
     cmd: (c) => act(c), hold: (on = true) => { hold = on; }, setBot: (name) => { bot = name ? BOTS[name]() : null; },
+    redraw: () => { if (mode === 'map') renderMap(); }, // test hook (PER-349): draw the map again after a test changed a node
     finish: () => { if (mode === 'play' && sim.phase !== 'play') duelEnd(); return mode; },
     worldToScreen: (x, y) => R.toScreen(x, y), colourCount: () => R.colourCount(),
     perfLog: (clear) => { const l = perf.log; if (clear) perf.log = []; return l; },
