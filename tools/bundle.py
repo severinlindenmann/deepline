@@ -6,6 +6,7 @@ import base64, pathlib, re, sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC = ROOT / 'src'
 IMP = re.compile(r"^import\s*\{([^}]*)\}\s*from\s*'([^']+)';\s*$", re.M)
+STAR = re.compile(r"^export\s*\*\s*from\s*'([^']+)';\s*$", re.M)  # export * from './x.js'; (data.js, PER-347)
 SIDE = re.compile(r"^import\s*'([^']+)';\s*$", re.M)  # import './x.js'; (run it for its effects, PER-347)
 EXP = re.compile(r"^export\s+(?:async\s+)?(function\*?|const|let|class)\s+([A-Za-z_$][\w$]*)", re.M)
 
@@ -18,7 +19,7 @@ def visit(path):
         return
     seen.add(path)
     text = path.read_text()
-    for m in sorted([*IMP.finditer(text), *SIDE.finditer(text)], key=lambda m: m.start()):  # in source order, like the browser
+    for m in sorted([*IMP.finditer(text), *SIDE.finditer(text), *STAR.finditer(text)], key=lambda m: m.start()):  # in source order, like the browser
         visit(path.parent / m.group(m.lastindex))
     order.append(path)
 
@@ -52,9 +53,12 @@ def convert(path):
 
     code = IMP.sub(imp, code)
     code = SIDE.sub('', code)  # its module already ran, in order
+    stars = [key((path.parent / m).resolve()) for m in STAR.findall(code)]
+    code = STAR.sub('', code)
     if re.search(r'^\s*(import|export)\b', code, re.M):
         sys.exit(f'bundle: unsupported import/export form in {path}')
-    return f"__m['{key(path)}'] = (() => {{\n{code}\nreturn {{ {', '.join(names)} }};\n}})();\n"
+    spread = ''.join(f"...__m['{k}'], " for k in stars)
+    return f"__m['{key(path)}'] = (() => {{\n{code}\nreturn {{ {spread}{', '.join(names)} }};\n}})();\n"
 
 
 def main():
