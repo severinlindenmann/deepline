@@ -53,4 +53,6 @@ r = subprocess.run([sys.executable, REAP, '--dry', '--age', '0'], capture_output
 check('reap lists only Deepline orphans', all('deepline' in l.lower() or 'Brave' in l or 'tools/' in l for l in r.stderr.splitlines()), r.stderr)
 sp = subprocess.Popen(['sleep', '100']); r = subprocess.run([sys.executable, REAP, '--age', '0'], capture_output=True, text=True); alive_ = sp.poll() is None; sp.kill()
 check('reap never touches other processes', alive_)
+r = lim('extra-test', '--', 'sh', '-c', 'echo P=$DL_PROFILE', env=dict(ENV, EXTRA_POWER='off'))
+check('extra profile runs here when extra power is off', 'P=test' in r.stdout and 'running here as test' in r.stderr, r.stdout + r.stderr)
 print(f'{ok} checks passed'); sys.exit(1 if check.bad else 0)
