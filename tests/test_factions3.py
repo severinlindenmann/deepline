@@ -104,14 +104,14 @@ def test_wreckfield_on_the_map_and_its_wrecks_in_the_duel(g):
 def test_bulwark_lays_mines_and_prospector_sends_a_flare(g):
     g.open('play=1&hold=1&seed=3&mother=bulwark')
     g.js('window.__dl.setOre(300)')
-    assert g.page.locator('#b-minelayer').is_visible()
+    g.page.locator('#b-minelayer').wait_for(state='visible', timeout=5000)  # PER-357: the roster button comes with the first HUD frame (late on a busy machine)
     g.page.click('#b-minelayer')
     st = g.step(12)
     assert st['ships']['minelayer'] == 1 and st['mines'] >= 1, (st['ships'], st['mines'])
     g.shot('duel-mines')
     g.open('play=1&hold=1&seed=3&mother=prospector')
     g.js('window.__dl.setOre(300)')
-    assert g.page.locator('#b-flare').is_visible()
+    g.page.locator('#b-flare').wait_for(state='visible', timeout=5000)  # PER-357: the roster button comes with the first HUD frame (late on a busy machine)
     g.key('d')  # fourth roster ship: Flare
     st = g.step(1.5)
     assert st['flares'] == 1, st
