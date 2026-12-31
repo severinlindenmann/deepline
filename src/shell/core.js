@@ -59,8 +59,10 @@ export function newGame(seed, withBot, setup) {
 
 export function setMode(m) {
   if (m !== 'play' && m !== 'versus') A.ovHide();
+  { const h = A.closeHint && S.ui && S.ui.hintOpen; if (h && (h === 'map' ? m !== 'map' : m !== 'play' && m !== 'paused')) A.closeHint(); } // PER-358: a hint goes with its screen
   S.mode = m; document.body.dataset.mode = m === 'versus' ? 'play' : m; document.body.classList.toggle('vs', m === 'versus');
   if (m !== 'play' && m !== 'paused') sfx.setMood('calm');
   for (const el of document.querySelectorAll('[data-screen]')) el.hidden = el.dataset.screen !== m;
+  if (m === 'map' && A.firstHint) { try { A.firstHint(['map']); } catch (e) { /* a hint must never stop the map */ } }
 }
 

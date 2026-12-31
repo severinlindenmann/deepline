@@ -7,6 +7,7 @@ import { makeFx } from '../render/fx.js';
 import { duelApi, makeLockstep } from '../ui/versus.js';
 import { toGame, mergeOptions as vsMergeOptions } from '../sim/versus.js';
 import { $, put, sfx, setMode } from './core.js';
+import { capNote } from '../ui/keys.js';
 // ---------- live 1v1 duel (PER-309): lobby -> versus -> vsend ----------
 // Only in the released app (it has the relay api/duel/*). The duel itself runs in src/ui/versus.js (lockstep) and src/sim/versus.js.
 S.vs = null; S.vsEndAt = 0; S.vsListT = 0; S.vsOk = false;
@@ -79,7 +80,7 @@ function vsHud() {
   A.paintStance(m.stance);
   const box = $('queue'), kinds = m.queue.join(',');
   if (box.dataset.k !== kinds) { box.dataset.k = kinds; box.innerHTML = m.queue.map(k => `<i class="${k}"></i>`).join(''); }
-  const html = m.power < 4 ? 'Build fighters and merge them. Press <b>A</b> and the autopilot builds, merges and attacks for you.' : 'Click the rival mothership to send the fleet. <b>R</b> pulls your miners home when ships come.';
+  const html = m.power < 4 ? `Build fighters and merge them. Autopilot${capNote('auto')} builds, merges and attacks for you.` : `Click the rival mothership to send the fleet. Recall${capNote('recall')} pulls your miners home when ships come.`;
   if (html !== S.ui.shownObjective) { S.ui.shownObjective = html; $('obj-text').innerHTML = html; }
   put('obj-list', '');
   put('clock', A.fmt(m.t), 'textContent');
