@@ -30,6 +30,7 @@ The player acts only through `command(state, cmd)`; seed + command log replays a
 | change keys or touch | `src/shell/input.js` (bindings in `src/ui/keys.js`) |
 | add a test hook | `window.__dl` in `src/main.js` |
 | live 1v1 | `src/sim/versus.js`, `src/ui/versus.js`, server in `publish/deepline` |
+| daily run, run history, Hall of fleets, share card | `src/sim/hall.js` (rules), `src/ui/hall.js` + `src/ui/share.js` (page, card text), `src/shell/hall.js` (wiring), board `api/daily` in `publish/deepline` |
 
 ## Styles (css/, PER-347)
 Six files, loaded in this order by `index.html`; a later file overrides an earlier one (the look was built in passes), so the order is the cascade:
