@@ -193,6 +193,36 @@
     ],
     "seeds": "1-40"
    }
+  ],
+  "modules": [
+   {
+    "personas": [
+     "smart",
+     "rush",
+     "passive",
+     "idle",
+     "boost",
+     "no-parts",
+     "mod-laser",
+     "mod-hull",
+     "mod-ai",
+     "mod-field",
+     "mod-flak",
+     "mod-cloak",
+     "mod-tractor",
+     "mod-refinery",
+     "mod-yard",
+     "mod-capacitor",
+     "build-guard",
+     "build-hunter",
+     "build-economy",
+     "build-tank"
+    ],
+    "scenarios": [
+     "standard"
+    ],
+    "seeds": "1-40"
+   }
   ]
  },
  "bands": [

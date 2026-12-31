@@ -11,6 +11,7 @@ def check_screen(g, w, h, label):
       const vis = e => { const c = getComputedStyle(e); const b = e.getBoundingClientRect(); return c.visibility !== 'hidden' && c.display !== 'none' && b.width > 0 && b.height > 0 && !e.closest('[hidden]') && e.disabled !== true; };
       for (const e of document.querySelectorAll('button, .act, .node, .card, .fm, [data-r]')) {
         if (!vis(e) || e.closest('#dev') || e.closest('#devtag')) continue;
+        if (e.closest('.mshelf')) { const sh = e.closest('.mshelf').getBoundingClientRect(); if (sh.left < -1 || sh.right > w + 1) bad.push('module row sideways'); continue; } // PER-324: the module shelf is a row you swipe; the row itself must fit
         const b = e.getBoundingClientRect();
         if (b.left < -1 || b.right > w + 1) bad.push((e.id || e.className) + ' sideways ' + Math.round(b.left) + '..' + Math.round(b.right));
         if (b.height < 30 || b.width < 30) bad.push((e.id || e.className) + ' too small ' + Math.round(b.width) + 'x' + Math.round(b.height));

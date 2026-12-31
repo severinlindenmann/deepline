@@ -1,13 +1,7 @@
-// Upgrades and economy pieces: ship parts, mid-round upgrades, outposts, salvage, marks, Overdrive. Part of the game's numbers (src/sim/data.js re-exports every file here).
+// Upgrades and economy pieces: mid-round upgrades, outposts, salvage, marks, Overdrive. Part of the game's numbers (src/sim/data.js re-exports every file here).
 import { BRANCH_MARK } from './branches.js';
 
-// Mothership parts, upgraded in the hangar with ore. Level 0 is the start. `cost[i]` buys level i+1.
-export const SHIP_PARTS = {
-  laser:  { name: 'Mining laser turret', text: ['Laser 5 dmg', 'Laser 7 dmg, longer reach', 'Laser 9 dmg, longer reach'], cost: [70, 140], mods: [{}, { motherDmg: 1.4, motherRange: 12 }, { motherDmg: 1.8, motherRange: 24 }] },
-  hull:   { name: 'Hull plating',        text: ['420 hull', '+25 % hull', '+50 % hull'],                                    cost: [60, 120], mods: [{}, { motherHp: 1.25 }, { motherHp: 1.5 }] },
-  ai:     { name: 'AI chip',            text: ['No AI chip', 'AI 1: mines and aims by itself', 'AI 2: defends, times Overdrive, hints merges, asks for wishes'], cost: [60, 100], mods: [{}, { ai: 1 }, { ai: 2 }] },
-  field:  { name: 'Repair field',        text: ['Small field on recall', 'Bigger, faster field', 'Big field, always a little on', 'Two repair drones mend the worst-hit ship'], cost: [60, 130, 190], mods: [{}, { repair: 1 }, { repair: 2 }, { repair: 3 }] },
-};
+// Mothership parts became the module slots of PER-324 (modules.js).
 
 // Mid-round upgrades (PER-333): bought from the inventory during a duel, once each, with ore. Each later buy in the same duel costs `step` more.
 // `mods` use the same keys as cards (read in duel.js); `heal` and `charge` are one-time effects on buying.

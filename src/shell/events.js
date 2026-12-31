@@ -1,11 +1,12 @@
 // Events with a choice and a price, rewards, run end screens and Retry.
 // Part of the game shell, split out of main.js (PER-347): shared state is S, functions other parts call are in A (src/shell/state.js).
+import { hangarModulesHtml } from '../ui/modules.js';
 import { S, A } from './state.js';
-import { CARDS, SHIP_PARTS, AI_WISHES, MARK, OUTPOST, HEAT, MUTATORS, COMBAT_KINDS, SMELTER, CRAFT, MARKET } from '../sim/data.js';
+import { CARDS, AI_WISHES, MARK, OUTPOST, HEAT, MUTATORS, COMBAT_KINDS, SMELTER, CRAFT, MARKET } from '../sim/data.js';
 import { RANKS, rankOf, heatAvailable } from '../sim/pilot.js';
 import { runBranch, setBranch } from '../sim/run.js';
 import { foundIn } from '../sim/branch.js';
-import { pickCard, hangarMerge, hangarBuild, hangarMergeOptions, leaveHangar, totalJumps, migrateRun, hangarUpgrade, partCost, hangarAuto, suggestCard, buyCard, cardPrice, rerollCards, lockCard, takeRelic, relicOf, currentEvent, eventChoose, eventCanPay, answerWish, wishCost, wishAffordable, outpostNet, outpostFlow, setOutpost, motherOf, hangarBuildCost, hangarSmelt, hangarCraft, hangarCraftBlocked, marketPrice, hangarSell, hangarHire, hangarBuyShip, squadCost, shipCredits } from '../sim/run.js';
+import { pickCard, hangarMerge, hangarBuild, hangarMergeOptions, leaveHangar, totalJumps, migrateRun, hangarUpgrade, hangarRemove, moduleBlocked, slotsFree, partCost, hangarAuto, suggestCard, buyCard, cardPrice, rerollCards, lockCard, takeRelic, relicOf, currentEvent, eventChoose, eventCanPay, answerWish, wishCost, wishAffordable, outpostNet, outpostFlow, setOutpost, motherOf, hangarBuildCost, hangarSmelt, hangarCraft, hangarCraftBlocked, marketPrice, hangarSell, hangarHire, hangarBuyShip, squadCost, shipCredits } from '../sim/run.js';
 import { kv } from '../kv.js';
 import { spriteDataUrl } from '../render/sprites.js';
 import { eventArt } from '../ui/eventart.js';
@@ -35,12 +36,7 @@ function hangarRefresh() {
     + (motherOf(S.run).alloy ? `<div><b style="color:#9fd3ff">${S.run.alloy || 0} alloy</b><span>Mk III costs ${motherOf(S.run).mk3 || SMELTER.mk3}, parts are paid in alloy</span></div><button class="smelt" id="hg-smelt" title="The Smelter: ${SMELTER.ore} ore make 1 alloy">Smelter: ${SMELTER.batch * SMELTER.ore} ore to ${SMELTER.batch} alloy</button>` : '');
   if ($('hg-smelt')) { $('hg-smelt').classList.toggle('off', S.run.ore < SMELTER.batch * SMELTER.ore); $('hg-smelt').onclick = () => { if (hangarSmelt(S.run)) { sfx.play('upgrade'); hangarRefresh(); save(); } else { sfx.play('nope'); A.nudge('hg-smelt'); } }; }
   if (!$('hg-ship').firstChild) $('hg-ship').innerHTML = hangarShip();
-  $('hg-parts').innerHTML = Object.entries(SHIP_PARTS).map(([id, P]) => {
-    const l = S.run.ship[id] || 0, c = partCost(S.run, id);
-    const pips = P.mods.map((_, i) => `<i class="${i <= l ? 'on' : ''}"></i>`).join('');
-    return `<button class="part ${c === null ? 'max' : S.run.ore < c ? 'off' : ''}" data-part="${id}"><small>${P.name}</small><span class="pips">${pips}</span><b>${P.text[l]}</b>` +
-      `<em>${c === null ? 'Top level' : `Next: ${P.text[l + 1]} · ${c} ore`}</em></button>`;
-  }).join('');
+  $('hg-parts').innerHTML = hangarModulesHtml(S.run, S.swap || '');
   if (S.run.scrap !== undefined) { // Scrapper (PER-341): the crafting bench sits with the parts, so it shows on every screen size
     const why = { scrap: 'not enough scrap', ore: 'not enough ore', alloy: 'not enough alloy', made: 'made for this run' };
     $('hg-parts').insertAdjacentHTML('beforeend', `<div class="craft-head"><b>${S.run.scrap} scrap</b> · ${S.run.alloy || 0} alloy · crafting bench</div>` + ['press', 'plating', 'overclock'].map(id => { const R = CRAFT[id], b = hangarCraftBlocked(S.run, id);
@@ -59,7 +55,14 @@ function hangarRefresh() {
       for (const b of document.querySelectorAll('[data-mk]')) b.onclick = () => { const id = b.dataset.mk, ok = id === 'sell' ? hangarSell(S.run) : id === 'hire' ? hangarHire(S.run) : hangarBuyShip(S.run, id.slice(4)); if (ok) { sfx.play('upgrade'); hangarRefresh(); save(); } else { sfx.play('nope'); A.nudge(null, b); } };
     }
   }
-  for (const b of document.querySelectorAll('[data-part]')) b.onclick = () => { if (hangarUpgrade(S.run, b.dataset.part)) { sfx.play('upgrade'); hangarRefresh(); save(); } else { sfx.play('nope'); A.nudge(null, b); } };
+  for (const b of document.querySelectorAll('[data-part]')) b.onclick = () => { // PER-324: a free slot takes the module at once; with all slots full the click picks it and the slots offer "Replace"
+    const id = b.dataset.part;
+    if (moduleBlocked(S.run, id) || (partCost(S.run, id) ?? 1e9) > S.run.ore) { sfx.play('nope'); A.nudge(null, b); return; }
+    if (slotsFree(S.run) < 1) { S.swap = S.swap === id ? '' : id; hangarRefresh(); return; }
+    if (hangarUpgrade(S.run, id)) { sfx.play('upgrade'); S.swap = ''; hangarRefresh(); save(); }
+  };
+  for (const b of document.querySelectorAll('[data-replace]')) b.onclick = () => { if (S.swap && hangarUpgrade(S.run, S.swap, b.dataset.replace)) { sfx.play('upgrade'); S.swap = ''; hangarRefresh(); save(); } else { sfx.play('nope'); A.nudge(null, b); } };
+  for (const b of document.querySelectorAll('[data-take]')) b.onclick = () => { if (hangarRemove(S.run, b.dataset.take)) { sfx.play('formation'); hangarRefresh(); save(); } };
   const net = outpostNet(S.run);
   $('hg-net-flow').textContent = `${outpostFlow(S.run).toFixed(1)} ore per second in every duel`;
   $('hg-net').innerHTML = net.map(o => `<div class="ob"><span>${o.name}<small> ${o.links} link${o.links === 1 ? '' : 's'} · ${o.flow.toFixed(1)}/s</small></span>` + ['drill', 'relay'].map(t => `<button class="${o.type === t ? 'on' : ''}" data-ob="${o.id}:${t}" title="${OUTPOST[t].text}">${OUTPOST[t].name}</button>`).join('') + '</div>').join('');

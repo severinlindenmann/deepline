@@ -71,7 +71,8 @@ export function makeFx() {
         if (hit) burst(x, e.y, 5, ramp, 68, 0.2);
         break;
       }
-      case 'beam': lines.push({ x: e.x, y: e.y, tx: e.tx, ty: e.ty, life: 0.1, max: 0.1, c: K.cyan2, w: 1 }); burst(e.tx, e.ty, 5, CYAN, 50, 0.25, 1, 1); break;
+      case 'beam': lines.push({ x: e.x, y: e.y, tx: e.tx, ty: e.ty, life: e.tractor ? 0.5 : 0.1, max: e.tractor ? 0.5 : 0.1, c: e.tractor ? K.violet2 : e.flak ? K.gold2 : K.cyan2, w: e.tractor ? 2 : 1 }); burst(e.tx, e.ty, 5, CYAN, 50, 0.25, 1, 1); break;
+      case 'cloak': rings.push({ x: e.x, y: e.y, r: 6, v: 90, life: 0.5, max: 0.5, c: K.violet2 }); burst(e.x, e.y, 14, CYAN, 40, 0.5, 1, 1); break; // Cloak (PER-324)
       case 'chain': lines.push({ x: e.x, y: e.y, tx: e.tx, ty: e.ty, life: 0.16, max: 0.16, c: K.gold2, w: 1, zig: true }); break;
       case 'launch': burst(e.x, e.y, 8, CYAN, 30, 0.35, 1, 1); break;
       case 'spawn': burst(e.x, e.y, 6, PINK, 25, 0.4, 1, 1); break;

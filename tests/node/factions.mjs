@@ -86,7 +86,7 @@ function foe(s, kind, x, y, hp = 9999) { // a frozen hive ship
 // 6. Mind: AI chip 2 at the start, wishes cheaper, own move orders 1 s late, autopilot orders on time
 { const r = newRun(5, 1, 0, '', 'quick', 'mind');
   must(r.ship.ai === 2 && r.mother === 'mind', 'the Mind starts with the AI chip at level 2');
-  const p = newRun(5, 1, 0, '', 'quick', 'prospector'); p.ship.ai = 2;
+  const p = newRun(5, 1, 0, '', 'quick', 'prospector'); p.modules = ['ai']; p.ship.ai = 2;
   must(wishCost(r, 'mining').ore < wishCost(p, 'mining').ore, 'Mind wishes cost less ore');
   chooseNode(r, availableNodes(r)[0].id); const d = duelSetup(r), s = createDuel(d.level, d.seed, d.opts);
   must(s.mods.orderDelay === 1 && s.mods.autoEvery === 0.6 && s.mods.ai === 2, 'Mind mods reach the duel');

@@ -1,0 +1,21 @@
+/* Mothership module slots in the hangar and the inventory (PER-324). Linked after the other screens, before polish.css. */
+#hg-parts .mslots { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.mslot { border: 2px solid var(--edge, #3a3f5c); padding: 7px 10px; display: grid; gap: 3px; align-content: start; min-width: 0; background: var(--ink, #0c1124); }
+.mslot small { font-size: 12px; color: var(--dust, #8a93b8); }
+.mslot b { font: 600 15px var(--H, inherit); color: var(--cream, #fff); }
+.mslot span { font-size: 12px; color: var(--parch, #cfd5ee); line-height: 1.3; }
+.mslot.empty { border-style: dashed; } .mslot.empty b { color: var(--dust, #8a93b8); font-weight: 500; }
+.mslot .mtake { all: unset; cursor: pointer; justify-self: start; margin-top: 3px; font-size: 12px; padding: 3px 8px; border: 1px solid var(--edge, #3a3f5c); color: var(--dust, #8a93b8); }
+.mslot .mtake:hover { border-color: var(--ore, #ffcf5a); color: var(--cream, #fff); }
+.mslot .mtake.swap { border-color: var(--ore, #ffcf5a); color: var(--ore, #ffcf5a); }
+.part.armed { box-shadow: inset 0 0 0 2px var(--cyan, #5ef0f0) !important; }
+.part[data-part=flak] { --c: #ff9d5c; } .part[data-part=cloak] { --c: #b79bff; } .part[data-part=tractor] { --c: #5ef0f0; } .part[data-part=refinery] { --c: var(--ore, #ffcf5a); } .part[data-part=yard] { --c: #8fd18a; } .part[data-part=capacitor] { --c: var(--gold, #ffcf5a); }
+.slots .slot.empty { border-style: dashed; } .slot span { color: var(--dust, #8a93b8); font-size: 11.5px; line-height: 1.25; }
+#hg-parts .mshelf { display: contents; }
+/* phone: the three slots are chips in one row, the ten modules a row you swipe, so the hangar still fits one screen (PER-317) */
+@media (max-width: 760px) {
+  #hg-parts .mslots { gap: 4px; } .mslot { padding: 3px 6px; gap: 0; } .mslot small, .mslot span { display: none; } .mslot b { font-size: 12px; }
+  .mslot .mtake { margin-top: 2px; font-size: 11px; padding: 1px 6px; }
+  #hg-parts .mshelf { display: flex; grid-column: 1 / -1; gap: 6px; overflow-x: auto; padding-bottom: 2px; -webkit-overflow-scrolling: touch; }
+  #hg-parts .mshelf .part { flex: 0 0 auto; width: 132px; }
+}

@@ -3,9 +3,9 @@
 // A persona never adapts: it plays the same plan in every scenario, so a plan that wins above 70 % everywhere is a dominant strategy.
 import { hypot } from './dmath.js';
 import { createDuel, step, command, summary, mergeOptions, buildCost, isFighter, shipOf, craftBlocked } from './duel.js';
-import { UNITS, TIER } from './data.js';
+import { UNITS, TIER, MODULE_KEYS, MODULES } from './data.js';
 import { newRun, duelSetup, finishDuel, availableNodes, chooseNode, hangarUpgrade, hangarMerge, hangarBuild, pickCard, leaveHangar,
-  answerWish, wishCost, setOutpost, aiLevel, hangarAuto, buyCard, cardPrice, currentEvent, eventChoose, eventCanPay, autoCraft, autoTrade, cardScore, takeRelic, rerollCards, rerollCost, lockCard, relicOf } from './run.js';
+  answerWish, wishCost, setOutpost, aiLevel, hangarAuto, buyCard, cardPrice, currentEvent, eventChoose, eventCanPay, autoCraft, autoTrade, cardScore, takeRelic, rerollCards, rerollCost, lockCard, relicOf, syncShip } from './run.js';
 
 // ---------- the duel plan of a persona ----------
 // o: think (seconds between decisions), miners (wanted), minersFirst, merge, attackPower, keepAttack, ring (defend home), forms (Wall/Spear),
@@ -172,14 +172,20 @@ export const PERSONAS = {
   swarmer:      { note: 'smart, every merge into a Swarmer (splits into Mk I)', branch: 'swarmer', d: SMART, h: SMART_H, m: ['rich'] },
   // Evolutions (PER-322): a branch plus the card or part of one recipe from the start, so every Mk III it makes evolves.
   evoArc:       { note: 'Lancer with Chain lasers: Arc Lancer', branch: 'lancer', gift: { cards: ['chain'] }, d: SMART, h: SMART_H, m: ['rich'] },
-  evoRail:      { note: 'Lancer with the laser turret upgraded: Rail Lancer', branch: 'lancer', gift: { ship: { laser: 1 } }, d: SMART, h: SMART_H, m: ['rich'] },
+  evoRail:      { note: 'Lancer with the laser turret upgraded: Rail Lancer', branch: 'lancer', gift: { modules: ['laser'] }, d: SMART, h: SMART_H, m: ['rich'] },
   evoWarden:    { note: 'Bulwark with Reinforced hull: Warden', branch: 'bulwark', gift: { cards: ['hull'] }, d: SMART, h: SMART_H, m: ['rich'] },
-  evoCitadel:   { note: 'Bulwark with the repair field at level 3: Citadel', branch: 'bulwark', gift: { ship: { field: 2 } }, d: SMART, h: SMART_H, m: ['rich'] },
+  evoCitadel:   { note: 'Bulwark with the repair field at level 3: Citadel', branch: 'bulwark', gift: { modules: ['field'] }, d: SMART, h: SMART_H, m: ['rich'] },
   evoMatron:     { note: 'Swarmer with Twin hangar: Swarm Matron', branch: 'swarmer', gift: { cards: ['twin'] }, d: SMART, h: SMART_H, m: ['rich'] },
   evoHornet:    { note: 'Swarmer with Heavy plating: Hornet Queen', branch: 'swarmer', gift: { cards: ['plate'] }, d: SMART, h: SMART_H, m: ['rich'] },
   // Controls: the same branch and gift with evolutions switched off, so the evolutions plan shows what each evolution adds.
   passive:      { note: 'Does nothing', d: { idle: true }, h: { parts: [], build: false, merge: false, cards: 'first' }, m: 'first' },
   // ablations of smart: remove one decision and see what changes (a decision that changes nothing is not a decision)
+  // PER-324: one persona per module (smart with only that module fitted, in every hangar) and four whole ship builds, against 'no-parts'
+  ...Object.fromEntries(MODULE_KEYS.map(id => ['mod-' + id, { ablate: 'module ' + id, note: 'smart with only the ' + MODULES[id].name, d: SMART, h: { ...SMART_H, parts: [id] }, m: ['rich'] }])),
+  'build-guard':   { note: 'Ship build: Flak turret, Cloak, Repair drones', d: SMART, h: { ...SMART_H, parts: ['flak', 'cloak', 'field'] }, m: ['rich'] },
+  'build-hunter':  { note: 'Ship build: Tractor beam, Heavy laser, Fast yard', d: SMART, h: { ...SMART_H, parts: ['tractor', 'laser', 'yard'] }, m: ['rich'] },
+  'build-economy': { note: 'Ship build: Ore refinery, Overdrive capacitor, Fast yard', d: SMART, h: { ...SMART_H, parts: ['refinery', 'capacitor', 'yard'] }, m: ['rich'] },
+  'build-tank':    { note: 'Ship build: Hull plating, Cloak, Repair drones', d: SMART, h: { ...SMART_H, parts: ['hull', 'cloak', 'field'] }, m: ['rich'] },
   'no-parts':     { ablate: 'mothership parts', note: 'smart without mothership parts', d: SMART, h: { ...SMART_H, parts: [] }, m: ['rich'] },
   'no-cards':     { ablate: 'card choice', note: 'smart always takes the first card offered', d: SMART, h: { ...SMART_H, cards: 'first' }, m: ['rich'] },
   'bad-cards':    { ablate: 'card choice (worst)', note: 'smart takes the worst card', d: SMART, h: { ...SMART_H, cards: 'last' }, m: ['rich'] },
@@ -222,7 +228,7 @@ export const SCENARIOS = {
   quick:     { note: 'Quick run: 2 columns and the boss (3 sectors, for the phone)', mode: 'quick', fix: () => {} },
   classic:   { note: 'The old act: 3 columns of 2 sectors and the boss (kept for tests and old saves)', mode: 'classic', fix: () => {} },
   rich:      { note: 'Rich start: Ore cache + Extra miners', fix: (r) => { r.cards.push('cache', 'miner'); } },
-  bulwark:   { note: 'Bulwark mothership: hull 2, laser 1, Reinforced hull', fix: (r) => { r.ship.hull = 2; r.ship.laser = 1; r.cards.push('hull'); } },
+  bulwark:   { note: 'Bulwark mothership: hull 2, laser 1, Reinforced hull', fix: (r) => { r.modules = ['hull', 'laser']; syncShip(r); r.cards.push('hull'); } },
   veteran:   { note: 'Veteran fleet: 6 fighters, 1 heavy, 1 crystal, Heavy plating', fix: (r) => { r.fleet = { fighter: 6, heavy: 1, elite: 0 }; r.crystal = 1; r.cards.push('plate'); } },
   heat1:     { note: 'Heat 1: the hive rules of the Heat ladder up to 1', fix: (r) => { r.hard = true; r.heat = 1; } },
   heat2:     { note: 'Heat 2: the hive rules of the Heat ladder up to 2', fix: (r) => { r.hard = true; r.heat = 2; } },
@@ -251,7 +257,7 @@ export function playRun(personaId, scenarioId, seed, opts = {}) {
   const run = newRun(seed, 1, 0, '', opts.mode || S.mode || 'full', opts.mother || P.mother || 'prospector'); S.fix(run);
   if (P.branch) run.branch = P.branch; // PER-322: the Mk II branch this persona merges into
   if (P.noEvo) run.noEvo = true; // a control: Mk III never evolve
-  if (P.gift) { run.cards.push(...(P.gift.cards || [])); Object.assign(run.ship, P.gift.ship || {}); } // starts with a recipe's card or part
+  if (P.gift) { run.cards.push(...(P.gift.cards || [])); if (P.gift.modules) { run.modules = [...P.gift.modules]; syncShip(run); } } // starts with a recipe's card or part
   if (opts.fix) opts.fix(run);
   const max = opts.max || 600, row = { persona: personaId, scenario: scenarioId, seed, fights: [], ticks: 0, clicks: 0, spent: 0, hangarSpent: 0, fleetPeak: 0 };
   let guard = 0;
@@ -278,7 +284,7 @@ export function playRun(personaId, scenarioId, seed, opts = {}) {
   }
   row.bountiesTried = run.history.filter(h => h.bounty).length; row.bountiesKept = run.history.filter(h => h.bounty && h.kept).length;
   row.stops = run.history.filter(h => h.kind).length; row.won = run.phase === 'won'; row.phase = run.phase; row.jump = run.jump; row.t = Math.round(run.stats.time);
-  row.cards = run.cards.length; row.cardIds = run.cards.slice(); row.ship = { ...run.ship }; row.fleetEnd = { ...run.fleet }; row.merged = run.stats.merged;
+  row.cards = run.cards.length; row.cardIds = run.cards.slice(); row.ship = { ...run.ship }; row.modules = (run.modules || []).slice(); row.fleetEnd = { ...run.fleet }; row.merged = run.stats.merged;
   row.outposts = (run.outposts || []).length; row.runHash = runHash(run);
   if (opts.onRun) opts.onRun(run);
   return row;
@@ -286,7 +292,7 @@ export function playRun(personaId, scenarioId, seed, opts = {}) {
 
 // small fingerprint of a finished run (two plays of the same seed must agree)
 function runHash(run) {
-  const j = JSON.stringify([run.phase, run.jump, run.ore, run.crystal, run.fleet, run.cards, run.ship, run.stats, run.history]); let h = 2166136261;
+  const j = JSON.stringify([run.phase, run.jump, run.ore, run.crystal, run.fleet, run.cards, run.ship, run.modules, run.stats, run.history]); let h = 2166136261;
   for (let i = 0; i < j.length; i++) { h ^= j.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
   return h.toString(16);
 }

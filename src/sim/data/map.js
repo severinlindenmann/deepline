@@ -76,8 +76,8 @@ export const EVENTS = [
     { label: 'Tap its signal', text: '+1 Mk III, but the hive jumps ahead: next sector one step harder.', fx: { elite: 1, next: { k: 0.6 } } },
     { label: 'Leave it', text: 'Nothing happens.', fx: {} } ] },
   { id: 'graveyard', name: 'Ship graveyard', text: 'Hundreds of dead hulls drift in a slow ring. Some still have good plating.', choices: [
-    { label: 'Cut plating', text: 'Pay 30 ore for the cutters: mothership hull +1 level, free.', fx: { ore: -30, part: 'hull' } },
-    { label: 'Pull a laser', text: 'Mothership laser +1 level, but the noise wakes the hive: next sector 15 % tougher.', fx: { part: 'laser', next: { hiveHp: 0.15 } } },
+    { label: 'Cut plating', text: 'Pay 30 ore for the cutters: a hull plating module, fitted free (needs a free slot).', fx: { ore: -30, module: 'hull' } },
+    { label: 'Pull a laser', text: 'A heavy laser module, fitted free (needs a free slot), but the noise wakes the hive: next sector 15 % tougher.', fx: { module: 'laser', next: { hiveHp: 0.15 } } },
     { label: 'Fly on', text: 'Nothing happens.', fx: {} } ] },
   { id: 'oracle', lab: 3, name: 'Old AI core', text: 'An old AI core floats alone and wants to trade. It knows things about the hive.', choices: [
     { label: 'Trade a card', text: 'Give up your newest card, get a rare card.', fx: { cardLose: 1, card: 'rare' } },
