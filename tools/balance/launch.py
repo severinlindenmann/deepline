@@ -8,4 +8,6 @@ if not node:
         node = os.path.join(os.path.dirname(ex.__file__), 'bin', 'node')
     except Exception:
         sys.exit('no node found: run through uv:  uv run --with nodejs-wheel-binaries python tools/balance/launch.py ...')
+try: os.nice(15)  # low priority for the host (MGMT-301); children inherit it
+except Exception: pass
 sys.exit(subprocess.call([node, os.path.join(here, 'balance.mjs')] + sys.argv[1:]))
