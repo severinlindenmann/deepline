@@ -56,12 +56,39 @@
      "quick"
     ],
     "seeds": "1-30"
+   },
+   {
+    "personas": [
+     "mixed",
+     "defensive",
+     "aggressive",
+     "mindIdle"
+    ],
+    "scenarios": [
+     "standard"
+    ],
+    "seeds": "1-30"
    }
   ],
   "full": [
    {
     "personas": "*",
     "scenarios": "*",
+    "seeds": "1-40"
+   }
+  ],
+  "factions": [
+   {
+    "personas": [
+     "mixed",
+     "defensive",
+     "aggressive",
+     "mindIdle",
+     "smart"
+    ],
+    "scenarios": [
+     "standard"
+    ],
     "seeds": "1-40"
    }
   ]
@@ -217,6 +244,42 @@
     0.95
    ],
    "text": "smart wins sector 1 about 80 to 90 %"
+  },
+  {
+   "key": "mixed/standard",
+   "metric": "winRate",
+   "band": [
+    0.25,
+    0.7
+   ],
+   "text": "Prospector mothership with its own persona wins 25 to 70 % of full runs (PER-339)"
+  },
+  {
+   "key": "defensive/standard",
+   "metric": "winRate",
+   "band": [
+    0.25,
+    0.7
+   ],
+   "text": "Bulwark mothership with its own persona wins 25 to 70 % of full runs (PER-339)"
+  },
+  {
+   "key": "aggressive/standard",
+   "metric": "winRate",
+   "band": [
+    0.25,
+    0.7
+   ],
+   "text": "Carrier mothership with its own persona wins 25 to 70 % of full runs (PER-339)"
+  },
+  {
+   "key": "mindIdle/standard",
+   "metric": "winRate",
+   "band": [
+    0.25,
+    0.7
+   ],
+   "text": "Mind mothership with its own persona wins 25 to 70 % of full runs (PER-339)"
   }
  ],
  "knobs": {

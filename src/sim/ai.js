@@ -9,7 +9,7 @@ const dist = (a, b) => hypot(a.x - b.x, a.y - b.y);
 export function aiThink(s, api) {
   const lvl = s.mods.ai || 0, P = s.player;
   if (lvl < 2 || s.t < (P.aiNext || 0)) return;
-  P.aiNext = s.t + AI.every * (s.mods.aiSlow || 1);
+  P.aiNext = s.t + AI.every * (s.mods.aiSlow || 1) * (s.mods.autoEvery || 1);
   const mother = s.units.find(u => u.kind === 'mother');
   if (!mother) return;
   const fleet = s.units.filter(u => u.side === 0 && api.isFighter(u));
@@ -19,13 +19,14 @@ export function aiThink(s, api) {
   // Never overrides a click of the player (manualUntil), like the autopilot.
   if (s.t >= (P.manualUntil || 0)) {
     if (near >= AI.homeDrones && !P.aiDefending) {
-      P.aiDefending = true; P.aiFormation = P.formation;
+      P.aiDefending = true; P.aiFormation = P.formation === 'ring' ? (P.openForm || 'wall') : P.formation; // remember the open formation, never Ring itself
       api.apply(s, { type: 'formation', key: 'ring' });
       api.apply(s, { type: 'order', x: mother.x + 40, y: mother.y });
       say(s, 'Swarm at the mothership: fleet home');
     } else if (near === 0 && P.aiDefending) {
       P.aiDefending = false;
-      if (P.aiFormation && P.aiFormation !== P.formation) api.apply(s, { type: 'formation', key: P.aiFormation });
+      // back to the open formation only when the fleet should be out (the player's own Ring, or the autopilot at home, stays)
+      if (P.aiFormation && P.aiFormation !== P.formation && (!P.auto.attack || P.autoAttacking)) api.apply(s, { type: 'formation', key: P.aiFormation });
     }
   }
   // Overdrive timing: fire it when it is full and a crowd is close to the fleet (or the mothership).

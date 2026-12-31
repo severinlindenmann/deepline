@@ -41,6 +41,7 @@ def test_restart_sector_asks_first_then_starts_the_sector_again(g):
 
 def test_back_to_menu_keeps_the_run_and_continue_returns(g):
     g.open('hold=1&seed=3'); g.page.click('#start')
+    g.key('1')  # PER-339: key 1 picks the first mothership (Prospector)
     # a real run: pick the first sector on the map, then leave from the pause menu
     g.key('1')
     assert g.js('window.__dl.mode()') == 'play'

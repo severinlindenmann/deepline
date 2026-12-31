@@ -21,6 +21,7 @@ def test_title_screen_draws_the_scene(g):
 def test_launch_and_miners_bring_ore(g):
     g.open('seed=3')   # a fixed seed: with a random one a first trip can take over 10 s (seed 8)
     g.page.click('text=Launch')
+    g.page.click('[data-ms=prospector]')  # PER-339: a new run first asks for the mothership
     assert g.js('window.__dl.mode()') == 'map'
     g.page.click('.mcol.now .node >> nth=0')
     assert g.js('window.__dl.mode()') == 'play'
@@ -127,6 +128,7 @@ def test_frame_time_stays_low(g):
 def test_phone_layout_shows_all_actions(g):
     g.open()
     g.page.click('text=Launch')
+    g.page.click('[data-ms=prospector]')  # PER-339: a new run first asks for the mothership
     g.page.click('.mcol.now .node >> nth=0')
     for b in ['#b-fighter', '#b-miner', '#b-merge', '#b-recall', '#b-od']:
         box = g.page.locator(b).bounding_box()
@@ -146,6 +148,7 @@ def test_phone_landscape_hud_is_one_row_and_title_fits(g):   # PER-299
     box = g.page.locator('#start').bounding_box()
     assert box and box['y'] + box['height'] <= 390, f'Launch off screen: {box}'
     g.page.click('text=Launch')
+    g.page.click('[data-ms=prospector]')  # PER-339: a new run first asks for the mothership
     g.page.click('.mcol.now .node >> nth=0')
     for b in ['#b-fighter', '#b-miner', '#b-merge', '#b-recall', '#b-od', '#b-auto', '[data-form=ring]']:
         bx = g.page.locator(b).bounding_box()

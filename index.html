@@ -1046,6 +1046,27 @@
   .node.peek .pl { outline: 3px solid var(--gold); outline-offset: 3px; border-radius: 50%; }
   #node-sheet .nh strong { font-size: 19px; } #node-sheet .nr { grid-template-columns: 100px 1fr; padding: 1px 0; }
   @media (max-height: 520px) { #node-sheet { bottom: 4px; font-size: 12px; padding: 5px 10px; } #node-sheet .nh { margin-bottom: 2px; } #node-sheet .nh strong { font-size: 16px; } #node-sheet .nt { margin-bottom: 3px; } #node-sheet .nr { padding: 0; } #node-sheet .nr em, #node-sheet .nr u { font-size: 12px; } #node-sheet .ngo { margin-top: 3px; padding-top: 3px; font-size: 12px; } }
+
+  /* mothership choice (PER-339) */
+  .card-main.wide.ships { width: min(1060px, 100%); }
+  .ms-note { color: var(--dust); margin: 4px 0 14px; }
+  #ms-list { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; text-align: left; }
+  .ms { all: unset; cursor: pointer; display: flex; flex-direction: column; gap: 6px; padding: 14px 12px 12px; background: #0c1124; border: 2px solid var(--line2); min-height: 250px; }
+  .ms:hover, .ms:focus-visible { transform: translateY(-2px); background: #121a34; }
+  .ms.last { border-color: var(--gold); }
+  .ms .art { display: grid; place-items: center; height: 70px; }
+  .ms .art img { image-rendering: pixelated; max-width: 100%; }
+  .ms b { font-size: 17px; } .ms .msrule { font-size: 13px; color: #d8d2f0; } .ms .weak { font-size: 12.5px; color: #ff8fb0; }
+  .ms .roster { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: auto; font-size: 11.5px; color: var(--dust); }
+  .ms .roster img { image-rendering: pixelated; height: 22px; }
+  .ms .tag { font-size: 11.5px; color: var(--gold); min-height: 14px; }
+  @media (max-width: 860px) { #ms-list { grid-template-columns: repeat(2, 1fr); } .ms { min-height: 0; } }
+  /* PER-339: the mothership's own ships, small buttons next to Merge: picture, count, key; cost in the tooltip and below */
+  #roster { display: contents; }
+  .cnt .rs { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: flex-end; gap: 3px; white-space: nowrap; padding: 2px 4px 1px; border: 1px solid var(--edge); border-radius: 3px; }
+  .cnt .rs img { image-rendering: pixelated; } .cnt .rs kbd { font-size: 9px; line-height: 1; padding: 1px 3px; min-width: 0; margin-left: 1px; }
+  @media (max-width: 900px), (max-height: 500px) { .cnt .rs { min-height: 30px; min-width: 34px; align-items: center; padding: 2px 5px; } } /* a thumb needs 30 px */
+  .cnt .rs:hover { border-color: var(--line2, #6a5a9a); } .cnt .rs.off { opacity: .45; } .cnt .rs.nope { animation: nope .3s; }
 </style>
 </head>
 <body data-mode="title">
@@ -1077,9 +1098,9 @@
 <div class="hud" id="bottom">
   <div class="panel" id="actions">
     <div class="grp" id="g-fighters"><div class="gt">Fighters</div>
-      <div id="fleet-mk" class="cnt"><span class="mk fighter"><img id="fl-fighter" alt=""><b id="fl-n-fighter">0</b><small>Mk I</small></span><span class="mk heavy"><img id="fl-heavy" alt=""><b id="fl-n-heavy">0</b><small>Mk II</small></span><span class="mk elite"><img id="fl-elite" alt=""><b id="fl-n-elite">0</b><small>Mk III</small></span></div><b id="fleet" hidden>0 · 0 · 0</b>
+      <div id="fleet-mk" class="cnt"><span id="roster"></span><span class="mk fighter"><img id="fl-fighter" alt=""><b id="fl-n-fighter">0</b><small>Mk I</small></span><span class="mk heavy"><img id="fl-heavy" alt=""><b id="fl-n-heavy">0</b><small>Mk II</small></span><span class="mk elite"><img id="fl-elite" alt=""><b id="fl-n-elite">0</b><small>Mk III</small></span></div><b id="fleet" hidden>0 · 0 · 0</b>
       <div id="queue"></div>
-      <div class="chips2"><button class="act" id="b-fighter"><b>Fighter</b><small>25 ore</small><kbd data-kbd="fighter"></kbd></button><button class="act" id="b-merge"><b>Merge</b><small id="merge-what">need 2 of a kind</small><kbd data-kbd="merge"></kbd></button></div></div>
+      <div class="chips2"><button class="act" id="b-fighter"><b id="b-fighter-name">Fighter</b><small id="b-fighter-cost">25 ore</small><kbd data-kbd="fighter"></kbd></button><button class="act" id="b-merge"><b>Merge</b><small id="merge-what">need 2 of a kind</small><kbd data-kbd="merge"></kbd></button></div></div>
     <div class="grp" id="g-miners"><div class="gt">Miners</div>
       <div class="cnt"><span class="mk"><img id="i-miner" alt=""><b id="miners">2</b><small>mining</small></span></div>
       <div class="chips2"><button class="act" id="b-miner"><b>Miner</b><small id="miner-cost">30 ore</small><kbd data-kbd="miner"></kbd></button><button class="act" id="b-recall"><b id="recall-what">Recall miners</b><small id="recall-sub">home, repair field</small><kbd data-kbd="recall"></kbd></button></div></div>
@@ -1112,6 +1133,15 @@
     <button id="hard" hidden>Harder run: off</button>
     <button id="mut" hidden>Handicap: none</button>
     <div id="ver"></div>
+  </div>
+</div>
+<div class="screen" data-screen="ships" hidden>
+  <div class="panel card-main wide ships">
+    <div class="sub" id="ms-sub">New run</div>
+    <h2>Choose your mothership</h2>
+    <p class="ms-note">Each one has one rule, one weakness and its own ships. Click one to launch.</p>
+    <div id="ms-list"></div>
+    <div class="foot"><button class="go alt" id="ms-back">Back</button></div>
   </div>
 </div>
 <div class="screen" data-screen="paused" id="pausescr" hidden>
@@ -1162,7 +1192,7 @@
         <div id="hg-fleet"></div>
         <div class="hg-acts">
           <button class="act" id="hg-merge"><img id="i-hg-merge" alt=""><b>Merge</b><small id="hg-merge-what">need 2 of a kind</small><kbd data-kbd="hgmerge"></kbd></button>
-          <button class="act" id="hg-build"><img id="i-hg-build" alt=""><b>Fighter</b><small id="hg-ore">25 ore</small><kbd data-kbd="hgbuild"></kbd></button>
+          <button class="act" id="hg-build"><img id="i-hg-build" alt=""><b id="hg-build-name">Fighter</b><small id="hg-ore">25 ore</small><kbd data-kbd="hgbuild"></kbd></button>
           <button class="act" id="hg-auto"><img id="i-hg-auto" alt=""><b>Auto hangar</b><small>parts, merge, build, card</small><kbd data-kbd="hgauto"></kbd></button>
         </div>
       </section>

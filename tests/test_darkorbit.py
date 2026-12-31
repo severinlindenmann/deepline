@@ -252,6 +252,7 @@ def test_veteran_hive_needs_rank_4_and_doubles_xp(g):
     g.page.click('#hard')
     assert 'Heat 1' in g.page.inner_text('#hard')
     g.page.click('#start')
+    g.page.click('[data-ms=prospector]')  # PER-339: a new run first asks for the mothership
     r = g.js('window.__dl.run()')
     assert r['hard'] is True and r['rank'] == 4
     g.js('window.__dl.setPilot(0)'); g.js('window.__dl.hard(false)')

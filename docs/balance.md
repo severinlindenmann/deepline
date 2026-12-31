@@ -52,3 +52,19 @@ Smoke (30 seeds): smart 37 %, idle 3 %, boost 43 to 45 %, passive and rush 0, qu
 (sector 1: 101 s). A won run of the smart bot takes 575 s of fighting (9.6 min); with the stops between a person needs 15 to 20 min.
 Knobs for later tuning: `MAPS.full.kMax/bossK/coreMul` (difficulty of the columns), `CURVE` row 5 (the boss tier of a full run), `ELITE`, `SHOP`, `DOCK`, `EVENTS`.
 Targets for the full map are in `docs/balance/targets.json`; the baseline was moved on purpose (the run is twice as long). Idle wins only 3 %: PER-318 reworks the autopilot.
+
+## Factions part 1 (PER-339, 31 Dec 2026)
+Four motherships, each with its own ships (data.js `MOTHERSHIPS`, the ships in `UNITS`) and one persona in `src/sim/personas.js`:
+`mixed` (Prospector, mixed build), `defensive` (Bulwark), `aggressive` (Carrier), `mindIdle` (Mind, autopilot only). Plan `factions` in
+`docs/balance/targets.json` (40 seeds); the same four go in smoke (30 seeds) with a band of 25 to 70 % each.
+
+| Mothership | persona | seeds 1-40 | seeds 41-80 |
+|---|---|---|---|
+| Prospector | mixed | 63 % | 55 % |
+| Bulwark | defensive | 63 % | 57 % |
+| Carrier | aggressive | 43 % | 43 % |
+| Mind | mindIdle | 45 % | 50 % |
+
+Armour rule: a hit does `max(1, dmg - armor)`, unless the shooter `pierce`s (Longbow). Spines and the amber and violet elites have armour 1
+(spine hp 200 -> 180 to pay for it); the Anvil has 2. The autopilot builds only the main ship until the fleet power reaches `AUTO.mixAfter`
+(16), then the mothership's `auto` cycle: a first fleet of mixed ships merged worse and lost sector 1 more often (boost 60 -> 43 %).

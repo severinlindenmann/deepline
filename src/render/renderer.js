@@ -1,7 +1,7 @@
 // Frame drawing: scaling, sprites, health bars, light. Reads the duel state only.
 import { K } from './palette.js';
 // Draws one frame of a duel into a 640x360 pixel buffer, then scales it up by whole numbers.
-import { WORLD, TELEGRAPH, UNITS, BOSS, STANCES } from '../sim/data.js';
+import { WORLD, TELEGRAPH, UNITS, BOSS, STANCES, MOTHERSHIPS } from '../sim/data.js';
 import { stanceOf } from '../sim/stance.js';
 import { STANCE_ICON } from './stanceicons.js';
 import { sprite, rockSprite, glowDot } from './sprites.js';
@@ -14,10 +14,10 @@ import { repairField } from '../sim/duel.js';
 const PIPS = { fighter: [1, K.cyan3], heavy: [2, K.cyan2], elite: [3, K.gold2] }; // ship level marks: Mk I, II, III
 
 // ships that turn to their heading (the mothership, the hive core and the spines stay put)
-const TURNS = new Set(['fighter', 'heavy', 'elite', 'miner', 'drone', 'harvester']);
+const TURNS = new Set(['fighter', 'heavy', 'elite', 'miner', 'drone', 'harvester', 'swarmling', 'dart', 'anvil', 'longbow', 'mender']);
 const TAU = Math.PI * 2, wrap = (a) => { a %= TAU; return a > Math.PI ? a - TAU : a < -Math.PI ? a + TAU : a; };
 
-const UNITR = (u) => ({ core: 20, mother: 22, spine: 7, mortar: 7, drone: 3, harvester: 5, miner: 4, fighter: 4, heavy: 6, elite: 8 }[u.kind] || 5) + (u.elite || 0);
+const UNITR = (u) => (UNITS[u.kind] ? UNITS[u.kind].radius : 5) + (u.elite || 0);
 
 export function makeRenderer(screen) {
   const buf = document.createElement('canvas'); buf.width = WORLD.w; buf.height = WORLD.h;
@@ -169,6 +169,7 @@ export function makeRenderer(screen) {
       if (u.elite === 2) key = 'brute'; else if (u.elite === 1 && u.flash <= 0) variant = 'amber';
       if (u.v) key = u.v; // hive variants (PER-319) have their own look
       if (u.kind === 'core') { variant = String((t * 8 | 0) % 8); if (s.level && s.level.boss) key = s.hive.enraged ? 'boss2' : 'boss'; }
+      if (u.kind === 'mother' && s.mother && MOTHERSHIPS[s.mother]) key = MOTHERSHIPS[s.mother].look; // PER-339: each mothership its own look
       if (u.kind === 'spine') variant = u.flash > 0 ? 'flash' : 'base';
       const base = sprite(key, variant);
       let img = base, flip = u.face < 0 && u.kind !== 'core' && u.kind !== 'spine' && u.kind !== 'mortar', dx = flip ? -1 : 1, dy = 0, tn = null;
@@ -210,6 +211,15 @@ export function makeRenderer(screen) {
         light.push([rx, ry, side === 0 ? (od && u.kind !== 'miner' ? K.gold2 : K.cyan2) : K.hive7, u.kind === 'elite' ? 7 : 5]);
         if (moving) fx.trail(rx - dx / mg, ry - dy / mg, side, od && u.kind !== 'miner');
       }
+      // Bulwark dome (PER-339): a cyan bubble that fades as it is used up and blinks when it breaks
+      if (u.kind === 'mother' && s.player && s.player.domeMax) {
+        const f = s.player.dome / s.player.domeMax;
+        g.strokeStyle = f > 0 ? K.cyan2 : K.hive9; g.globalAlpha = f > 0 ? 0.2 + 0.35 * f : (((t * 6) | 0) % 2 ? 0.25 : 0);
+        g.beginPath(); g.ellipse(Math.round(u.x), Math.round(u.y), 36, 26, 0, 0, Math.PI * 2); g.stroke(); g.globalAlpha = 1;
+        if (f > 0) light.push([u.x, u.y - 20, K.cyan2, 8]);
+      }
+      // Mender: a faint gold ring of its repair reach while it mends
+      if (u.kind === 'mender' && u.side === 0) { g.strokeStyle = K.gold2; g.globalAlpha = 0.18; g.beginPath(); g.arc(Math.round(u.x), Math.round(u.y), UNITS.mender.healRange, 0, Math.PI * 2); g.stroke(); g.globalAlpha = 1; }
       if (u.kind === 'elite' && u.shield > 0) {
         g.strokeStyle = K.cyan2; g.globalAlpha = 0.35 + 0.15 * Math.sin(t * 6); g.beginPath(); g.arc(Math.round(u.x), Math.round(u.y), 10, 0, Math.PI * 2); g.stroke(); g.globalAlpha = 1;
       }

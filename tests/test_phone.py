@@ -25,6 +25,8 @@ def tap_run(g, size):
     check_screen(g, w, h, 'title')
     g.shot('title')
     g.page.tap('#start')
+    check_screen(g, w, h, 'ships')
+    g.page.tap('[data-ms=prospector]')  # PER-339: the mothership choice
     assert g.js('window.__dl.mode()') == 'map'
     check_screen(g, w, h, 'map')
     for jump in range(3):
