@@ -66,7 +66,8 @@
      "mindIdle",
      "pirate",
      "miner",
-     "crafter"
+     "crafter",
+     "trader"
     ],
     "scenarios": [
      "standard"
@@ -91,12 +92,38 @@
      "smart",
      "pirate",
      "miner",
-     "crafter"
+     "crafter",
+     "trader"
     ],
     "scenarios": [
      "standard"
     ],
     "seeds": "1-40"
+   }
+  ],
+  "guild": [
+   {
+    "personas": [
+     "trader"
+    ],
+    "scenarios": [
+     "standard"
+    ],
+    "seeds": "1-40"
+   }
+  ],
+  "cross": [
+   {
+    "personas": [
+     "trader",
+     "traderOnProspector",
+     "mixedOnGuild",
+     "mixed"
+    ],
+    "scenarios": [
+     "standard"
+    ],
+    "seeds": "1-100"
    }
   ]
  },
@@ -305,6 +332,15 @@
     0.7
    ],
    "text": "Foundry mothership with its own persona wins 25 to 70 % of full runs (PER-340)"
+  },
+  {
+   "key": "trader/standard",
+   "metric": "winRate",
+   "band": [
+    0.25,
+    0.7
+   ],
+   "text": "Guild mothership with its own persona wins 25 to 70 % of full runs (PER-342)"
   },
   {
    "key": "crafter/standard",

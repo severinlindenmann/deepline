@@ -85,5 +85,6 @@ export const TRAITS = {
   rich:  { label: 'Rich',  text: 'Many rocks and crystal. Swarms come early.', field: { rocks: 28, crystals: 5 }, hive: { firstWave: -8 } },
   convoy: { label: 'Convoy', text: 'A hive supply ship crosses the field with 60 ore and 4 escorts. Kill it, or the hive builds drones from its ore.', field: { rocks: 21, crystals: 3 }, hive: {}, convoy: { first: 80, ore: 60, escorts: 4 } },
   wreckfield: { label: 'Wreckfield', text: 'Wrecks of an old battle: free scrap for a Scrapper. Few rocks, a weak hive, a few drones on guard.', field: { rocks: 17, crystals: 2 }, hive: { waveStart: -1, waveEvery: 4 }, wrecks: 1, garrison: 3 },
+  market: { label: 'Market', text: 'A trading stop: every ship sells ore here at 1.5 credits each. Few rocks, a weak hive.', field: { rocks: 17, crystals: 2 }, hive: { waveStart: -1, waveEvery: 4 } },
   nest:  { label: 'Nest',  text: 'Strong hive. Win it and take 4 cards.',      field: { rocks: 22, crystals: 3 }, hive: { waveStart: 2, waveGrow: 0.08 }, spines: 1, cards: 4 },
 };

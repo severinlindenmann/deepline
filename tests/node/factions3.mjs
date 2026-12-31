@@ -17,7 +17,7 @@ function foe(s, kind, x, y, hp = 9999, extra = {}) { // a frozen hive ship
 }
 
 // 1. data: the Scrapper is the seventh mothership, opened at pilot rank 5; the new ships exist and sit in the right build lists
-must(MOTHERSHIP_KEYS.length === 7 && MOTHERSHIP_KEYS[6] === 'scrapper', 'seven motherships');
+must(MOTHERSHIP_KEYS.length >= 7 && MOTHERSHIP_KEYS[6] === 'scrapper', 'Scrapper is the seventh mothership');
 must(MOTHERSHIPS.scrapper.rank === 5 && RANKS.some(r => r.rank === 5 && /Scrapper/.test(r.unlock)), 'Scrapper at pilot rank 5');
 must(UNITS.salvager && UNITS.minelayer && UNITS.flare && TRAITS.wreckfield, 'Salvager, Minelayer, Flare, Wreckfield');
 must(MOTHERSHIPS.scrapper.ships.includes('salvager') && MOTHERSHIPS.scrapper.ships.includes('minelayer'), 'Scrapper builds Salvagers and Minelayers');

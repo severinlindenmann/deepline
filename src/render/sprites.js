@@ -17,7 +17,7 @@ const DARKER = { v: 'a', V: 'v', u: 'V', U: 'u', 6: '5', 5: '4', 4: '3', 3: '2',
 // elite colours: amber is the hive drone in gold and orange (violet has its own bigger map, 'brute')
 const AMBER = { b: 'e', r: 'o', R: 'y', p: 'Y', P: 'W', a: '1' };
 // the outline on the shadow side carries the team: cyan for the fleet, dark pink for the hive (PER-315)
-const TEAM = { mother: K.cyan0, mother_bulwark: K.cyan0, mother_carrier: K.cyan0, mother_mind: K.cyan0, mother_corsair: K.cyan0, mother_foundry: K.cyan0, mother_scrapper: K.cyan0, salvager: K.cyan0, minelayer: K.cyan0, flare: K.cyan0, wreck: K.steel1, raider: K.cyan0, hook: K.cyan0, swarmling: K.cyan0, dart: K.cyan0, anvil: K.cyan0, longbow: K.cyan0, mender: K.cyan0, fighter: K.cyan0, heavy: K.cyan0, elite: K.cyan0, miner: K.cyan0, drone: K.hive2, brute: K.hive2, harvester: K.hive2, aegis: K.hive2, splitter: K.hive2, hraider: K.hive2, convoy: K.hive2, mite: K.hive2, mortar: K.hive2 };
+const TEAM = { mother: K.cyan0, mother_bulwark: K.cyan0, mother_carrier: K.cyan0, mother_mind: K.cyan0, mother_corsair: K.cyan0, mother_foundry: K.cyan0, mother_scrapper: K.cyan0, mother_guild: K.cyan0, hauler: K.cyan0, merc: K.cyan0, crate: K.steel1, salvager: K.cyan0, minelayer: K.cyan0, flare: K.cyan0, wreck: K.steel1, raider: K.cyan0, hook: K.cyan0, swarmling: K.cyan0, dart: K.cyan0, anvil: K.cyan0, longbow: K.cyan0, mender: K.cyan0, fighter: K.cyan0, heavy: K.cyan0, elite: K.cyan0, miner: K.cyan0, drone: K.hive2, brute: K.hive2, harvester: K.hive2, aegis: K.hive2, splitter: K.hive2, hraider: K.hive2, convoy: K.hive2, mite: K.hive2, mortar: K.hive2 };
 const GLOW = new Set(['o', 'y', 'Y', 'C', 'W', 'g', 'E']);
 
 // top rows from the top edge to just above the centre, then the centre row.
@@ -144,6 +144,27 @@ const MAPS = {
     mid: 'dCWWW122332111111223344o45556666666655C',
     skipMirror: 6,
   },
+  // Part 4 (PER-342): the Guild mothership is a long merchant hull with gold cargo pods stacked on the back and a teal bridge. Hauler a fat boxy tug with a gold crate,
+  // a hired Mercenary a dart with a gold stripe, a crate of the outpost cache a small gold box.
+  mother_guild: {
+    top: [
+      '              eEEe  eEEe',
+      '             eEqQe eEqQe',
+      '             eEqQe eEqQe',
+      '        22   eEEEe eEEEe',
+      '       2332  2233333444443335',
+      '    12 2233 112222333333333333332222',
+      '  dC122233c3123333444444444443333332222',
+      ' dCW1223ccC4455555555555444444433332',
+      ' dCWW1223322cCcc1c1c1c1c34455666666555544432',
+      'dCWWW12233322222222222222333333344444444444466542',
+    ],
+    mid: 'dCWWW1223321111111111111123333334cWWWWWWWc33344444466553',
+    skipMirror: 4,
+  },
+  hauler: { top: [' eEEe', ' eqQe', '12eEEe5', 'W1233445', 'WW122334456'], mid: 'WWW12233cC4456' },
+  merc: { top: ['  eW', ' eW345', 'W1234556', 'WW12eE45566'], mid: 'WWW12eEcCW56' },
+  crate: { top: [' eEEe', 'eEqQEe', 'e2332e'], mid: 'e2332e', skipMirror: 1 },
   // Salvager a boxy tug with a gold claw, Minelayer a slim hull with a glowing mine pod, Flare a tiny burning spark.
   salvager: { top: ['    eE', '   e  E', ' 1233E4', 'W1234455', 'WW12233445'], mid: 'WWW1223cC45' },
   minelayer: { top: ['  2344', ' 12oyy4', 'W123oy45', 'WW1223344'], mid: 'WWW12233cC5' },

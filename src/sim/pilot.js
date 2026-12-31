@@ -7,6 +7,7 @@ export const RANKS = [
   { rank: 3, name: 'Lancer',    xp: 120, unlock: 'A side-grade card: Quick draw. The Corsair mothership.' },
   { rank: 4, name: 'Commander', xp: 250, unlock: 'Veteran hive: a harder run that gives double pilot xp.' },
   { rank: 5, name: 'Ace',       xp: 400, unlock: 'The Scrapper mothership: wrecks, scrap and crafting.' },
+  { rank: 6,  name: 'Captain',   xp: 600, unlock: 'The Guild mothership: credits, a market in every sector, Haulers and hired escorts. All eight motherships are open.' },
 ];
 export const XP = { sector: 15, boss: 40, win: 50, lost: 5, veteran: 2 };
 
