@@ -5,9 +5,10 @@ import { sin, cos, atan2, hypot } from './dmath.js';
 import { autoThink, AUTO_KEYS } from './auto.js';
 import { aiThink } from './ai.js';
 import { setFormation, setStance, stanceTarget, stanceOf, breakOff } from './stance.js';
-import { UNITS, MERGES, AUTO, OVERDRIVE, LEVELS, WORLD, COMBAT, REPAIR, REPAIR_DRONE, RALLY, FORMATIONS, ELITES, VARIANTS, BOSS, AI, ECON, FIELD_UPGRADES, FIELD_STEP, WAVE_MAX, COMBAT_KINDS, TIER, MOTHERSHIPS, PLUNDER, SMELTER, CONVOY, BOUNTY } from './data.js';
+import { UNITS, MERGES, AUTO, OVERDRIVE, LEVELS, WORLD, COMBAT, REPAIR, REPAIR_DRONE, RALLY, FORMATIONS, ELITES, VARIANTS, BOSS, AI, ECON, FIELD_UPGRADES, FIELD_STEP, WAVE_MAX, COMBAT_KINDS, TIER, MOTHERSHIPS, PLUNDER, SMELTER, CONVOY, BOUNTY, WRECKS, MINES, CRAFT } from './data.js';
 
 export const DT = 1 / 60;
+const MARK_KINDS = ['fighter', 'heavy', 'elite']; // the merge line (Mk I to III): what Armour plating covers
 const FIGHTERS = COMBAT_KINDS; // every own ship that fights (fighter line and the faction roster, PER-339)
 // The mothership of a duel (PER-339). A duel without one (title demo, tests) is a Prospector.
 export const shipOf = (s) => MOTHERSHIPS[s.mother] || MOTHERSHIPS.prospector;
@@ -34,11 +35,14 @@ export function createDuel(level = 1, seed, opts = {}) {
       overdrive: 0, odLeft: 0, odTotal: OVERDRIVE.time * (mods.odTime || 1), recall: false, formation: FORMATIONS[opts.formation] ? opts.formation : 'wall', autoMode: '', auto: { build: false, merge: false, attack: false, recall: false, ...(opts.auto || {}) }, autoNext: 0, manualUntil: 0, autoAttacking: false, // recall: miners stay home in the repair field
       stats: { built: 0, merged: 0, kills: 0, lost: 0, ore: 0, crystal: 0 },
       ...(M && M.alloy ? { alloy: opts.alloy || 0 } : {}),
+      ...(M && M.crane ? { scrap: opts.scrap || 0, craneT: WRECKS.crane } : {}), // Scrapper (PER-341): scrap and the crane's clock
     },
     hive: { ore: L.hive.ore, spawnT: 2, waveT: L.hive.firstWave, waveSize: L.hive.waveStart, waves: 0, enraged: false,
       ...(L.hive.raid ? { raidT: L.hive.raid.first } : {}), ...(L.convoy ? { convoyT: L.convoy.first, convoys: 0 } : {}), ...(L.boss ? { phase: 1, shieldIn: BOSS.shield.first, shieldUp: 0, regrow: [], regrowLast: 0 } : {}) },
   };
   makeField(s);
+  if (mods.wrecks || L.wrecks) s.wrecks = []; // PER-341: wrecks only where something makes or holds them, so other duels keep their fingerprint
+  if (L.wrecks) oldWrecks(s, L.wrecks);
   const mo = add(s, 'mother', 0, L.mother.x, L.mother.y);
   if (M && M.hp) mo.hp = mo.maxhp = M.hp;
   if (M && M.dome) { s.player.dome = M.dome.hp; s.player.domeMax = M.dome.hp; s.player.domeHit = -99; }
@@ -73,6 +77,22 @@ function makeField(s) {
     if (s.rocks.some(o => hypot(o.x - x, o.y - y) < o.r + rad + 12)) continue;
     s.rocks.push({ id: s.nextId++, x, y, r: rad, ore: 2, max: 2, kind: 'crystal', look: r.int(0, 1e6) }); c++;
   }
+}
+
+// Wreckfield (PER-341): wrecks of an old battle across the middle of the field; they never rust away.
+function oldWrecks(s, W) {
+  for (let i = 0; i < W.n; i++) s.wrecks.push({ id: s.nextId++, x: s.rng.range(W.x0, W.x1), y: s.rng.range(40, 320), scrap: W.scrap, until: 1e9, kind: 'old' });
+}
+// A ship that dies leaves a wreck (Scrapper); the oldest goes when there are too many.
+function leaveWreck(s, u) {
+  if (!s.wrecks || !s.mods.wrecks || u.kind === 'mother' || u.kind === 'core' || UNITS[u.kind].life || u.arrived || u.v === 'mite') return;
+  s.wrecks.push({ id: s.nextId++, x: u.x, y: u.y, scrap: WRECKS.scrap[u.kind] || WRECKS.base, until: s.t + WRECKS.life, kind: u.kind, side: u.side });
+  if (s.wrecks.length > WRECKS.max) s.wrecks.shift();
+}
+// Scrap in (crane, Salvager): counted in the stats.
+function gainScrap(s, n, x, y, from) {
+  s.player.scrap += n; s.player.stats.scrap = (s.player.stats.scrap || 0) + n;
+  ev(s, { type: 'scrap', x, y, n, from });
 }
 
 function add(s, kind, side, x, y) {
@@ -110,6 +130,7 @@ function applyCmd(s, c) {
   }
   if (c.type === 'merge') return doMerge(s);
   if (c.type === 'smelt') return smelt(s); // Foundry: ore to alloy
+  if (c.type === 'craft') return craft(s, c.id); // Scrapper: scrap press, wreck rebuild (PER-341)
   if (c.type === 'order') {
     // Mind (PER-339): your own orders arrive late; the autopilot and the AI are on time. Logged now, carried out in step().
     if (s.mods.orderDelay && !c.auto && !c.late) { (P.late ||= []).push({ at: s.t + s.mods.orderDelay, c: { ...c, late: true } }); ev(s, { type: 'order', x: c.x, y: c.y, attack: false, late: true }); return true; }
@@ -211,13 +232,37 @@ function delivered(s, cargo) {
 }
 
 // Foundry (PER-340): a merge that costs a crystal costs alloy instead; missing alloy is smelted from ore on the spot (SMELTER).
-export const mergeCost = (s, m) => (shipOf(s).alloy && m.crystal ? { crystal: 0, alloy: m.crystal * SMELTER.mk3 } : { crystal: m.crystal, alloy: 0 });
+export const mergeCost = (s, m) => (shipOf(s).alloy && m.crystal ? { crystal: 0, alloy: m.crystal * (shipOf(s).mk3 || SMELTER.mk3) } : { crystal: m.crystal, alloy: 0 });
 const alloyOre = (s, need) => Math.max(0, need - (s.player.alloy || 0)) * SMELTER.ore; // ore the Smelter needs to make up `need` alloy
 function smelt(s) {
   const P = s.player, c = SMELTER.batch * SMELTER.ore;
   if (!shipOf(s).alloy || P.ore < c) return false;
   P.ore -= c; P.alloy += SMELTER.batch;
   const m = s.units.find(u => u.kind === 'mother'); ev(s, { type: 'smelt', x: m.x, y: m.y, n: SMELTER.batch });
+  return true;
+}
+// Crafting in a duel (PER-341, CRAFT): what is missing for a recipe ('' = it can be made now).
+export function craftBlocked(s, id) {
+  const R = CRAFT[id], P = s.player;
+  if (!R || R.where === 'hangar' || P.scrap === undefined) return 'none';
+  if (P.scrap < (R.scrap || 0)) return 'scrap';
+  if (P.ore < (R.ore || 0)) return 'ore';
+  if (id === 'rebuild' && !nearWreck(s, R.reach)) return 'wreck';
+  return '';
+}
+const nearWreck = (s, reach) => { const m = s.units.find(u => u.kind === 'mother'); let best = null, bd = reach;
+  for (const w of s.wrecks || []) { const d = hypot(w.x - m.x, w.y - m.y); if (d < bd) { bd = d; best = w; } } return best; };
+function craft(s, id) {
+  if (craftBlocked(s, id)) return false;
+  const R = CRAFT[id], P = s.player, m = s.units.find(u => u.kind === 'mother');
+  P.scrap -= R.scrap || 0; P.ore -= R.ore || 0;
+  if (id === 'press') { P.alloy += R.alloy; ev(s, { type: 'smelt', x: m.x, y: m.y, n: R.alloy }); }
+  if (id === 'rebuild') {
+    const w = nearWreck(s, R.reach); s.wrecks = s.wrecks.filter(x => x !== w);
+    const n = add(s, shipOf(s).main, 0, w.x, w.y); n.flash = 0.4; P.stats.built++; P.stats.rebuilt = (P.stats.rebuilt || 0) + 1;
+    ev(s, { type: 'merge', x: n.x, y: n.y, kind: n.kind, ax: w.x, ay: w.y, bx: m.x, by: m.y, rebuild: true });
+  }
+  P.stats.crafted = (P.stats.crafted || 0) + 1;
   return true;
 }
 export function mergeOptions(s) {
@@ -251,7 +296,7 @@ function doMerge(s) {
   return true;
 }
 
-const AUTO_API = { apply: (s, c) => applyCmd(s, { ...c, auto: true }), merge: doMerge, options: mergeOptions, isFighter: (u) => FIGHTERS.includes(u.kind), tier: TIER, ship: shipOf };
+const AUTO_API = { apply: (s, c) => applyCmd(s, { ...c, auto: true }), merge: doMerge, options: mergeOptions, isFighter: (u) => FIGHTERS.includes(u.kind), tier: TIER, ship: shipOf, craftBlocked };
 
 // ---------- one fixed step ----------
 export function step(s) {
@@ -288,6 +333,15 @@ export function step(s) {
   while (P.late && P.late.length && P.late[0].at <= s.t + 1e-9) applyCmd(s, P.late.shift().c);
   // Bulwark dome: refills after a few seconds without a hit
   if (P.domeMax && P.dome < P.domeMax && s.t - P.domeHit > shipOf(s).dome.delay) P.dome = Math.min(P.domeMax, P.dome + shipOf(s).dome.regen * DT);
+  // Scrapper (PER-341): wrecks rust away; the crane lifts one within reach of the mothership every few seconds
+  if (s.wrecks) {
+    if (s.wrecks.length && s.wrecks[0].until <= s.t) s.wrecks = s.wrecks.filter(w => w.until > s.t);
+    if (P.craneT !== undefined && mother && (P.craneT -= DT) <= 0) {
+      const R = shipOf(s).crane, w = s.wrecks.find(x => hypot(x.x - mother.x, x.y - mother.y) < R);
+      if (w) { P.craneT = WRECKS.crane; s.wrecks = s.wrecks.filter(x => x !== w); gainScrap(s, w.scrap, w.x, w.y, 'crane'); } else P.craneT = 0.25;
+    }
+  }
+  if (s.mines) mines(s);
   // overdrive
   if (P.odLeft > 0) P.odLeft = Math.max(0, P.odLeft - DT);
   else P.overdrive = Math.min(OVERDRIVE.max, P.overdrive + OVERDRIVE.perSecond * (s.mods.odRate || 1) * DT);
@@ -453,7 +507,7 @@ function hiveAim(s, u, maxd, filter) {
   let best = null, bs = 1e9;
   for (const o of s.units) {
     if (o.side === u.side || (filter && !filter(o))) continue;
-    const d = dist(u, o); if (d >= maxd) continue;
+    const d = dist(u, o); if (d >= maxd + (UNITS[o.kind].lure && UNITS[u.kind].speed > 0 ? UNITS[o.kind].lure : 0)) continue; // a Flare lures flying hive ships from further away
     const sc = d - (UNITS[o.kind].taunt || 0); if (sc < bs) { bs = sc; best = o; }
   }
   return best;
@@ -508,8 +562,8 @@ function fire(s, u, target, od) {
   const d = UNITS[u.kind];
   u.cd -= DT * (od ? OVERDRIVE.rate : 1);
   if (u.cd > 0 || !target || dist(u, target) > rangeOf(s, u)) return;
-  u.cd = d.rate;
   const m = s.mods, mine = u.side === 0 && FIGHTERS.includes(u.kind);
+  u.cd = d.rate * (mine && m.rate ? m.rate : 1); // Overclock (PER-341)
   if (u.kind !== 'mother' && u.kind !== 'spine' && u.kind !== 'mortar') { u.face = target.x >= u.x ? 1 : -1; u.aimT = COMBAT.aimTime; }
   const F = FORMATIONS[s.player.formation];
   const dmg = (mine && m.dmg ? d.dmg * m.dmg : d.dmg) * (mine ? F.dmg * ((F.give && F.give[target.kind]) || 1) : 1) * (u.elite ? ELITES[u.elite].dmg : 1) * (u.v ? VARIANTS[u.v].dmg : 1) * (u.kind === 'mother' && m.motherDmg ? m.motherDmg : 1) * (u.kind === 'mother' && u.side === 0 ? shipOf(s).laser ?? 1 : 1) * (u.side === 1 && s.level.hiveDmg ? s.level.hiveDmg : 1);
@@ -584,6 +638,66 @@ function hookThink(s, u, d, mother) {
   fire(s, u, shot, false);
 }
 
+// Salvager (PER-341): flies to the nearest wreck nobody else is on, takes its scrap, brings it home. With no wreck it waits behind the fleet.
+function salvagerThink(s, u, d, mother) {
+  const S = d.salvage; u.target = 0; u.lock = 0;
+  if (!mother) return;
+  const home = () => { if (dist(u, mother) < UNITS.mother.radius + 8) { if (u.cargo) gainScrap(s, u.cargo, u.x, u.y, 'salvager'); u.cargo = 0; u.state = 'seek'; } else steer(u, mother.x, mother.y, d.speed); };
+  if (u.state === 'return') return home();
+  let w = (s.wrecks || []).find(x => x.id === u.rockId && x.scrap > 0);
+  if (!w) {
+    let bd = 1e9; w = null;
+    for (const x of s.wrecks || []) { if (x.scrap <= 0 || s.units.some(o => o !== u && o.rockId === x.id && o.kind === 'salvager')) continue; const dd = dist(u, x) + dist(x, mother) * 0.5; if (dd < bd) { bd = dd; w = x; } }
+    u.rockId = w ? w.id : 0; u.mineT = S.time;
+  }
+  if (!w) { if (u.cargo) { u.state = 'return'; return home(); } steer(u, mother.x + 34 + cos(u.slot) * 10, mother.y + sin(u.slot) * 30, d.speed * 0.5, 12); return; }
+  if (hypot(w.x - u.x, w.y - u.y) > 6) { steer(u, w.x, w.y, d.speed); return; }
+  u.vx *= 0.8; u.vy *= 0.8; u.mineT -= DT;
+  if (u.mineT > 0) return;
+  const take = Math.min(S.cargo - u.cargo, w.scrap); w.scrap -= take; u.cargo += take; u.mineT = S.time;
+  ev(s, { type: 'salvage', x: w.x, y: w.y, wreck: w.id });
+  if (w.scrap <= 0) s.wrecks = s.wrecks.filter(x => x !== w);
+  if (u.cargo >= S.cargo || w.scrap <= 0) { u.state = 'return'; u.rockId = 0; }
+}
+// Minelayer (PER-341): keeps behind the fleet (or in front of the mothership when the fleet is home) and drops a mine every few seconds.
+function layerThink(s, u, d, mother) {
+  u.target = 0; u.lock = 0;
+  if (!mother) return;
+  const fl = s.units.filter(o => o.side === 0 && FIGHTERS.includes(o.kind) && !UNITS[o.kind].mines && !UNITS[o.kind].salvage);
+  let gx = mother.x + 60, gy = mother.y + cos(u.slot) * 30;
+  if (fl.length) { gx = fl.reduce((a, o) => a + o.x, 0) / fl.length; gy = fl.reduce((a, o) => a + o.y, 0) / fl.length; const dx = mother.x - gx, dy = mother.y - gy, l = hypot(dx, dy) || 1, back = Math.min(30, l * 0.5); gx += dx / l * back + sin(u.slot + s.t * 0.4) * 12; gy += dy / l * back + cos(u.slot + s.t * 0.4) * 22; }
+  steer(u, gx, gy, d.speed, 12);
+  u.layT = (u.layT ?? d.mines.every * 0.5) - DT;
+  if (u.layT > 0) return;
+  u.layT = d.mines.every;
+  s.mines ||= [];
+  if (s.mines.filter(m => m.by === u.id).length >= MINES.max) return;
+  s.mines.push({ id: s.nextId++, x: u.x, y: u.y, arm: s.t + MINES.arm, until: s.t + MINES.life, by: u.id });
+  ev(s, { type: 'minelaid', x: u.x, y: u.y });
+}
+// Mines go off when a hive ship comes close: damage to every hive ship in the blast.
+function mines(s) {
+  if (!s.mines.length) return;
+  const keep = [];
+  for (const m of s.mines) {
+    if (m.until <= s.t) continue;
+    const hit = m.arm <= s.t && s.units.find(o => o.side === 1 && !o.dead && UNITS[o.kind].speed > 0 && hypot(o.x - m.x, o.y - m.y) < MINES.trigger + UNITS[o.kind].radius);
+    if (!hit) { keep.push(m); continue; }
+    for (const o of s.units) if (o.side === 1 && !o.dead && o.kind !== 'core' && hypot(o.x - m.x, o.y - m.y) < MINES.blast + UNITS[o.kind].radius) hurt(s, o, MINES.dmg * (s.mods.dmg || 1), 0, 'minelayer');
+    s.player.stats.mines = (s.player.stats.mines || 0) + 1;
+    ev(s, { type: 'mine', x: m.x, y: m.y, r: MINES.blast });
+  }
+  s.mines = keep;
+}
+// Flare (PER-341): a short-lived decoy. It flies out between the fleet and the nearest swarm (or to the fleet's order) and burns out after its life.
+function flareThink(s, u, d, mother) {
+  u.target = 0; u.lock = 0;
+  if (s.t - u.born >= d.life) { u.dead = true; u.fizzle = true; return; }
+  const sw = mother && nearestEnemy(s, mother, 220, o => o.kind === 'drone');
+  const o = s.player.order, gx = sw ? sw.x : o.x + 20, gy = sw ? sw.y : o.y;
+  steer(u, gx + cos(u.slot + s.t * 2) * 16, gy + sin(u.slot + s.t * 2) * 16, d.speed, 8);
+}
+
 function think(s, u, mother, core, od) {
   const d = UNITS[u.kind], P = s.player;
   if (u.kind === 'mother') {
@@ -655,6 +769,9 @@ function think(s, u, mother, core, od) {
   }
 
   if (u.side === 0 && d.heal) { mend(s, u, d, mother); return; }
+  if (u.side === 0 && d.salvage) { salvagerThink(s, u, d, mother); return; }
+  if (u.side === 0 && d.mines) { layerThink(s, u, d, mother); return; }
+  if (u.side === 0 && d.life) { flareThink(s, u, d, mother); return; }
   if (u.side === 0) { // player fighters (rules: docs/combat.md)
     const o = P.order;
     let tgt = o.targetId ? byId(s, o.targetId) : null;
@@ -732,7 +849,8 @@ function hurt(s, u, dmg, fromSide, fromKind) {
   if (u.side === 1 && u.kind === 'drone' && fromSide === 0 && s.level.armor) dmg = Math.max(1, dmg - s.level.armor); // armour: small guns lose to it
   if (u.side === 0 && FIGHTERS.includes(u.kind)) dmg *= FORMATIONS[s.player.formation].taken * ((FORMATIONS[s.player.formation].from || {})[fromKind] || 1); // formation: Wall and Ring are tougher, Spear is not
   // armour (PER-339, the counter triangle): flat damage off every hit, at least 1 stays; artillery (pierce) ignores it
-  const armor = (UNITS[u.kind].armor || 0) + (u.elite ? ELITES[u.elite].armor || 0 : 0);
+  if (u.side === 0 && FIGHTERS.includes(u.kind) && s.mods.taken) dmg *= s.mods.taken; // Overclock: ships take more damage (PER-341)
+  const armor = (UNITS[u.kind].armor || 0) + (u.elite ? ELITES[u.elite].armor || 0 : 0) + (u.side === 0 && s.mods.plating && MARK_KINDS.includes(u.kind) ? s.mods.plating : 0); // Armour plating (PER-341)
   if (armor && !(UNITS[fromKind] && UNITS[fromKind].pierce)) dmg = Math.max(1, dmg - armor);
   // Bulwark dome: soaks what hits the mothership while it holds
   if (u.kind === 'mother' && u.side === 0 && s.player.domeMax) { s.player.domeHit = s.t; if (s.player.dome > 0) { const k = Math.min(s.player.dome, dmg); s.player.dome -= k; dmg -= k; if (s.player.dome <= 0) ev(s, { type: 'dome', on: false, x: u.x, y: u.y }); } }
@@ -778,9 +896,10 @@ function cleanup(s) {
   const dead = s.units.filter(u => u.dead);
   if (!dead.length) return;
   for (const u of dead) {
-    if (!u.arrived) ev(s, { type: 'explode', x: u.x, y: u.y, kind: u.kind, side: u.side, size: UNITS[u.kind].radius });
-    if (u.side === 0 && u.kind !== 'mother') s.player.stats.lost++;
+    if (!u.arrived) ev(s, { type: u.fizzle ? 'fizzle' : 'explode', x: u.x, y: u.y, kind: u.kind, side: u.side, size: UNITS[u.kind].radius });
+    if (u.side === 0 && u.kind !== 'mother' && !u.fizzle) s.player.stats.lost++;
     if (u.side === 0 && u.kind === 'miner' && s.tally) s.tally.miners++;
+    if (!u.fizzle) leaveWreck(s, u);
     if (u.side === 1 && u.kind === 'spine' && s.level.boss && s.hive.phase < 3) { // the heart grows a lost spine back, one at a time
       s.hive.regrowLast = Math.max(s.t, s.hive.regrowLast) + BOSS.regrowEvery; s.hive.regrow.push({ x: u.x, y: u.y, t: s.hive.regrowLast });
     }
@@ -815,7 +934,7 @@ export function summary(s) {
     phase: s.phase, t: +s.t.toFixed(2), tick: s.tick,
     ore: s.player.ore, outFlow: s.mods.outFlow || 0, outOre: s.player.stats.outpost || 0, crystal: s.player.crystal, queue: s.player.queue.map(q => q.kind),
     miners: count('miner'), fighters: count('fighter'), heavies: count('heavy'), elites: count('elite'),
-    mother: s.mother || 'prospector', alloy: s.player.alloy ?? null, convoys: s.units.filter(u => u.kind === 'convoy').length, ships: Object.fromEntries(FIGHTERS.map(k => [k, count(k)])), dome: s.player.domeMax ? Math.round(s.player.dome) : null,
+    mother: s.mother || 'prospector', alloy: s.player.alloy ?? null, scrap: s.player.scrap ?? null, wrecks: s.wrecks ? s.wrecks.length : null, mines: s.mines ? s.mines.length : 0, flares: s.units.filter(u => u.kind === 'flare').length, convoys: s.units.filter(u => u.kind === 'convoy').length, ships: Object.fromEntries(FIGHTERS.map(k => [k, count(k)])), dome: s.player.domeMax ? Math.round(s.player.dome) : null,
     power: mine.filter(isFighter).reduce((a, u) => a + TIER[u.kind], 0),
     motherHp: mother ? Math.round(mother.hp) : 0, coreHp: core ? Math.round(core.hp) : 0,
     spines: s.units.filter(u => u.kind === 'spine' || u.kind === 'mortar').length, mortars: s.units.filter(u => u.kind === 'mortar').length,
@@ -847,5 +966,6 @@ export function hash(s) {
   num(s.tick); num(s.t); str(s.phase); num(s.nextId);
   mixAny(s.player); mixAny(s.hive);
   for (const list of [s.units, s.rocks, s.shots, s.rdrones]) { word(list.length); for (const u of list) mixAny(u); }
+  for (const list of [s.wrecks, s.mines]) if (list) { word(list.length); for (const u of list) mixAny(u); } // PER-341: only duels that have them
   return (h >>> 0).toString(16).padStart(8, '0');
 }

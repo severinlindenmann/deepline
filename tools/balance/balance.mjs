@@ -1,7 +1,6 @@
 // Deepline balance gate (PER-343). Plays thousands of whole runs on all cores with bots, watches for bugs, compares with the saved baseline.
 // Usage: tools/balance smoke|full|compare|sens|search|tune|repro|update-baseline [options]   (see tools/balance/README.md)
 import { Worker } from 'node:worker_threads';
-import os from 'node:os';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';

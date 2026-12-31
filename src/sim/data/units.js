@@ -21,6 +21,12 @@ export const UNITS = {
   // latch: Hook boards a target: `time` seconds pinned to it, then `cool` seconds before the next boarding.
   raider:    { hp: 18,  speed: 88, radius: 4, range: 30,  dmg: 5,  rate: 0.5, cost: 30, pierce: true, build: 1.8, loot: 1.5, prefer: { harvester: 60, convoy: 80 } }, // Corsair thief: hunts harvesters and convoys
   hook:      { hp: 24,  speed: 74, radius: 4, range: 26,  dmg: 2,  rate: 0.9, cost: 70, crystal: 1, build: 2.6, latch: { time: 6, cool: 4, reach: 230 } }, // boarder: switches off a spine, or takes a harvester or convoy
+  // Faction roster part 3 (PER-341). salvage: a Salvager flies to wrecks, takes `take` scrap from one in `time` s, carries up to `cargo` home.
+  // mines: a Minelayer drops a mine every `every` s behind the fleet (MINES has the blast). life: a Flare burns out after this many s.
+  // lure: hive ships that fly come for it from this much further away than they would for any other ship (the decoy).
+  salvager:  { hp: 20,  speed: 56, radius: 4, cost: 35, build: 2.0, salvage: { time: 0.9, cargo: 4 } },  // Scrapper: turns wrecks into scrap
+  minelayer: { hp: 16,  speed: 50, radius: 4, cost: 40, build: 2.2, mines: { every: 5 } },                // drops mines; swarms fly into them
+  flare:     { hp: 6,   speed: 96, radius: 3, cost: 15, build: 0.6, life: 10, taunt: 160, lure: 70 },     // decoy: draws the swarm's fire for 10 s
   // hive side
   core:      { hp: 950, speed: 0,  radius: 20, range: 0, spawnEvery: 5.5 },
   spine:     { hp: 180, speed: 0,  radius: 7,  range: 72, dmg: 5,  rate: 0.7, armor: 1 },  // armour 1 (PER-339): swarms lose to it, artillery pierces it (hp 200 -> 180 pays for it)
@@ -39,9 +45,11 @@ export const MERGES = [
 ];
 
 // Every own ship that fights (the fleet), and what each counts for in fleet power (autopilot and bots attack at a power).
-export const COMBAT_KINDS = ['fighter', 'heavy', 'elite', 'swarmling', 'dart', 'anvil', 'longbow', 'mender', 'raider', 'hook'];
+export const COMBAT_KINDS = ['fighter', 'heavy', 'elite', 'swarmling', 'dart', 'anvil', 'longbow', 'mender', 'raider', 'hook', 'salvager', 'minelayer'];
+// Ships built for one duel only: never carried to the next sector, never part of the fleet (PER-341: the Flare).
+export const SHORT_KINDS = ['flare'];
 
-export const TIER = { fighter: 1, heavy: 3, elite: 8, swarmling: 0.34, dart: 0.6, anvil: 2.5, longbow: 1.5, mender: 0.3, raider: 0.8, hook: 0.8 };
+export const TIER = { fighter: 1, heavy: 3, elite: 8, swarmling: 0.34, dart: 0.6, anvil: 2.5, longbow: 1.5, mender: 0.3, raider: 0.8, hook: 0.8, salvager: 0, minelayer: 0.4 };
 
 // Motherships (PER-339): chosen at the start of a run. Each has one rule, one weakness, a start kit and its own short build list.
 //  hp: hull (instead of UNITS.mother.hp). laser: x on the mothership laser (0 = no gun). ships: what it can build besides miners; main: the ship
@@ -51,25 +59,30 @@ export const TIER = { fighter: 1, heavy: 3, elite: 8, swarmling: 0.34, dart: 0.6
 //  autopilot builds, in turn. ai: AI chip level at the start. wishCost: x on the ore price of AI wishes. sulk: how much slower a refused AI thinks.
 export const MOTHERSHIPS = {
   prospector: { name: 'Prospector', rule: 'Balanced: laser and repair field, no special rule.', weak: 'Best at nothing.', look: 'mother',
-    ships: ['fighter', 'dart', 'longbow', 'mender'], main: 'fighter', auto: ['fighter', 'fighter', 'longbow', 'fighter', 'fighter', 'mender', 'fighter', 'dart'] },
+    ships: ['fighter', 'dart', 'longbow', 'mender', 'flare'], main: 'fighter', auto: ['fighter', 'fighter', 'longbow', 'fighter', 'fighter', 'mender', 'fighter', 'dart'] },
   bulwark: { name: 'Bulwark', rule: 'A shield dome soaks 150 damage and refills between swarms. Two extra gun turrets.', weak: 'All ships 20 % slower. No Spear formation.', look: 'mother_bulwark',
-    hp: 500, dome: { hp: 150, regen: 10, delay: 4 }, turrets: 2, turretDmg: 0.6, ships: ['fighter', 'anvil', 'longbow', 'mender'], main: 'fighter', kit: { anvil: 1 },
+    hp: 500, dome: { hp: 150, regen: 10, delay: 4 }, turrets: 2, turretDmg: 0.6, ships: ['fighter', 'anvil', 'longbow', 'mender', 'minelayer'], main: 'fighter', kit: { anvil: 1 },
     mods: { shipSpeed: 0.8, noSpear: 1, motherRange: -10 }, auto: ['fighter', 'anvil', 'fighter', 'longbow', 'fighter', 'mender'] },
   carrier: { name: 'Carrier', rule: 'Builds three Swarmlings per order. Three Swarmlings merge into one fighter.', weak: 'No mothership gun. Swarms lose against armour.', look: 'mother_carrier',
-    hp: 380, laser: 0, ships: ['swarmling', 'dart', 'mender'], main: 'swarmling', batch: 3, kit: { swarmling: 9 }, auto: ['swarmling', 'swarmling', 'dart', 'swarmling', 'mender'] },
+    hp: 380, laser: 0, ships: ['swarmling', 'dart', 'mender', 'flare'], main: 'swarmling', batch: 3, kit: { swarmling: 9 }, auto: ['swarmling', 'swarmling', 'dart', 'swarmling', 'mender'] },
   mind: { name: 'Mind', rule: 'Starts with the AI chip at level 2. Its autopilot thinks faster; AI wishes cost 30 % less.', weak: 'Your own move orders arrive 1 s late. A refused AI sulks harder.', look: 'mother_mind',
     hp: 400, ai: 2, wishCost: 0.7, sulk: 1.5, ships: ['fighter', 'dart', 'anvil', 'mender'], main: 'fighter', kit: { fighter: 2 }, mods: { autoEvery: 0.6, orderDelay: 1 }, auto: ['fighter', 'fighter', 'fighter', 'anvil', 'fighter', 'fighter', 'mender'] },
   // Part 2 (PER-340). rank: pilot rank that unlocks it (the first four are open from the start).
   //  repair: false = no repair field. alloy: the Smelter (SMELTER): Mk III merges cost alloy instead of crystal, parts are paid in alloy.
   corsair: { name: 'Corsair', rule: 'Plunder: ships that kill a hive harvester or a convoy take its cargo for themselves.', weak: 'Thinner hull, no repair field, poor miners (8 ore a load).', look: 'mother_corsair', rank: 3,
-    hp: 380, ships: ['fighter', 'dart', 'raider', 'hook'], main: 'fighter', kit: { fighter: 2, raider: 1 }, mods: { plunder: 1, minerCargo: 0.75, noRepair: 1 },
+    hp: 380, ships: ['fighter', 'dart', 'raider', 'hook', 'flare'], main: 'fighter', kit: { fighter: 2, raider: 1 }, mods: { plunder: 1, minerCargo: 0.75, noRepair: 1 },
     auto: ['fighter', 'fighter', 'raider', 'fighter', 'fighter', 'raider'] },
   foundry: { name: 'Foundry', rule: 'Miners carry 50 % more. The Smelter turns 3 ore into 1 alloy; alloy pays for Mk III ships and mothership parts.', weak: 'Slow start: 30 ore less, miners cost 40 ore, a thinner hull and a laser at 70 %.', look: 'mother_foundry', rank: 2,
     hp: 400, laser: 0.7, alloy: true, ships: ['fighter', 'anvil', 'longbow', 'mender'], main: 'fighter', mods: { minerCargo: 1.5, ore: -30, minerCost: 10 },
     auto: ['fighter', 'fighter', 'anvil', 'fighter', 'longbow', 'fighter', 'mender'] },
+  // Part 3 (PER-341). wrecks: ships that die leave wrecks (WRECKS). crane: the mothership lifts wrecks within this many px by itself.
+  //  scrap: scrap at the start of the run. alloy + mk3: Mk III merges cost `mk3` alloy instead of a crystal; the Scrap press (CRAFT.press) makes alloy from scrap.
+  scrapper: { name: 'Scrapper', rule: 'Salvage: every ship that dies leaves a wreck. The crane and Salvagers turn wrecks into scrap; scrap crafts alloy, armour, overclock and rebuilds.', weak: 'It lives on fights: no wrecks, no scrap. Miners carry less.', look: 'mother_scrapper', rank: 5,
+    hp: 400, alloy: true, mk3: 3, crane: 70, scrap: 3, ships: ['fighter', 'salvager', 'anvil', 'longbow', 'minelayer'], main: 'fighter', kit: { salvager: 1 }, mods: { wrecks: 1, minerCargo: 0.9 },
+    auto: ['fighter', 'fighter', 'salvager', 'fighter', 'longbow', 'fighter', 'minelayer', 'fighter', 'anvil'] },
 };
 
-export const MOTHERSHIP_KEYS = ['prospector', 'bulwark', 'carrier', 'mind', 'foundry', 'corsair'];
+export const MOTHERSHIP_KEYS = ['prospector', 'bulwark', 'carrier', 'mind', 'foundry', 'corsair', 'scrapper'];
 
 // Plunder (Corsair, PER-340): a kill of a hive harvester gives `harvester` ore on top of its load, a hive drone `drone` ore, a convoy its whole cargo. A Raider takes x its `loot`.
 export const PLUNDER = { harvester: 45, drone: 4, cargo: 1 };
@@ -81,3 +94,20 @@ export const SMELTER = { ore: 3, batch: 2, mk3: 6, part: 0.3 };
 // Convoys (PER-340): a hive supply ship crosses the field to the core (from `from`), its cargo is `UNITS.convoy.cargo`. Whoever kills it takes `bounty` ore
 // (a Corsair takes the cargo), if it reaches the core the hive gets the cargo and builds drones from it. The boss sends a tribute convoy now and then.
 export const CONVOY = { from: { x: 250, y: 346 }, bounty: 15, tribute: { first: 75, every: 90, ore: 45, escorts: 2 } };
+
+// Wrecks (PER-341): with the Scrapper (mods.wrecks) every ship that dies, own or hive, leaves a wreck for `life` seconds. `scrap` is what it holds by kind (`base` for
+// the rest). The mothership's crane lifts a wreck within MOTHERSHIPS.scrapper.crane every `crane` s; a Salvager takes UNITS.salvager.salvage.cargo at a time.
+// The Wreckfield sector starts with `field.n` old wrecks of `field.scrap` scrap each that never rust away.
+export const WRECKS = { life: 20, base: 1, scrap: { heavy: 2, elite: 3, anvil: 2, spine: 3, mortar: 3, harvester: 2, convoy: 4, longbow: 1, hook: 2 }, crane: 1.2, max: 30,
+  field: { n: 9, scrap: 3, x0: 200, x1: 430 } };
+// Mines (PER-341): armed after `arm` s, a hive ship within `trigger` px sets one off: `dmg` to every hive ship within `blast` px. A Minelayer keeps at most `max` mines out; they fade after `life` s.
+export const MINES = { arm: 0.8, trigger: 12, blast: 26, dmg: 20, max: 5, life: 45 };
+// Crafting (PER-341, section 6 of PER-338): recipes paid in scrap, ore and alloy. where: 'duel' (in a sector), 'hangar' or both.
+//  press: scrap and ore into alloy. rebuild: a wreck near the mothership becomes a ship of the main kind at once. plating and overclock: once per run, for every fighting ship.
+export const CRAFT = {
+  press:     { name: 'Scrap press', text: '1 scrap and 1 ore make 1 alloy.', scrap: 1, ore: 1, alloy: 1, where: 'both' },
+  rebuild:   { name: 'Wreck rebuild', text: '3 scrap: the nearest wreck becomes a fighter at once.', scrap: 3, where: 'duel', reach: 140 },
+  plating:   { name: 'Armour plating', text: '4 alloy: every fighter (Mk I to III) gets armour 1 for the run.', alloy: 4, where: 'hangar', mods: { plating: 1 } },
+  overclock: { name: 'Overclock', text: '3 scrap and 2 alloy: your ships fire 15 % faster, but take 10 % more damage, for the run.', scrap: 3, alloy: 2, where: 'hangar', mods: { rate: 0.87, taken: 1.1 } },
+};
+export const CRAFT_KEYS = ['press', 'rebuild', 'plating', 'overclock'];

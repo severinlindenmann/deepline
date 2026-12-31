@@ -29,7 +29,7 @@ function sendGhost() {
 }
 // A new run first asks for the mothership (PER-339), unless the address names one (?mother=bulwark) or the game starts at once (?play=1).
 S.shipMode = 'full';
-const NAMES = { fighter: 'Fighter', swarmling: 'Swarm x3', dart: 'Dart', anvil: 'Anvil', longbow: 'Longbow', mender: 'Mender', raider: 'Raider', hook: 'Hook', heavy: 'Mk II', elite: 'Mk III', miner: 'Miner' };
+const NAMES = { fighter: 'Fighter', swarmling: 'Swarm x3', dart: 'Dart', anvil: 'Anvil', longbow: 'Longbow', mender: 'Mender', raider: 'Raider', hook: 'Hook', salvager: 'Salvager', minelayer: 'Minelayer', flare: 'Flare', heavy: 'Mk II', elite: 'Mk III', miner: 'Miner' };
 // Motherships past the first four open with pilot rank (MOTHERSHIPS.rank). A named mothership in the address (?mother=, tests) and dev mode skip the lock.
 const rankNow = () => rankOf(S.pilot.xp).rank;
 const shipOpen = (id) => !(MOTHERSHIPS[id].rank > rankNow()) || Q.get('dev') === '1' || !!Q.get('mother') || S.dev;

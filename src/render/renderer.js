@@ -14,7 +14,7 @@ import { repairField } from '../sim/duel.js';
 const PIPS = { fighter: [1, K.cyan3], heavy: [2, K.cyan2], elite: [3, K.gold2] }; // ship level marks: Mk I, II, III
 
 // ships that turn to their heading (the mothership, the hive core and the spines stay put)
-const TURNS = new Set(['fighter', 'heavy', 'elite', 'miner', 'drone', 'harvester', 'swarmling', 'dart', 'anvil', 'longbow', 'mender', 'raider', 'hook', 'convoy']);
+const TURNS = new Set(['fighter', 'heavy', 'elite', 'miner', 'drone', 'harvester', 'swarmling', 'dart', 'anvil', 'longbow', 'mender', 'raider', 'hook', 'convoy', 'salvager', 'minelayer', 'flare']);
 const TAU = Math.PI * 2, wrap = (a) => { a %= TAU; return a > Math.PI ? a - TAU : a < -Math.PI ? a + TAU : a; };
 
 const UNITR = (u) => (UNITS[u.kind] ? UNITS[u.kind].radius : 5) + (u.elite || 0);
@@ -85,6 +85,27 @@ export function makeRenderer(screen) {
       const img = rockSprite(r, r.ore / r.max);
       blit(g, img, Math.round(r.x - img.width / 2), Math.round(r.y - img.height / 2));
       if (r.kind === 'crystal' && r.ore > 0) light.push([r.x, r.y, K.gold2, 9 + Math.sin(t * 3 + r.id) * 2]);
+    }
+    // wrecks (PER-341): dark plates that fade in their last seconds; old Wreckfield wrecks glint gold
+    for (const w of s.wrecks || []) {
+      const img = sprite('wreck'), left = w.until - s.t;
+      g.globalAlpha = left < 4 ? Math.max(0.2, left / 4) : 1;
+      blit(g, img, Math.round(w.x - img.width / 2), Math.round(w.y - img.height / 2));
+      g.globalAlpha = 1;
+      light.push([w.x, w.y, w.kind === 'old' ? K.gold2 : K.fire3, 3 + (((t * 2 + w.id * 0.37) % 3) < 0.4 ? 4 : 0)]); // embers glow, now and then a spark
+    }
+    // mines: a dark pip that blinks red once armed
+    for (const m of s.mines || []) {
+      const on = m.arm <= s.t && ((t * 3 + m.id * 0.21) % 1) < 0.35;
+      g.fillStyle = K.ink; g.fillRect(Math.round(m.x) - 1, Math.round(m.y) - 1, 3, 3);
+      g.fillStyle = on ? K.alert : K.steel3; g.fillRect(Math.round(m.x), Math.round(m.y), 1, 1);
+      if (on) light.push([m.x, m.y, K.alert, 4]);
+    }
+    // a Salvager at work: a thin gold line to the wreck it cuts
+    for (const u of s.units) if (u.kind === 'salvager' && u.rockId && u.state !== 'return') {
+      const w = (s.wrecks || []).find(x => x.id === u.rockId); if (!w || Math.hypot(w.x - u.x, w.y - u.y) > 8) continue;
+      g.strokeStyle = K.gold2; g.globalAlpha = 0.7; g.beginPath(); g.moveTo(Math.round(u.x) + 0.5, Math.round(u.y) + 0.5); g.lineTo(Math.round(w.x) + 0.5, Math.round(w.y) + 0.5); g.stroke(); g.globalAlpha = 1;
+      light.push([w.x, w.y, K.gold2, 4]);
     }
     // mining beams
     for (const u of s.units) {
@@ -222,6 +243,7 @@ export function makeRenderer(screen) {
       if (u.latch && u.side === 0) { const e = byId.get(u.latch); if (e) { g.strokeStyle = K.gold2; g.globalAlpha = 0.8; g.beginPath(); g.moveTo(Math.round(u.x) + 0.5, Math.round(u.y) + 0.5); g.lineTo(Math.round(e.x) + 0.5, Math.round(e.y) + 0.5); g.stroke(); g.globalAlpha = 1; } }
       // a hive supply ship: a gold ring and its ore load shown above it so you see what to take
       if (u.kind === 'convoy') { g.strokeStyle = K.gold2; g.globalAlpha = 0.25 + 0.15 * Math.sin(t * 5); g.beginPath(); g.arc(Math.round(u.x), Math.round(u.y), 13, 0, Math.PI * 2); g.stroke(); g.globalAlpha = 1; }
+      if (u.kind === 'flare') light.push([u.x, u.y, K.fire3, 10 + Math.sin(t * 20 + u.id) * 3]); // a Flare burns bright: the swarm sees it
       // Mender: a faint gold ring of its repair reach while it mends
       if (u.kind === 'mender' && u.side === 0) { g.strokeStyle = K.gold2; g.globalAlpha = 0.18; g.beginPath(); g.arc(Math.round(u.x), Math.round(u.y), UNITS.mender.healRange, 0, Math.PI * 2); g.stroke(); g.globalAlpha = 1; }
       if (u.kind === 'elite' && u.shield > 0) {

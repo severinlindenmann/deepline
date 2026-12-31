@@ -23,7 +23,7 @@ function act(c) {
   if (ok && c.type === 'bounty') A.toast('Bounty taken: the hive is tougher from now on. Keep the goal and win');
   if (ok && c.type === 'retreat') A.toast(S.sim.player.recall ? 'Miners recalled to the repair field' : 'Miners back to work');
   if (!ok) sfx.play('nope');
-  if (!ok) nudge(c.type === 'build' ? (c.kind === 'miner' ? 'b-miner' : c.kind === mainKind() ? 'b-fighter' : 'b-' + c.kind) : c.type === 'merge' ? 'b-merge' : c.type === 'overdrive' ? 'b-od' : null);
+  if (!ok) nudge(c.type === 'build' ? (c.kind === 'miner' ? 'b-miner' : c.kind === mainKind() ? 'b-fighter' : 'b-' + c.kind) : c.type === 'merge' ? 'b-merge' : c.type === 'overdrive' ? 'b-od' : c.type === 'craft' ? 'b-rebuild' : null);
   return ok;
 }
 // The fighter button builds the mothership's main ship; the roster row has its other ships (PER-339). The live duel stays Prospector.
@@ -36,7 +36,7 @@ function paintRoster(m) {
     box.innerHTML = kinds.map((k, i) => `<button class="rs" id="b-${k}" data-build="${k}" title="${A.NAMES[k]}: ${UNITS[k].cost} ore${UNITS[k].crystal ? ' + ' + UNITS[k].crystal + ' crystal' : ''} (key ${cap('ship' + (i + 1))})" aria-label="Build ${A.NAMES[k]}"><img src="${spriteDataUrl(k, 2)}" alt=""><b id="n-${k}">0</b><kbd>${cap('ship' + (i + 1))}</kbd></button>`).join('');
     put('b-fighter-name', A.NAMES[mainKind()], 'textContent');
   }
-  for (const k of kinds) { const b = $('b-' + k); if (b) b.classList.toggle('off', m.ore < buildCost(S.sim, k) || m.crystal < (UNITS[k].crystal || 0)); put('n-' + k, m.ships ? m.ships[k] : 0, 'textContent'); }
+  for (const k of kinds) { const b = $('b-' + k); if (b) b.classList.toggle('off', m.ore < buildCost(S.sim, k) || m.crystal < (UNITS[k].crystal || 0)); put('n-' + k, m.ships ? (m.ships[k] ?? (k === 'flare' ? m.flares : 0)) : 0, 'textContent'); }
   const mc = buildCost(S.sim, mainKind()); put('b-fighter-cost', mc + ' ore', 'textContent'); $('b-fighter').classList.toggle('off', m.ore < mc);
 }
 function nudge(id, node) { const el = node || (id && $(id)); if (!el) return; el.classList.remove('nope'); void el.offsetWidth; el.classList.add('nope'); }
@@ -54,7 +54,7 @@ addEventListener('keydown', (e) => {
   if (is('sstyle', k)) { sfx.unlock(); A.toast('Sound style: ' + sfx.nextSfxStyle()); A.syncSound(); return; }
   if (k === '`' || (e.shiftKey && k === 'd')) { A.devToggle(); return; }
   if (S.mode === 'title' && is('launch', k)) { e.preventDefault(); A.start(false); return; }
-  if (S.mode === 'ships') { const n = [1, 2, 3, 4, 5, 6].find((i) => is('ms' + i, k)); if (n) document.querySelector(`[data-ms="${MOTHERSHIP_KEYS[n - 1]}"]`).click(); else if (is('launch', k)) { e.preventDefault(); A.start(false, S.shipMode, A.lastMother()); } else if (k === 'escape') setMode('title'); return; }
+  if (S.mode === 'ships') { const n = [1, 2, 3, 4, 5, 6, 7].find((i) => is('ms' + i, k)); if (n) document.querySelector(`[data-ms="${MOTHERSHIP_KEYS[n - 1]}"]`).click(); else if (is('launch', k)) { e.preventDefault(); A.start(false, S.shipMode, A.lastMother()); } else if (k === 'escape') setMode('title'); return; }
   if ((S.mode === 'runwon' || S.mode === 'runlost') && is('again', k)) { A.again(); return; }
   if (S.mode === 'hangar') {
     const step = +document.querySelector('.hangar').dataset.step;
@@ -83,7 +83,8 @@ addEventListener('keydown', (e) => {
   if (f) act({ type: 'formation', key: FORMATION_KEYS[f - 1] });
   else if (st) act({ type: 'stance', key: STANCE_KEYS[st - 1] });
   else if (is('fighter', k)) act({ type: 'build', kind: mainKind() });
-  else if ([1, 2, 3].some((n) => is('ship' + n, k))) { const kk = rosterKinds()[[1, 2, 3].find((n) => is('ship' + n, k)) - 1]; if (kk) act({ type: 'build', kind: kk }); }
+  else if ([1, 2, 3, 4].some((n) => is('ship' + n, k))) { const kk = rosterKinds()[[1, 2, 3, 4].find((n) => is('ship' + n, k)) - 1]; if (kk) act({ type: 'build', kind: kk }); }
+  else if (is('rebuild', k) && S.mode === 'play' && S.sim && S.sim.player.scrap !== undefined) act({ type: 'craft', id: 'rebuild' });
   else if (is('miner', k)) act({ type: 'build', kind: 'miner' });
   else if (is('merge', k)) act({ type: 'merge' });
   else if (is('recall', k)) act({ type: 'retreat' });
@@ -103,6 +104,7 @@ $('ms-back').onclick = () => setMode('title');
 $('roster').addEventListener('click', (e) => { const b = e.target.closest('[data-build]'); if (b) act({ type: 'build', kind: b.dataset.build }); });
 $('b-miner').onclick = () => act({ type: 'build', kind: 'miner' });
 $('b-merge').onclick = () => act({ type: 'merge' });
+$('b-rebuild').onclick = () => act({ type: 'craft', id: 'rebuild' }); // Scrapper (PER-341)
 $('b-recall').onclick = () => act({ type: 'retreat' });
 $('b-od').onclick = () => act({ type: 'overdrive' });
 $('b-auto').onclick = () => { if (act({ type: 'auto', key: 'all' })) sfx.play('card'); };

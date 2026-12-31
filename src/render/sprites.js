@@ -17,7 +17,7 @@ const DARKER = { v: 'a', V: 'v', u: 'V', U: 'u', 6: '5', 5: '4', 4: '3', 3: '2',
 // elite colours: amber is the hive drone in gold and orange (violet has its own bigger map, 'brute')
 const AMBER = { b: 'e', r: 'o', R: 'y', p: 'Y', P: 'W', a: '1' };
 // the outline on the shadow side carries the team: cyan for the fleet, dark pink for the hive (PER-315)
-const TEAM = { mother: K.cyan0, mother_bulwark: K.cyan0, mother_carrier: K.cyan0, mother_mind: K.cyan0, mother_corsair: K.cyan0, mother_foundry: K.cyan0, raider: K.cyan0, hook: K.cyan0, swarmling: K.cyan0, dart: K.cyan0, anvil: K.cyan0, longbow: K.cyan0, mender: K.cyan0, fighter: K.cyan0, heavy: K.cyan0, elite: K.cyan0, miner: K.cyan0, drone: K.hive2, brute: K.hive2, harvester: K.hive2, aegis: K.hive2, splitter: K.hive2, hraider: K.hive2, convoy: K.hive2, mite: K.hive2, mortar: K.hive2 };
+const TEAM = { mother: K.cyan0, mother_bulwark: K.cyan0, mother_carrier: K.cyan0, mother_mind: K.cyan0, mother_corsair: K.cyan0, mother_foundry: K.cyan0, mother_scrapper: K.cyan0, salvager: K.cyan0, minelayer: K.cyan0, flare: K.cyan0, wreck: K.steel1, raider: K.cyan0, hook: K.cyan0, swarmling: K.cyan0, dart: K.cyan0, anvil: K.cyan0, longbow: K.cyan0, mender: K.cyan0, fighter: K.cyan0, heavy: K.cyan0, elite: K.cyan0, miner: K.cyan0, drone: K.hive2, brute: K.hive2, harvester: K.hive2, aegis: K.hive2, splitter: K.hive2, hraider: K.hive2, convoy: K.hive2, mite: K.hive2, mortar: K.hive2 };
 const GLOW = new Set(['o', 'y', 'Y', 'C', 'W', 'g', 'E']);
 
 // top rows from the top edge to just above the centre, then the centre row.
@@ -126,6 +126,30 @@ const MAPS = {
   raider: { top: ['    E', '   1CE', ' 1223E5', 'W123345e56', 'WW12234455e66'], mid: 'WWW1223cCW55e666' },
   hook: { top: ['    eE', '  12eE4', ' 123 E45', 'W12334eE5', 'WW1223344E66'], mid: 'WWW122334cWeE56' },
   convoy: { top: ['     qQQq', '   bqQQQQq', '  abrqQQQQQp', ' abrRRqQQQRRp', 'abrRRRRRRRRRRpp', 'abrrRRRRRRRRRRRpp'], mid: 'abrRgRRRRRRRRRRRRpPP' },
+  // Part 3 (PER-341): Scrapper a patchwork hull (plates of every steel tone, rust-orange patches) with a gold crane arm over the bow.
+  mother_scrapper: {
+    top: [
+      '                              eE',
+      '                             eEEe',
+      '                     2      eE  E',
+      '                    234    eE   E',
+      '                   23445  eE    q',
+      '             1223344o555eE     qQ',
+      '        112223355443334444455',
+      '   dC1122334o3c1c1c1c3445566o6655',
+      ' dCW12234455oo333444555666665544432',
+      ' dCWW1223344555yo44333444455544444432',
+      'dCWWW122332111111223344o4555666666554',
+    ],
+    mid: 'dCWWW122332111111223344o45556666666655C',
+    skipMirror: 6,
+  },
+  // Salvager a boxy tug with a gold claw, Minelayer a slim hull with a glowing mine pod, Flare a tiny burning spark.
+  salvager: { top: ['    eE', '   e  E', ' 1233E4', 'W1234455', 'WW12233445'], mid: 'WWW1223cC45' },
+  minelayer: { top: ['  2344', ' 12oyy4', 'W123oy45', 'WW1223344'], mid: 'WWW12233cC5' },
+  flare: { top: ['  y', 'WoyY'], mid: 'WoyYYy' },
+  // a wreck: broken dark steel plates with a dull ember; drawn flat, never turned
+  wreck: { top: ['    4  5', '   345 45', '  2345 y54', ' 234 o3445', '2344oy 3454'], mid: '23455o4 34554', skipMirror: 1 },
   // Friend ships: a cyan stripe and cyan engines; one shape per level (PER-315). Facing right, rear on the left.
   fighter: { top: ['  CW', ' CW345', 'W1234556', 'WW122345566'], mid: 'WWW1223cCW56' },   // Mk I: a small dart
   heavy: { top: ['dWW5', 'WWC345', 'WWc2345', ' 122344556', ' 11223344cC566', ' W11223344cCW5666'], mid: 'WW1122334cCWW56' }, // Mk II: twin engines
