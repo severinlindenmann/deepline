@@ -6,6 +6,10 @@ def hint(g):
     return g.js("() => { const e = document.getElementById('firsthint'); return e && e.classList.contains('show') ? e.dataset.id : ''; }")
 
 
+def seen(g):
+    return g.js("() => localStorage.getItem('deepline.hints')")
+
+
 def test_no_hints_in_tests_without_the_flag(g):
     g.open('dev=1&at=s2&fleet=strong&hold=1'); g.step(6)
     assert hint(g) == ''
@@ -13,15 +17,16 @@ def test_no_hints_in_tests_without_the_flag(g):
 
 def test_duel_hint_once_then_never_again(g):
     g.open('dev=1&at=s2&fleet=strong&hold=1&hints=1'); g.step(6); g.page.wait_for_timeout(200)
-    assert hint(g) == 'stances'
+    assert hint(g) == 'stances', (hint(g), seen(g))
     pe = g.js("() => getComputedStyle(document.getElementById('firsthint')).pointerEvents")
     assert pe == 'none', 'the hint card must let field clicks through'
-    g.page.click('#firsthint .fh-ok'); g.page.wait_for_timeout(100)
-    assert hint(g) == ''
-    g.step(2); g.page.wait_for_timeout(100)
-    assert hint(g) == 'overlays', 'the next unseen hint follows'
+    g.page.click('#firsthint .fh-ok'); g.page.wait_for_timeout(200)
+    assert hint(g) == '', ('no second hint right away', hint(g))
+    g.step(22); g.page.wait_for_timeout(100)
+    g.page.wait_for_timeout(200)
+    assert hint(g) == 'overlays', ('the next unseen hint follows', hint(g), seen(g))
     g.open('dev=1&at=s2&fleet=strong&hold=1&hints=1'); g.step(6); g.page.wait_for_timeout(100)
-    assert hint(g) == '', 'seen hints never come back'
+    assert hint(g) == '', ('seen hints never come back', hint(g), seen(g))
 
 
 def test_map_hint_once(g):

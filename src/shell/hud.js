@@ -105,6 +105,7 @@ function toast(text, kind = '') { const el = $('toast'); el.textContent = text; 
 const hintsOff = () => (typeof navigator !== 'undefined' && navigator.webdriver && !Q.get('hints')) || !!Q.get('bot') || Q.get('hints') === '0';
 function firstHint(ids) {
   if (!ids.length || S.ui.hintOpen || hintsOff()) return;
+  if (S.ui.hintGap && S.ui.hintGap.sim === S.sim && S.sim && S.sim.t < S.ui.hintGap.t) return; // 20 s of play between two hints in one duel
   const seen = seenHints(kv), id = ids.find(x => !seen.has(x) && FIRST_HINTS[x]);
   if (!id) return;
   markHint(kv, id); S.ui.hintOpen = id;
@@ -112,7 +113,7 @@ function firstHint(ids) {
   if (!el) { el = document.createElement('div'); el.id = 'firsthint'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
   el.innerHTML = `<p>${FIRST_HINTS[id](TOUCH)}</p><button type="button" class="fh-ok">Got it</button>`;
   el.dataset.id = id; el.className = 'show';
-  const close = () => { if (el.dataset.id !== id) return; el.className = ''; S.ui.hintOpen = null; clearTimeout(S.ui.hintT); };
+  const close = () => { if (el.dataset.id !== id) return; el.className = ''; S.ui.hintOpen = null; clearTimeout(S.ui.hintT); S.ui.hintGap = { sim: S.sim, t: S.sim ? S.sim.t + 20 : 0 }; };
   el.querySelector('.fh-ok').onclick = close; S.ui.hintT = setTimeout(close, 15000);
 }
 function closeHint() { const el = $('firsthint'); if (el) el.className = ''; S.ui.hintOpen = null; clearTimeout(S.ui.hintT); }
