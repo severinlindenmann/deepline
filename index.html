@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="css/planets-factions.css">
 <link rel="stylesheet" href="css/events-bounties.css">
 <link rel="stylesheet" href="css/cards.css">
+<link rel="stylesheet" href="css/pilotfile.css">
 </head>
 <body data-mode="title">
 <div id="stage"><canvas id="screen"></canvas></div>
@@ -77,6 +78,7 @@
     <div class="cta"><button class="go" id="start">Launch <kbd data-kbd="launch"></kbd></button> <button class="go alt" id="quick">Quick run · 3 sectors</button> <button class="go alt" id="continue" hidden>Continue run</button> <button class="go alt" id="vs-go" hidden>Live duel</button></div>
     <div class="note" id="run-len" style="text-align:center;color:var(--dust);font-size:14px;margin-top:8px">Full run: about 15 to 20 minutes. Quick run: 3 sectors, about 6 minutes.</div>
     <div class="pilot" id="pilot"><div class="row"><span>Pilot rank <b class="rk" id="pilot-rank">Cadet</b></span><span id="pilot-xp"></span></div><div class="bar"><i id="pilot-bar"></i></div><small id="pilot-next"></small></div>
+    <button id="pf-open">Pilot file: ranks, lab, codex</button>
     <button id="hard" hidden>Harder run: off</button>
     <button id="mut" hidden>Handicap: none</button>
     <div id="ver"></div>
@@ -179,6 +181,13 @@
     <div class="stats" id="lost-stats"></div><div class="rankup" id="lost-rank"></div>
     <p class="tip"><span class="lbl">Tip</span><span id="lost-tip"></span></p>
     <button class="go" id="lost-retry" hidden>Retry this sector</button> <button class="go alt" data-again>New run <kbd data-kbd="again"></kbd></button>
+  </div>
+</div>
+<div class="screen" data-screen="pilotfile" hidden>
+  <div class="panel card-main wide pilotfile">
+    <div class="sub">Between runs</div><h2>Pilot file</h2><div class="rule"></div>
+    <div id="pf-body"></div>
+    <div class="cta"><button class="go alt" id="pf-back">Back</button></div>
   </div>
 </div>
 <div class="screen" data-screen="lobby" hidden>

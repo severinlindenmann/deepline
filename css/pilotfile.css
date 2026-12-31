@@ -1,0 +1,17 @@
+/* Pilot file page (PER-325): ranks, paints, lab, codex. Linked last. */
+[data-screen=pilotfile] .card-main { width: min(920px, 96vw); max-height: calc(100vh - 24px); overflow-y: auto; text-align: left; }
+.pilotfile h3 { margin: 14px 0 4px; font-size: 16px; color: var(--cream); } .pilotfile h4 { margin: 12px 0 4px; font-size: 13px; color: var(--cream); } .pilotfile h4 span { color: var(--dim); font-weight: 400; }
+.pilotfile .note { color: var(--dust); font-size: 13px; margin: 0 0 6px; }
+.pilotfile .ranks { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.pilotfile .ranks li { display: grid; grid-template-columns: 150px 1fr auto; gap: 10px; align-items: baseline; padding: 4px 8px; border: 1px solid var(--line2); color: var(--dim); font-size: 13px; }
+.pilotfile .ranks li.got { color: var(--cream); } .pilotfile .ranks li.now { border-color: var(--cyan2, #4fe3d8); } .pilotfile .ranks i { font-style: normal; font: 600 11px var(--mono); }
+.pilotfile .paints { display: flex; gap: 8px; flex-wrap: wrap; }
+.pilotfile .paint { all: unset; cursor: pointer; padding: 5px 10px; border: 1px solid var(--line2); font-size: 13px; color: var(--cream); display: inline-flex; gap: 8px; align-items: center; } .pilotfile .paint i { width: 14px; height: 14px; display: inline-block; } .pilotfile .paint.on { border-color: var(--cyan2, #4fe3d8); } .pilotfile .paint[disabled] { opacity: .45; cursor: default; }
+.pilotfile .lab, .pilotfile .cx { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px; }
+.pilotfile .lab-it, .pilotfile .cx-it { border: 1px solid var(--line2); padding: 6px 8px; display: grid; gap: 2px; align-content: start; font-size: 13px; }
+.pilotfile .lab-it .k { font: 600 10px var(--mono); color: var(--dim); text-transform: uppercase; } .pilotfile small { color: var(--dust); font-size: 12px; line-height: 1.25; }
+.pilotfile .lab-it button { all: unset; cursor: pointer; margin-top: 4px; padding: 4px 8px; border: 1px solid var(--cyan2, #4fe3d8); color: var(--cream); font: 600 12px var(--mono); text-align: center; } .pilotfile .lab-it button[disabled] { opacity: .4; cursor: default; border-color: var(--line2); }
+.pilotfile .lab-it.got em { color: var(--cyan2, #4fe3d8); font-style: normal; font: 600 11px var(--mono); }
+.pilotfile .cx-it.empty { opacity: .45; } .pilotfile .cx-it.empty b { font-size: 18px; }
+@media (max-width: 760px) { .pilotfile .cx { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); } .pilotfile .cx-it.empty { padding: 2px 8px; grid-template-columns: auto 1fr; gap: 8px; align-items: center; } .pilotfile .cx-it.empty b { font-size: 14px; } .pilotfile .ranks li { grid-template-columns: 1fr; gap: 0; } }
+#pf-open { min-height: 32px; display: inline-flex; align-items: center; padding: 3px 12px; }

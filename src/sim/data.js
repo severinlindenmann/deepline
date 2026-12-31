@@ -8,3 +8,4 @@ export * from './data/cards.js';
 export * from './data/map.js';
 export * from './data/sectors.js';
 export * from './data/ai.js';
+export * from './data/lab.js';
