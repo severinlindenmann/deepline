@@ -65,7 +65,7 @@ def test_routes_cross(g):
 
 
 def test_you_can_only_follow_a_route(g):
-    open_full(g)
+    g.open(FULL.replace('seed=12', 'seed=13'))  # seed 13 (PER-346: the smart bot loses the first sector of seed 12 now)
     first = g.page.locator('.mcol.now .node:not([disabled]) >> nth=1').get_attribute('data-node')
     links = g.js('id => window.__dl.run().map.flat().find(n => n.id === id).links', first)
     g.page.click(f'[data-node="{first}"]')

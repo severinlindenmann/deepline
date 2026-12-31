@@ -17,7 +17,7 @@ Needs Python 3 and [uv](https://docs.astral.sh/uv/) only for the dev tool; any s
 ```
 python3 -m http.server -b 127.0.0.1 8000    # then open http://127.0.0.1:8000/?play=1
 ```
-ES modules do not load from `file://`. Click to send the fleet, `F` fighter, `B` miner, `M` merge, `R` recall miners, `G` star map and `I` inventory with mid-round upgrades (PER-333; they pause a duel, in a live duel only the map opens and time runs on), `Space` Overdrive, `1 2 3` formations, `N` sound, `J` music, `Y` music style (Classic, Synthwave, Ambient), `X` sound style (Classic, Soft).
+ES modules do not load from `file://`. Click to send the fleet, `F` fighter, `B` miner, `M` merge, `R` recall miners, `G` star map and `I` inventory with mid-round upgrades (PER-333; they pause a duel, in a live duel only the map opens and time runs on), `Space` Overdrive, `1 2 3` formations, `Q W E` stances (Aggressive, Protective, Defensive), `N` sound, `J` music, `Y` music style (Classic, Synthwave, Ambient), `X` sound style (Classic, Soft).
 
 ## Dev tool
 ```

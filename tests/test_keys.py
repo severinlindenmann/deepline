@@ -161,15 +161,15 @@ def test_caps_follow_a_rebind(g):
     g.open('play=1&map=1&seed=12&hold=1')
     g.page.click('.mcol.now .node:not([disabled]) >> nth=0')
     g.js('window.__dl.setOre(400)')
-    g.js("window.__dl.rebind('fighter', 'q')")
-    assert g.page.inner_text('#b-fighter kbd') == 'Q'
+    g.js("window.__dl.rebind('fighter', 'k')")
+    assert g.page.inner_text('#b-fighter kbd') == 'K'
     n0 = g.state()['fighters']
     g.key('f'); g.step(4)
     assert g.state()['fighters'] == n0, 'old key does nothing after a rebind'
-    g.key('q'); g.step(4)
+    g.key('k'); g.step(4)
     assert g.state()['fighters'] == n0 + 1, 'new key builds a fighter'
     g.key('h')
-    assert any(c['text'] == 'Q' for c in caps(g) if c['in'] == 'help'), 'help shows the new key'
+    assert any(c['text'] == 'K' for c in caps(g) if c['in'] == 'help'), 'help shows the new key'
     check_caps(g, 'rebound', ['fighter'])
 
 

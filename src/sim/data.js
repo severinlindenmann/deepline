@@ -52,9 +52,20 @@ export const REPAIR_DRONE = { speed: 95, mend: 15, motherMend: 22, reach: 170, m
 export const FORMATIONS = {
   wall:  { name: 'Wall',  text: 'Line abreast. Takes 55 % less from spines. Best against spines.',   dmg: 0.95, taken: 1.0, near: 0.75, hold: 0.6, from: { spine: 0.45 }, best: 'spines' },
   spear: { name: 'Spear', text: 'Arrow head. Hits 15 % harder, 40 % more on the core. Best against the core.',     dmg: 1.15, taken: 1.2, near: 0.55, hold: 0.45, give: { core: 1.4, spine: 1.15 }, best: 'the core' },
-  ring:  { name: 'Ring',  text: 'Circles the mothership. Takes 20 % less, and 20 % less from drones. Best against swarms.', dmg: 1, taken: 0.8, near: 0.75, hold: 0.6, leash: 100, orbit: 48, give: { drone: 1.2 }, from: { drone: 0.8 }, best: 'swarms' },
+  ring:  { name: 'Ring',  text: 'Circles the mothership. Takes 20 % less, and 20 % less from drones. Best against swarms.', dmg: 1, taken: 0.8, near: 0.75, hold: 0.6, orbit: 48, give: { drone: 1.2 }, from: { drone: 0.8 }, best: 'swarms' },
 };
 export const FORMATION_KEYS = ['wall', 'spear', 'ring'];
+
+// Fleet stances (PER-346): how the fleet fights and what a move click does. Defensive = Ring formation (rules: src/sim/stance.js).
+// leash: how far from its anchor (Protective: the click or the clicked enemy; Defensive: the mothership) a ship may pick a fight (0 = no leash, Aggressive swarms).
+// guard: Protective also fights what comes this close to the mothership.
+// disengage: seconds after a move click in which a ship that was fighting picks no new fight and flies where the stance says (Aggressive, Protective: to the click; Defensive: home).
+export const STANCES = {
+  aggressive: { name: 'Aggressive', text: 'Swarm and fight. A move click breaks the fleet off at once.', leash: 0, disengage: 2 },
+  protective: { name: 'Protective', text: 'Follows your clicks. Fights only near the click or the mothership, breaks off when you move.', leash: 90, guard: 60, disengage: 0.6 },
+  defensive:  { name: 'Defensive', text: 'Hovers around the mothership, shoots only what comes in.', leash: 100, disengage: 2 },
+};
+export const STANCE_KEYS = ['aggressive', 'protective', 'defensive'];
 
 // Swarm telegraph (PER-318): this many seconds before a swarm the game shows where it comes from, how big it is and when it arrives.
 export const TELEGRAPH = { lead: 10 };

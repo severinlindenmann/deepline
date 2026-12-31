@@ -4,6 +4,7 @@ import { makeRng } from './rng.js';
 import { sin, cos, atan2, hypot } from './dmath.js';
 import { autoThink, AUTO_KEYS } from './auto.js';
 import { aiThink } from './ai.js';
+import { setFormation, setStance, stanceTarget, stanceOf, breakOff } from './stance.js';
 import { UNITS, MERGES, AUTO, OVERDRIVE, LEVELS, WORLD, CARDS, COMBAT, REPAIR, REPAIR_DRONE, RALLY, FORMATIONS, FORMATION_KEYS, ELITES, AI, ECON, FIELD_UPGRADES, FIELD_STEP, WAVE_MAX } from './data.js';
 
 export const DT = 1 / 60;
@@ -96,7 +97,9 @@ function applyCmd(s, c) {
   if (c.type === 'merge') return doMerge(s);
   if (c.type === 'order') {
     const hit = s.units.filter(u => u.side === 1 && dist(u, c) < UNITS[u.kind].radius + 10).sort((a, b) => dist(a, c) - dist(b, c))[0];
+    const same = !hit && P.order.mode === 'move' && hypot(P.order.x - c.x, P.order.y - c.y) < 25; // the same spot again is no new break-off
     P.order = { x: c.x, y: c.y, targetId: hit ? hit.id : 0, mode: hit ? 'attack' : 'move' };
+    if (!hit && !same) breakOff(s, P, 0); // a move click: ships that are fighting let go (stance.js)
     if (!c.auto) P.manualUntil = s.t + AUTO.manualHold;
     ev(s, { type: 'order', x: c.x, y: c.y, attack: !!hit });
     return true;
@@ -114,9 +117,13 @@ function applyCmd(s, c) {
     return true;
   }
   if (c.type === 'formation') { // Wall, Spear or Ring for the whole fleet; free to change at any time
-    if (!FORMATIONS[c.key] || P.formation === c.key) return false;
-    P.formation = c.key;
+    if (!setFormation(P, c.key)) return false;
     ev(s, { type: 'formation', key: c.key, x: mother.x, y: mother.y });
+    return true;
+  }
+  if (c.type === 'stance') { // Aggressive, Protective or Defensive (Defensive is the Ring formation)
+    if (!setStance(P, c.key)) return false;
+    ev(s, { type: 'stance', key: c.key, x: mother.x, y: mother.y });
     return true;
   }
   if (c.type === 'field') return buyField(s, c.id);
@@ -473,13 +480,10 @@ function think(s, u, mother, core, od) {
     const o = P.order;
     let tgt = o.targetId ? byId(s, o.targetId) : null;
     if (o.targetId && !tgt) { o.targetId = 0; o.mode = 'move'; }
-    // Focus: a clicked enemy is attacked first. Move: fight what is close on the way (attack-move), never chase far.
-    const F = FORMATIONS[P.formation];
-    // Ring: the fleet guards the mothership and fights only what comes within its leash; clicks and focus do not pull it away.
-    const focus = !F.leash && tgt && dist(u, tgt) < 200 ? tgt : null;
-    const t = focus || (F.leash && mother ? bestTarget(s, u, F.leash, mother) : bestTarget(s, u, d.range + COMBAT.engage));
+    // Stance (stance.js): who may be fought. A move click breaks off: no new fight until the break-off time is over.
+    const { t, key } = stanceTarget(s, P, o, tgt, mother, u, d, (maxd, from) => bestTarget(s, u, maxd, from), COMBAT.engage);
     if (t) { fightAt(s, u, t, d); u.target = t.id; }
-    else if (F.leash && mother) { steer(u, mother.x + u.fx, mother.y + u.fy, d.speed, 10); u.target = 0; }
+    else if (key === 'defensive' && mother) { steer(u, mother.x + u.fx, mother.y + u.fy, d.speed, 10); u.target = 0; }
     else if (u.rally && dist(o, mother) > RALLY.minOrder) { steer(u, mother.x + RALLY.offset, mother.y + u.fy * 1.5, d.speed, 8); u.target = 0; }
     else {
       const gx = tgt ? tgt.x : o.x, gy = tgt ? tgt.y : o.y;
@@ -598,7 +602,7 @@ export function summary(s) {
     spines: s.units.filter(u => u.kind === 'spine').length,
     harvesters: s.units.filter(u => u.kind === 'harvester').length, enraged: s.hive.enraged, boss: !!s.level.boss,
     drones: s.units.filter(u => u.kind === 'drone').length,
-    overdrive: Math.round(s.player.overdrive), odLeft: +s.player.odLeft.toFixed(2), odTotal: +s.player.odTotal.toFixed(2), formation: s.player.formation, rdrones: s.rdrones.length, eliteAlive: s.units.filter(u => u.elite).length,
+    overdrive: Math.round(s.player.overdrive), odLeft: +s.player.odLeft.toFixed(2), odTotal: +s.player.odTotal.toFixed(2), formation: s.player.formation, stance: stanceOf(s.player), rdrones: s.rdrones.length, eliteAlive: s.units.filter(u => u.elite).length,
     auto: { ...s.player.auto }, order: { ...s.player.order }, recall: s.player.recall, waves: s.hive.waves, nextWave: +s.hive.waveT.toFixed(1), nextWaveSize: Math.round(s.hive.waveSize),
     field: Object.keys(s.player.field || {}), stats: { ...s.player.stats }, ai: { level: s.mods.ai || 0, hint: s.player.hint && s.player.hint.until > s.t ? s.player.hint.text : '', acts: s.player.aiActs || 0, defending: !!s.player.aiDefending },
   };

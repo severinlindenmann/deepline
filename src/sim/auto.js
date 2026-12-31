@@ -37,10 +37,10 @@ export function autoThink(s, api) {
       to = (harv && s.t < 200 ? harv : spine || core) || null;
     } else to = home;
     P.autoAttacking = to !== home && !!to;
-    // Formation follows the situation, once per change: Ring at home, Wall on the way out (a player's own pick stays until then).
+    // Stance follows the situation, once per change (PER-346): Defensive (Ring) at home, your open stance (Aggressive or Protective) on the way out; a player's own pick stays until then.
     // It never picks Spear: the Spear moment at the open core is yours (PER-318).
     const mode = P.autoAttacking ? 'attack' : 'home';
-    if (P.autoMode !== mode) { P.autoMode = mode; api.apply(s, { type: 'formation', key: mode === 'home' ? 'ring' : 'wall' }); }
+    if (P.autoMode !== mode) { P.autoMode = mode; api.apply(s, { type: 'stance', key: mode === 'home' ? 'defensive' : (P.stance || 'aggressive') }); }
     if (to && !(o.x === to.x && o.y === to.y)) api.apply(s, { type: 'order', x: to.x, y: to.y });
   }
   if (A.recall) {

@@ -4,6 +4,7 @@
 // The player of a side changes the game only through command(s, side, cmd); every command is logged with its tick.
 import { makeRng } from './rng.js';
 import { sin, cos, atan2, hypot } from './dmath.js';
+import { setFormation, setStance, stanceTarget, stanceOf, breakOff } from './stance.js';
 import { UNITS, MERGES, OVERDRIVE, WORLD, COMBAT, REPAIR, FORMATIONS, VERSUS } from './data.js';
 
 export const DT = 1 / 60;
@@ -96,7 +97,9 @@ function applyCmd(s, side, c) {
   if (c.type === 'order') {
     if (typeof c.x !== 'number' || typeof c.y !== 'number') return false;
     const hit = s.units.filter(u => u.side !== side && dist(u, c) < UNITS[u.kind].radius + 10).sort((a, b) => dist(a, c) - dist(b, c))[0];
+    const same = !hit && P.order.mode === 'move' && hypot(P.order.x - c.x, P.order.y - c.y) < 25; // the same spot again is no new break-off
     P.order = { x: c.x, y: c.y, targetId: hit ? hit.id : 0, mode: hit ? 'attack' : 'move' };
+    if (!hit && !same) breakOff(s, P, side); // a move click: ships that are fighting let go (stance.js)
     if (!c.auto) P.manualUntil = s.t + 6;
     ev(s, { type: 'order', x: c.x, y: c.y, attack: !!hit, side });
     return true;
@@ -114,9 +117,13 @@ function applyCmd(s, side, c) {
     return true;
   }
   if (c.type === 'formation') {
-    if (!FORMATIONS[c.key] || P.formation === c.key) return false;
-    P.formation = c.key;
+    if (!setFormation(P, c.key)) return false;
     ev(s, { type: 'formation', key: c.key, x: mother.x, y: mother.y, side });
+    return true;
+  }
+  if (c.type === 'stance') {
+    if (!setStance(P, c.key)) return false;
+    ev(s, { type: 'stance', key: c.key, x: mother.x, y: mother.y, side });
     return true;
   }
   if (c.type === 'overdrive') {
@@ -328,14 +335,13 @@ function think(s, u) {
   const o = P.order, F = FORMATIONS[P.formation];
   let tgt = o.targetId ? byId(s, o.targetId) : null;
   if (o.targetId && !tgt) { o.targetId = 0; o.mode = 'move'; }
-  const focus = !F.leash && tgt && dist(u, tgt) < 200 ? tgt : null;
-  const t = focus || (F.leash ? bestTarget(s, u, F.leash, mother) : bestTarget(s, u, d.range + COMBAT.engage));
+  const { t, key } = stanceTarget(s, P, o, tgt, mother, u, d, (maxd, from) => bestTarget(s, u, maxd, from), COMBAT.engage);
   if (t) {
     const dd = dist(u, t);
     if (dd > d.range * F.near) steer(u, t.x, t.y, d.speed);
     else steer(u, t.x - cos(u.slot) * d.range * F.hold, t.y - sin(u.slot) * d.range * F.hold, d.speed * 0.6, 14);
     u.target = t.id;
-  } else if (F.leash) { steer(u, mother.x + u.fx, mother.y + u.fy, d.speed, 10); u.target = 0; }
+  } else if (key === 'defensive') { steer(u, mother.x + u.fx, mother.y + u.fy, d.speed, 10); u.target = 0; }
   else {
     const gx = tgt ? tgt.x : o.x, gy = tgt ? tgt.y : o.y;
     const dx = gx - mother.x, dy = gy - mother.y, dl = hypot(dx, dy) || 1, ux = dx / dl, uy = dy / dl;
@@ -446,7 +452,7 @@ export function summary(s, me) {
     miners: count(me, 'miner'), fighters: count(me, 'fighter'), heavies: count(me, 'heavy'), elites: count(me, 'elite'),
     power: power(me), rivalPower: power(1 - me),
     motherHp: mo ? Math.round(mo.hp) : 0, motherMax: mo ? mo.maxhp : 1, rivalHp: rm ? Math.round(rm.hp) : 0, rivalMax: rm ? rm.maxhp : 1,
-    overdrive: Math.round(P.overdrive), odLeft: +P.odLeft.toFixed(2), odTotal: P.odTotal, formation: P.formation,
+    overdrive: Math.round(P.overdrive), odLeft: +P.odLeft.toFixed(2), odTotal: P.odTotal, formation: P.formation, stance: stanceOf(P),
     auto: { ...P.auto }, recall: P.recall, sudden: s.t >= V.sudden, suddenIn: Math.max(0, Math.ceil(V.sudden - s.t)),
     stats: { ...P.stats }, rivalStats: { ...R.stats },
   };

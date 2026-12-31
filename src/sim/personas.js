@@ -45,6 +45,7 @@ function planBot(o) {
         const f = s.player.odLeft > 0 && !s.units.some(u => u.kind === 'spine') ? 'spear' : 'wall';
         if (s.player.formation !== f) cmds.push({ type: 'formation', key: f });
       }
+      if (o.stance && !attacking && s.player.stance !== o.stance) cmds.push({ type: 'stance', key: o.stance }); // PER-346: Protective for the way out
       attacking = true;
       const harv = s.units.find(u => u.kind === 'harvester');
       const spine = s.units.find(u => u.kind === 'spine');
@@ -142,6 +143,7 @@ export const PERSONAS = {
   hoarder:      { note: 'Card hoarder: ore into mothership parts and AI chip, no hangar fighters, Nest sectors for 4 cards', d: SMART, h: { parts: ['field', 'laser', 'hull'], ai: 2, build: false, merge: true, cards: 'best', wish: 'smart' }, m: ['nest', 'rich'] },
   bossFirst:    { note: 'Always takes the hardest sector (Nest)', d: SMART, h: SMART_H, m: ['nest'] },
   quietOnly:    { note: 'Always the safe thin sector', d: SMART, h: SMART_H, m: ['quiet'] },
+  protector:    { note: 'Smart, but the fleet is Protective on the way out (follows the clicks, fights only near them)', d: { ...SMART, stance: 'protective' }, h: SMART_H, m: 'first' },
   phone:        { note: 'Phone tapper: decides every 4 s, no formations, no Overdrive', d: { ...SMART, think: 4, forms: false, od: false }, h: SMART_H, m: 'first' },
   partsFirst:   { note: 'Ore into mothership parts first (laser, hull, field), then fighters', d: SMART, h: { parts: ['laser', 'hull', 'field'], build: true, merge: true, cards: 'best', wish: 'no' }, m: ['rich'] },
   aiChip:       { note: 'Buys the AI chip first, says yes to wishes while ore lasts', d: SMART, h: { parts: ['field', 'laser', 'hull'], ai: 2, build: true, merge: true, cards: 'best', wish: 'smart' }, m: ['rich'] },

@@ -1,7 +1,9 @@
 // Frame drawing: scaling, sprites, health bars, light. Reads the duel state only.
 import { K } from './palette.js';
 // Draws one frame of a duel into a 640x360 pixel buffer, then scales it up by whole numbers.
-import { WORLD, TELEGRAPH } from '../sim/data.js';
+import { WORLD, TELEGRAPH, STANCES } from '../sim/data.js';
+import { stanceOf } from '../sim/stance.js';
+import { STANCE_ICON } from './stanceicons.js';
 import { sprite, rockSprite, glowDot } from './sprites.js';
 import { blit, blitPixel } from './sheet.js';
 import { thruster, thrustClass, THRUST_FRAMES, blast, mergeFlash, beamStrip, beamSpark, repairDrone, BLAST_FRAMES, MERGE_FRAMES, BEAM_FRAMES } from './anim.js';
@@ -146,6 +148,19 @@ export function makeRenderer(screen) {
       }
     }
 
+    // stance (PER-346): the leash as a faint dotted ring (Protective: around the click, Defensive: around the mothership) and an icon over the fleet
+    if (s.phase === 'play' && !opts.hideOrder) {
+      const key = stanceOf(s.player), S = STANCES[key], col = key === 'aggressive' ? K.alert : key === 'protective' ? K.cyan2 : K.rep2;
+      const mo2 = s.units.find(u => u.kind === 'mother' && u.side === 0);
+      const ax = key === 'protective' ? (o.targetId && byId.get(o.targetId) ? byId.get(o.targetId).x : o.x) : mo2 && mo2.x;
+      const ay = key === 'protective' ? (o.targetId && byId.get(o.targetId) ? byId.get(o.targetId).y : o.y) : mo2 && mo2.y;
+      if (key !== 'aggressive' && ax !== undefined) {
+        g.fillStyle = col; g.globalAlpha = 0.85;
+        for (let i = 0; i < 140; i++) { if ((i + ((t * 4) | 0)) % 2) continue; const a = i / 140 * Math.PI * 2; g.fillRect(Math.round(ax + Math.cos(a) * S.leash), Math.round(ay + Math.sin(a) * S.leash), 1, 1); }
+        g.globalAlpha = 1;
+      }
+    }
+
     // units, back to front
     const od = s.player.odLeft > 0;
     order.length = 0; for (const u of s.units) order.push(u); order.sort((a, b) => (a.kind === 'core' ? -1e4 : a.y) - (b.kind === 'core' ? -1e4 : b.y)); const list = order;
@@ -253,6 +268,18 @@ export function makeRenderer(screen) {
         g.globalAlpha = 1;
       }
     }
+    // stance icon over the fleet, drawn after the ships so a dense fleet does not hide it (PER-346)
+    if (s.phase === 'play' && !opts.hideOrder) {
+      const key = stanceOf(s.player), col = key === 'aggressive' ? K.alert : key === 'protective' ? K.cyan2 : K.rep2;
+      let n = 0, cx = 0, cy = 0;
+      for (const u of s.units) if (u.side === 0 && u.kind !== 'miner' && u.kind !== 'mother') { n++; cx += u.x; cy += u.y; }
+      if (n) {
+        const x0 = Math.round(cx / n) - 3, y0 = Math.round(cy / n) - 17;
+        g.fillStyle = '#05080f'; g.globalAlpha = 0.75; g.fillRect(x0 - 1, y0 - 1, 9, 9); g.globalAlpha = 1; g.fillStyle = col;
+        for (const [dx, dy] of STANCE_ICON[key]) g.fillRect(x0 + dx, y0 + dy, 1, 1);
+      }
+    }
+
     // shots
     for (const b of s.shots) {
       const v = Math.hypot(b.vx, b.vy) || 1, dx = b.vx / v, dy = b.vy / v;
