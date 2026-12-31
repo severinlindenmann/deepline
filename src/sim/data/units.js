@@ -27,6 +27,9 @@ export const UNITS = {
   salvager:  { hp: 20,  speed: 56, radius: 4, cost: 35, build: 2.0, salvage: { time: 0.9, cargo: 4 } },  // Scrapper: turns wrecks into scrap
   minelayer: { hp: 16,  speed: 50, radius: 4, cost: 40, build: 2.2, mines: { every: 5 } },                // drops mines; swarms fly into them
   flare:     { hp: 6,   speed: 96, radius: 3, cost: 15, build: 0.6, life: 10, taunt: 160, lure: 70 },     // decoy: draws the swarm's fire for 10 s
+  // Faction roster part 4 (PER-342). cargo + haul: a Hauler shuttles ore from the outpost cache (HAUL) to the mothership. hired: a mercenary of a hired squad, there for one duel only.
+  hauler:    { hp: 40,  speed: 40, radius: 6, cost: 50, build: 2.6, cargo: 30, haul: { load: 0.8 } },              // Guild: carries the outposts' ore home
+  merc:      { hp: 22,  speed: 64, radius: 4, range: 46, dmg: 4, rate: 0.55, hired: true },                        // hired escort: three per squad, gone after the duel
   // hive side
   core:      { hp: 950, speed: 0,  radius: 20, range: 0, spawnEvery: 5.5 },
   spine:     { hp: 180, speed: 0,  radius: 7,  range: 72, dmg: 5,  rate: 0.7, armor: 1 },  // armour 1 (PER-339): swarms lose to it, artillery pierces it (hp 200 -> 180 pays for it)
@@ -45,11 +48,11 @@ export const MERGES = [
 ];
 
 // Every own ship that fights (the fleet), and what each counts for in fleet power (autopilot and bots attack at a power).
-export const COMBAT_KINDS = ['fighter', 'heavy', 'elite', 'swarmling', 'dart', 'anvil', 'longbow', 'mender', 'raider', 'hook', 'salvager', 'minelayer'];
+export const COMBAT_KINDS = ['fighter', 'heavy', 'elite', 'swarmling', 'dart', 'anvil', 'longbow', 'mender', 'raider', 'hook', 'salvager', 'minelayer', 'hauler', 'merc'];
 // Ships built for one duel only: never carried to the next sector, never part of the fleet (PER-341: the Flare).
 export const SHORT_KINDS = ['flare'];
 
-export const TIER = { fighter: 1, heavy: 3, elite: 8, swarmling: 0.34, dart: 0.6, anvil: 2.5, longbow: 1.5, mender: 0.3, raider: 0.8, hook: 0.8, salvager: 0, minelayer: 0.4 };
+export const TIER = { fighter: 1, heavy: 3, elite: 8, swarmling: 0.34, dart: 0.6, anvil: 2.5, longbow: 1.5, mender: 0.3, raider: 0.8, hook: 0.8, salvager: 0, minelayer: 0.4, hauler: 0.1, merc: 1 };
 
 // Motherships (PER-339): chosen at the start of a run. Each has one rule, one weakness, a start kit and its own short build list.
 //  hp: hull (instead of UNITS.mother.hp). laser: x on the mothership laser (0 = no gun). ships: what it can build besides miners; main: the ship
@@ -80,9 +83,14 @@ export const MOTHERSHIPS = {
   scrapper: { name: 'Scrapper', rule: 'Salvage: every ship that dies leaves a wreck. The crane and Salvagers turn wrecks into scrap; scrap crafts alloy, armour, overclock and rebuilds.', weak: 'It lives on fights: no wrecks, no scrap. Miners carry less.', look: 'mother_scrapper', rank: 5,
     hp: 400, alloy: true, mk3: 3, crane: 70, scrap: 3, ships: ['fighter', 'salvager', 'anvil', 'longbow', 'minelayer'], main: 'fighter', kit: { salvager: 1 }, mods: { wrecks: 1, minerCargo: 0.9 },
     auto: ['fighter', 'fighter', 'salvager', 'fighter', 'longbow', 'fighter', 'minelayer', 'fighter', 'anvil'] },
+  // Part 4 (PER-342). market: credits and the price of each sector. laser: x on the mothership gun. outpost: x on what outposts send. haul: outposts fill a cache that Haulers carry home.
+  //  credits: credits at the start. posts: outposts the run starts with (the Guild's own trading posts). ore: more start ore (mods.ore).
+  guild: { name: 'Guild', rule: 'Market: every sector has a price. Sell ore for credits where it is high, buy ships and hired escort squads with credits. Outposts pay 50 % more, carried home by Haulers.', weak: 'A weak gun (25 %) and a thin hull: it fights with hired ships, or it dies. Outposts need a living Hauler.', look: 'mother_guild', rank: 6,
+    hp: 320, laser: 0.25, market: true, haul: true, credits: 30, posts: 0, ships: ['hauler', 'fighter', 'mender', 'flare'], main: 'fighter', kit: { hauler: 1, fighter: 1 }, mods: { outpost: 1.25, haul: 1, ore: 0 },
+    auto: ['fighter', 'fighter', 'fighter', 'mender', 'fighter', 'fighter', 'fighter', 'fighter'] },
 };
 
-export const MOTHERSHIP_KEYS = ['prospector', 'bulwark', 'carrier', 'mind', 'foundry', 'corsair', 'scrapper'];
+export const MOTHERSHIP_KEYS = ['prospector', 'bulwark', 'carrier', 'mind', 'foundry', 'corsair', 'scrapper', 'guild'];
 
 // Plunder (Corsair, PER-340): a kill of a hive harvester gives `harvester` ore on top of its load, a hive drone `drone` ore, a convoy its whole cargo. A Raider takes x its `loot`.
 export const PLUNDER = { harvester: 45, drone: 4, cargo: 1 };
@@ -111,3 +119,11 @@ export const CRAFT = {
   overclock: { name: 'Overclock', text: '3 scrap and 2 alloy: your ships fire 15 % faster, but take 10 % more damage, for the run.', scrap: 3, alloy: 2, where: 'hangar', mods: { rate: 0.87, taken: 1.1 } },
 };
 export const CRAFT_KEYS = ['press', 'rebuild', 'plating', 'overclock'];
+
+// The market (Guild, PER-342). Every sector has a price: credits per ore, from the run seed, between `swing`, in steps of `step`; it is shown on the map.
+// In the hangar of a sector you sell `sell` ore at its price (rate: credits per ore at price 1). Credits buy a ship for `ship` x its ore cost, or a squad of `squad.n`
+// mercenaries (UNITS.merc) for one duel at `squad.cost`. A Market sector sells at `trait` for every mothership (others sell at 1 elsewhere; only the Guild trades everywhere).
+// Market sectors are laid over Quiet sectors with their own generator, `perColumn` chance per fight column (as the Wreckfield).
+export const MARKET = { swing: [0.5, 2.0], step: 0.1, sell: 20, rate: 1, ship: 0.8, squad: { cost: 80, n: 3 }, trait: 1.5, perColumn: 0.5, from: 'quiet', max: 4 };
+// The outpost cache (Guild): outposts fill it (`cap` ore at most, `start` share full at the start of a duel) at `dx`,`dy` from the mothership. A Hauler fetches a load when `depart` ore lie in it.
+export const HAUL = { dx: 110, dy: 80, cap: 90, start: 0, depart: 15 };

@@ -5,7 +5,7 @@ import { sin, cos, atan2, hypot } from './dmath.js';
 import { autoThink, AUTO_KEYS } from './auto.js';
 import { aiThink } from './ai.js';
 import { setFormation, setStance, stanceTarget, stanceOf, breakOff } from './stance.js';
-import { UNITS, MERGES, AUTO, OVERDRIVE, LEVELS, WORLD, COMBAT, REPAIR, REPAIR_DRONE, RALLY, FORMATIONS, ELITES, VARIANTS, BOSS, AI, ECON, FIELD_UPGRADES, FIELD_STEP, WAVE_MAX, COMBAT_KINDS, TIER, MOTHERSHIPS, PLUNDER, SMELTER, CONVOY, BOUNTY, WRECKS, MINES, CRAFT } from './data.js';
+import { UNITS, MERGES, AUTO, OVERDRIVE, LEVELS, WORLD, COMBAT, REPAIR, REPAIR_DRONE, RALLY, FORMATIONS, ELITES, VARIANTS, BOSS, AI, ECON, FIELD_UPGRADES, FIELD_STEP, WAVE_MAX, COMBAT_KINDS, TIER, MOTHERSHIPS, PLUNDER, SMELTER, CONVOY, BOUNTY, WRECKS, MINES, CRAFT, HAUL } from './data.js';
 
 export const DT = 1 / 60;
 const MARK_KINDS = ['fighter', 'heavy', 'elite']; // the merge line (Mk I to III): what Armour plating covers
@@ -46,6 +46,7 @@ export function createDuel(level = 1, seed, opts = {}) {
   const mo = add(s, 'mother', 0, L.mother.x, L.mother.y);
   if (M && M.hp) mo.hp = mo.maxhp = M.hp;
   if (M && M.dome) { s.player.dome = M.dome.hp; s.player.domeMax = M.dome.hp; s.player.domeHit = -99; }
+  if (mods.haul) { s.cache = { x: L.mother.x + HAUL.dx, y: L.mother.y + HAUL.dy }; s.player.cache = Math.round(HAUL.cap * HAUL.start); } // Guild (PER-342): outposts fill a cache, Haulers carry it home
   if (M && M.turrets) mo.tcd = Array.from({ length: M.turrets }, (_, i) => 0.2 + i * 0.15);
   if (mods.motherHp) mo.hp = mo.maxhp = Math.round(mo.maxhp * mods.motherHp);
   const co = add(s, 'core', 1, L.core.x, L.core.y);
@@ -54,7 +55,7 @@ export function createDuel(level = 1, seed, opts = {}) {
   for (const p of L.mortars || []) add(s, 'mortar', 1, p.x, p.y);
   for (let i = 0; i < L.start.miners + (mods.miners || 0); i++) add(s, 'miner', 0, L.mother.x + 18, L.mother.y - 10 + i * 20);
   const roster = [];
-  for (const k of FIGHTERS) for (let i = 0; i < (k === 'fighter' ? L.start.fighters + (mods.fighters || 0) : 0) + (fleet[k] || 0); i++) roster.push(k);
+  for (const k of FIGHTERS) for (let i = 0; i < (k === 'fighter' ? L.start.fighters + (mods.fighters || 0) : 0) + (fleet[k] || 0) + (k === 'merc' ? opts.hired || 0 : 0); i++) roster.push(k); // PER-342: hired squads
   roster.forEach((k, i) => add(s, k, 0, L.mother.x + 30 + (i % 4) * 9, L.mother.y - 30 + Math.floor(i / 4) * 10 + (i % 4) * 4));
   // ghost fleet (PER-295): another player's saved fleet guards the hive as a rival
   const gh = opts.ghost; if (gh) { let gi = 0; for (const k of ['fighter', 'heavy', 'elite']) for (let i = 0; i < Math.min(12, gh[k] || 0); i++, gi++) { const g = add(s, k, 1, L.core.x - 40 - (gi % 3) * 10, L.core.y - 40 + gi * 8); g.ghost = true; } }
@@ -330,7 +331,8 @@ export function step(s) {
   { const w = s.units.filter(u => u.rally);
     if (w.length && (w.length >= RALLY.group || s.t - Math.min(...w.map(u => u.rallyT)) >= RALLY.maxWait)) for (const u of w) u.rally = false; }
   // outpost network: ore sent in from taken outposts
-  if (s.mods.outFlow) { P.outAcc = (P.outAcc || 0) + s.mods.outFlow * DT; if (P.outAcc >= 1) { const n = Math.floor(P.outAcc); P.outAcc -= n; P.ore += n; P.stats.ore += n; P.stats.outpost = (P.stats.outpost || 0) + n; } }
+  if (s.mods.outFlow && s.cache) { P.cache = Math.min(HAUL.cap, P.cache + s.mods.outFlow * DT); } // Guild: the cache fills, a Hauler fetches it
+  else if (s.mods.outFlow) { P.outAcc = (P.outAcc || 0) + s.mods.outFlow * DT; if (P.outAcc >= 1) { const n = Math.floor(P.outAcc); P.outAcc -= n; P.ore += n; P.stats.ore += n; P.stats.outpost = (P.stats.outpost || 0) + n; } }
   // Mind: orders given 1 s ago happen now (PER-339)
   while (P.late && P.late.length && P.late[0].at <= s.t + 1e-9) applyCmd(s, P.late.shift().c);
   // Bulwark dome: refills after a few seconds without a hit
@@ -702,6 +704,27 @@ function flareThink(s, u, d, mother) {
   steer(u, gx + cos(u.slot + s.t * 2) * 16, gy + sin(u.slot + s.t * 2) * 16, d.speed, 8);
 }
 
+// Hauler (PER-342): fetches ore from the outpost cache and brings it to the mothership. With little in the cache it waits beside the mothership.
+function haulerThink(s, u, d, mother) {
+  const P = s.player; u.target = 0; u.lock = 0;
+  if (!mother) return;
+  if (u.state === 'return') {
+    if (dist(u, mother) < UNITS.mother.radius + 8) { P.ore += u.cargo; P.stats.ore += u.cargo; P.stats.outpost = (P.stats.outpost || 0) + u.cargo; ev(s, { type: 'deposit', x: u.x, y: u.y, n: u.cargo, kind: 'ore', side: 0 }); u.cargo = 0; u.state = 'seek'; }
+    else steer(u, mother.x, mother.y, d.speed);
+    return;
+  }
+  const C = s.cache;
+  if (!C) { steer(u, mother.x + 30, mother.y + 24, d.speed * 0.5, 12); return; }
+  if (u.state === 'load') { // at the cache: takes its load, then flies home
+    u.vx *= 0.8; u.vy *= 0.8; u.mineT -= DT;
+    if (u.mineT > 0) return;
+    u.cargo = Math.min(d.cargo, Math.floor(P.cache)); P.cache -= u.cargo; u.state = u.cargo > 0 ? 'return' : 'seek'; return;
+  }
+  if (P.cache < HAUL.depart && dist(u, C) > 14) { steer(u, mother.x + 30 + cos(u.slot) * 8, mother.y + 24 + sin(u.slot) * 8, d.speed * 0.5, 12); return; }
+  if (dist(u, C) > 6) { steer(u, C.x, C.y, d.speed); return; }
+  u.state = 'load'; u.mineT = d.haul.load;
+}
+
 function think(s, u, mother, core, od) {
   const d = UNITS[u.kind], P = s.player;
   if (u.kind === 'mother') {
@@ -775,6 +798,7 @@ function think(s, u, mother, core, od) {
   if (u.side === 0 && d.heal) { mend(s, u, d, mother); return; }
   if (u.side === 0 && d.salvage) { salvagerThink(s, u, d, mother); return; }
   if (u.side === 0 && d.mines) { layerThink(s, u, d, mother); return; }
+  if (u.side === 0 && d.haul) { haulerThink(s, u, d, mother); return; }
   if (u.side === 0 && d.life) { flareThink(s, u, d, mother); return; }
   if (u.side === 0) { // player fighters (rules: docs/combat.md)
     const o = P.order;
@@ -941,7 +965,7 @@ export function summary(s) {
     phase: s.phase, t: +s.t.toFixed(2), tick: s.tick,
     ore: s.player.ore, outFlow: s.mods.outFlow || 0, outOre: s.player.stats.outpost || 0, crystal: s.player.crystal, queue: s.player.queue.map(q => q.kind),
     miners: count('miner'), fighters: count('fighter'), heavies: count('heavy'), elites: count('elite'),
-    mother: s.mother || 'prospector', alloy: s.player.alloy ?? null, scrap: s.player.scrap ?? null, wrecks: s.wrecks ? s.wrecks.length : null, mines: s.mines ? s.mines.length : 0, flares: s.units.filter(u => u.kind === 'flare').length, convoys: s.units.filter(u => u.kind === 'convoy').length, ships: Object.fromEntries(FIGHTERS.map(k => [k, count(k)])), dome: s.player.domeMax ? Math.round(s.player.dome) : null,
+    mother: s.mother || 'prospector', alloy: s.player.alloy ?? null, scrap: s.player.scrap ?? null, cache: s.cache ? Math.round(s.player.cache) : null, wrecks: s.wrecks ? s.wrecks.length : null, mines: s.mines ? s.mines.length : 0, flares: s.units.filter(u => u.kind === 'flare').length, convoys: s.units.filter(u => u.kind === 'convoy').length, ships: Object.fromEntries(FIGHTERS.map(k => [k, count(k)])), dome: s.player.domeMax ? Math.round(s.player.dome) : null,
     power: mine.filter(isFighter).reduce((a, u) => a + TIER[u.kind], 0),
     motherHp: mother ? Math.round(mother.hp) : 0, coreHp: core ? Math.round(core.hp) : 0,
     spines: s.units.filter(u => u.kind === 'spine' || u.kind === 'mortar').length, mortars: s.units.filter(u => u.kind === 'mortar').length,

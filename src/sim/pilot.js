@@ -8,7 +8,7 @@ export const RANKS = [
   { rank: 3, name: 'Lancer',    xp: 120, unlock: 'A side-grade card: Quick draw. The Corsair mothership.' },
   { rank: 4, name: 'Commander', xp: 250, unlock: 'Veteran hive: a harder run that gives double pilot xp.' },
   { rank: 5, name: 'Ace',       xp: 400, unlock: 'The Scrapper mothership: wrecks, scrap and crafting.' },
-  { rank: 6, name: 'Veteran',   xp: 600, unlock: 'A side-grade card: Siege optics.' },
+  { rank: 6, name: 'Veteran',   xp: 600, unlock: 'A side-grade card: Siege optics. The Guild mothership: credits, a market in every sector, Haulers and hired escorts; all eight motherships are open.' },
   { rank: 7, name: 'Captain',   xp: 850, unlock: 'The Ember ship paint for your fleet.' },
   { rank: 8, name: 'Marshal',   xp: 1150, unlock: 'A side-grade card: War chest.' },
   { rank: 9, name: 'Warden',    xp: 1500, unlock: 'A new event on the map: the old wingmate.' },

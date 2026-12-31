@@ -54,7 +54,7 @@ addEventListener('keydown', (e) => {
   if (is('sstyle', k)) { sfx.unlock(); A.toast('Sound style: ' + sfx.nextSfxStyle()); A.syncSound(); return; }
   if (k === '`' || (e.shiftKey && k === 'd')) { A.devToggle(); return; }
   if (S.mode === 'title' && is('launch', k)) { e.preventDefault(); A.start(false); return; }
-  if (S.mode === 'ships') { const n = [1, 2, 3, 4, 5, 6, 7].find((i) => is('ms' + i, k)); if (n) document.querySelector(`[data-ms="${MOTHERSHIP_KEYS[n - 1]}"]`).click(); else if (is('launch', k)) { e.preventDefault(); A.start(false, S.shipMode, A.lastMother()); } else if (k === 'escape') setMode('title'); return; }
+  if (S.mode === 'ships') { const n = [1, 2, 3, 4, 5, 6, 7, 8].find((i) => is('ms' + i, k)); if (n) document.querySelector(`[data-ms="${MOTHERSHIP_KEYS[n - 1]}"]`).click(); else if (is('launch', k)) { e.preventDefault(); A.start(false, S.shipMode, A.lastMother()); } else if (k === 'escape') setMode('title'); return; }
   if ((S.mode === 'runwon' || S.mode === 'runlost') && is('again', k)) { A.again(); return; }
   if (S.mode === 'hangar') {
     const step = +document.querySelector('.hangar').dataset.step;
