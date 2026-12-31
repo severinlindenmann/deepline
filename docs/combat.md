@@ -18,3 +18,13 @@ PER-290 (`darkorbit-and-combat-research-2026-12-30.md`: StarCraft attack-move, H
 11. **Repair drones:** the third level of the hangar part Repair field (190 ore). Two small drones fly to the most hurt own ship (fleet inside 170 px of the mothership, or the mothership itself), mend it, and wait in orbit otherwise. Enemies cannot shoot them.
 12. **Elite drones:** the hive's drones come in amber (2x health, 1.4x damage, +10 ore when killed, from sector 2) and violet (3.5x health, 1.8x damage, small shield, +25 ore, bigger sprite, from sector 3); the boss brings the most. Killing one also gives 3x or 6x the Overdrive charge. Numbers in `ELITES` and `sectorLevel`.
 13. **Pilot rank:** see `src/sim/pilot.js`. Xp is kept between runs (15 per won sector, 90 for the boss and the win, 5 for a lost one, double on the Veteran hive). Rank unlocks options only: Wingman two side-grade cards (Glass cannons, Iron wall), Lancer Quick draw, Commander the Veteran hive switch on the title screen. A rank 1 and a rank 4 pilot start with the same ship.
+
+## Hive variety (PER-319, 31 Dec 2026)
+Four new hive moves, each with one answer the player can see and do. Numbers: `VARIANTS`, `HIVE_MIX`, `UNITS.mortar`, `BOSS` in data.js; they arrive one by one on the map (raiders from tier 0.7, Aegis 1.1, mortars 1.4, splitters 1.7).
+| Enemy | What it does | Answer |
+|---|---|---|
+| Aegis drone (grey, steel ring) | shield grows back 1.4 s after the last hit (11 per second), so thin fire never breaks it | click it: the whole fleet focuses it (or the AI chip) |
+| Splitter (green, big) | slow and tough, bursts into 3 fast mites when it dies | kill it far from the mothership; Ring and chain lasers clear the mites |
+| Raider (orange dart) | spawns on a timer, flies to the nearest miner and kills it | Recall the miners (R): they shelter under the mothership's guns |
+| Mortar (barrel on a ball, faint reach ring) | artillery spine, range 150: outranges every ship, 10 damage per shot | Spear closes in fast and hits it 50 % harder; Wall does not help (only against spines) |
+Brood Heart: phase 1 spines grow back (one every 50 s); phase 2 (below 66 %) shield for 4 s every 28 s (warning ring 2.5 s before) and 1 Aegis guard; phase 3 (below 25 %) last stand: 2 more guards, enraged swarm, no shield, no regrowth. Mites give no salvage and no ore.

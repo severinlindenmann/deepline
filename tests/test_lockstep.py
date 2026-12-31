@@ -3,7 +3,7 @@
 import json, pathlib, subprocess, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-GOLDEN = 'b162d696'  # digest of 115 state hashes of 4 whole-run duels + 1 autopilot duel; change only when the rules change on purpose
+GOLDEN = '985d15e9'  # digest of 115 state hashes of 4 whole-run duels + 1 autopilot duel; change only when the rules change on purpose
 
 
 def test_same_hash_in_two_browsers(g):

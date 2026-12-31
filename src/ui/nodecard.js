@@ -22,7 +22,7 @@ export function nodeCard(n, type, tag, extra = '') {
   else if (type === 'shop') { line = NODE_TYPES.shop.text; rows = row('Sells', `${SHOP.cards} cards for ore`) + row('Ship parts', `${Math.round((1 - SHOP.partDiscount) * 100)} % cheaper`, 'good') + row('Crystal', `${SHOP.crystal} ore, up to ${SHOP.crystalMax}`) + row('Fight', 'none, no swarm', 'good'); }
   else if (type === 'dock') { line = NODE_TYPES.dock.text; rows = row('Free', `${plural(DOCK.fighters, 'new fighter')}`, 'good') + row('Crystal', `+${DOCK.crystal}`, 'good') + row('Fight', 'none, no swarm', 'good'); }
   else if (type === 'event') { line = NODE_TYPES.event.text; rows = row('You choose', 'a story with a price') + row('Might give', 'ore, ships, crystal or a card') + row('Fight', 'none, no swarm', 'good'); }
-  else if (type === 'boss') { line = 'The hive heart: a core and 4 to 5 spines. It enrages at half health.'; rows = row('Swarms', 'the biggest of the act', 'bad') + row('After a win', 'the act is won', 'gold'); }
+  else if (type === 'boss') { line = 'The hive heart: a core, spines that grow back and a mortar. Shield and guard below two thirds, last stand at a quarter.'; rows = row('Swarms', 'the biggest of the act', 'bad') + row('After a win', 'the act is won', 'gold'); }
   else {
     const elite = type === 'elite', s = swarmText(n.trait);
     line = elite ? `${t.text || ''} Elite guard: harder, bigger salvage.` : t.text || NODE_TYPES.fight.text;

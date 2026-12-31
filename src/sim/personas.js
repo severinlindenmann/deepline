@@ -2,14 +2,14 @@
 // situations. Pure: no DOM, no Math.random. Used by tests/personas.html (the matrix), tools/dl.py `personas` and the e2e test.
 // A persona never adapts: it plays the same plan in every scenario, so a plan that wins above 70 % everywhere is a dominant strategy.
 import { hypot } from './dmath.js';
-import { createDuel, step, command, summary, mergeOptions, buildCost } from './duel.js';
+import { createDuel, step, command, summary, mergeOptions, buildCost, isFighter } from './duel.js';
 import { UNITS } from './data.js';
 import { newRun, duelSetup, finishDuel, availableNodes, chooseNode, hangarUpgrade, hangarMerge, hangarBuild, pickCard, leaveHangar,
   answerWish, wishCost, setOutpost, aiLevel, hangarAuto, buyCard, cardPrice, currentEvent, eventChoose, eventCanPay } from './run.js';
 
 // ---------- the duel plan of a persona ----------
 // o: think (seconds between decisions), miners (wanted), minersFirst, merge, attackPower, keepAttack, ring (defend home), forms (Wall/Spear),
-//    od (Overdrive), recall (miners shelter), auto (autopilot keys, 'all' or ''), rush (fighters at the core at once), idle (does nothing)
+//    od (Overdrive), recall (miners shelter), answers (PER-319: focus an Aegis, Spear and mortars first, recall for raiders), auto (autopilot keys, 'all' or ''), rush (fighters at the core at once), idle (does nothing)
 function planBot(o) {
   let nextThink = 0, attacking = false, autoOn = false;
   return (s) => {
@@ -42,14 +42,16 @@ function planBot(o) {
     } else if (m.power >= need || (attacking && m.power >= (o.keepAttack ?? 8))) {
       if (o.forms) {
         // PER-318: Wall against spines and drones, Spear for the Overdrive burst at the open core (each formation has its moment)
-        const f = s.player.odLeft > 0 && !s.units.some(u => u.kind === 'spine') ? 'spear' : 'wall';
+        const f = (s.player.odLeft > 0 && !s.units.some(u => u.kind === 'spine')) || (o.answers && s.units.some(u => u.kind === 'mortar')) ? 'spear' : 'wall';
         if (s.player.formation !== f) cmds.push({ type: 'formation', key: f });
       }
       attacking = true;
       const harv = s.units.find(u => u.kind === 'harvester');
       const spine = s.units.find(u => u.kind === 'spine');
       const core = s.units.find(u => u.kind === 'core');
-      const t = harv && m.t < 200 ? harv : spine || core;
+      const mortar = o.answers && s.units.find(u => u.kind === 'mortar');
+      const lead = s.units.find(u => u.side === 0 && isFighter(u)), aegis = o.answers && lead && s.units.filter(u => u.v === 'aegis' && u.shield > 0 && hypot(u.x - lead.x, u.y - lead.y) < 80)[0]; // click an Aegis: the whole fleet shoots it
+      const t = aegis || (harv && m.t < 200 ? harv : mortar || spine || core);
       if (t && m.order.targetId !== t.id) cmds.push({ type: 'order', x: t.x, y: t.y });
     } else if (attacking) {
       attacking = false;
@@ -58,7 +60,7 @@ function planBot(o) {
     }
     if (o.recall) {
       const miners = s.units.filter(u => u.kind === 'miner');
-      const danger = s.units.some(d => d.kind === 'drone' && d.wave && miners.some(x => hypot(x.x - d.x, x.y - d.y) < 80));
+      const danger = s.units.some(d => d.kind === 'drone' && d.wave && miners.some(x => hypot(x.x - d.x, x.y - d.y) < 80)) || (o.answers && s.units.some(d => d.v === 'raider')); // a raider alive: miners home under the guns
       if (danger !== s.player.recall) cmds.push({ type: 'retreat' });
     }
     return cmds;
@@ -125,7 +127,7 @@ function eventPlan(run, h) {
 }
 
 // ---------- personas ----------
-const SMART = { think: 0.5, miners: 4, merge: true, attackPower: 16, keepAttack: 8, ring: true, forms: true, od: true, recall: true };
+const SMART = { think: 0.5, miners: 4, merge: true, attackPower: 16, keepAttack: 8, ring: true, forms: true, od: true, recall: true, answers: true };
 const SMART_H = { parts: ['field', 'laser', 'hull'], build: true, merge: true, cards: 'best', wish: 'no' };
 // Every persona: d = duel plan, h = hangar plan, m = map plan (trait order). `note` says in plain words what it does.
 export const PERSONAS = {
