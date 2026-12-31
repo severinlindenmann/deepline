@@ -49,7 +49,8 @@ Balance gate (every change to `src/sim/` ends with it, PER-343): `sh tools/balan
 | `src/ui/tutorial.js` | Objectives of the first duel (only in jump 1) |
 | `src/ui/dev.js` | Dev mode: ready-made runs at any point |
 | `src/audio.js` | Sound effects (Web Audio, no files), reads events like fx.js |
-| `src/main.js` | Loop, input, HUD, screens, run log, test hooks `window.__dl` |
+| `src/main.js` | Entry: loads the shell parts, loop, boot, test hooks `window.__dl` |
+| `src/shell/` | Game shell in parts: core, flow (run screens), events, devmode, lobby (live 1v1), panels, input, pause, hud; shared state `S`, cross calls `A` (ARCHITECTURE.md) |
 | `tests/` | `test_level1.py` (one duel), `test_run.py` (whole run, map, hangar, save), `test_map.py` (the full map: routes, elite, trade post, repair dock, events, unknown nodes, quick run, old saves), `test_feedback.py` (HUD, combat, repair, parts, sound, dev mode), `test_darkorbit.py` (formations, lock-on, Overdrive ring, repair drones, elites, pilot rank),  `sim.html` headless balance runner |
 | `tools/dl.py` | Dev tool: serve, e2e, sim, shot |
 | `src/sim/pilot.js` | Pilot rank across runs: ranks, xp, what each rank unlocks |

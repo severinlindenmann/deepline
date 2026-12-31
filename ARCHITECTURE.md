@@ -7,7 +7,11 @@ Plain ES modules plus Canvas 2D, no build step. Print the live map of every modu
 src/sim/      pure: no DOM, no Math.random, no clock, no Math.sin/cos (use dmath.js). imports only sim files
 src/render/   reads sim state and events, draws; never changes the sim. imports sim + render
 src/ui/       HTML builders and helpers for screens/overlays; imports sim, render
-src/main.js   shell: loop, input -> command(), HUD, screens, run log, test hooks window.__dl. imports everything
+src/shell/    the game shell, in the order it loads: core (page helpers, renderer, sound, pilot, setMode, save),
+              flow (title -> map -> duel -> hangar -> boss), events, devmode, lobby (live 1v1), panels (overlays,
+              key caps, stances), input (act(), keys, touch), pause, hud. Shared state is S, cross-part calls go
+              through A (shell/state.js); a part imports only state.js, core.js, sim, render and ui, so no cycles
+src/main.js   entry: imports the shell parts in order, the fixed-step loop, boot, test hooks window.__dl
 src/audio.js, src/kv.js   Web Audio from events; save store
 ```
 The player acts only through `command(state, cmd)`; seed + command log replays a game (ghosts, lockstep 1v1, tests).
@@ -21,9 +25,10 @@ The player acts only through `command(state, cmd)`; seed + command log replays a
 | change how the fleet fights or what a click does (stances) | `STANCES` in `data.js`, `src/sim/stance.js` (shared by duel.js and versus.js) |
 | change what a bot or persona does | `src/sim/bot.js`, `src/sim/personas.js` |
 | change drawing, effects, light | `src/render/*` (header line of each file says what it is) |
-| change a screen, button, HUD, CSS | markup in `index.html` (about 25 KB plus the inline logo line), styles in `css/*.css` (see Styles below), `src/main.js` (HUD, screens), `src/ui/*` |
+| change a screen, button, HUD, CSS | markup in `index.html` (about 25 KB plus the inline logo line), styles in `css/*.css` (see Styles below), `src/shell/hud.js` (HUD), `src/shell/flow.js` and `events.js` (screens), `src/ui/*` |
 | change sound | `src/audio.js` |
-| change keys or touch | `src/main.js` (input section) |
+| change keys or touch | `src/shell/input.js` (bindings in `src/ui/keys.js`) |
+| add a test hook | `window.__dl` in `src/main.js` |
 | live 1v1 | `src/sim/versus.js`, `src/ui/versus.js`, server in `publish/deepline` |
 
 ## Styles (css/, PER-347)
@@ -41,5 +46,7 @@ All of them in one command: `sh tools/check.sh [browsers]`. Size and token numbe
 ## Habits that keep tickets cheap
 - Read `tools/api.py` output and this page first; open only the file you change.
 - Do not read `index.html` or a css file whole: `grep -n` the id or class in `index.html css/`, then read that range.
-- Several tickets run at once: keep edits to `main.js`/`index.html` small and local; new code goes in a new module when it is more than about 40 lines.
+- Shell code rules (PER-347): a module variable that another part writes lives in `S` (`S.mode`, `S.run`); a function another part calls is registered with `Object.assign(A, { ... })` at the end of its file and called as `A.name()`. Never import one shell part from another (only `state.js` and `core.js`): `tools/bundle.py` cannot bundle import cycles.
+- One name per `export const` line reads best; the bundle handles `export const a = 1, b = 2` too.
+- Several tickets run at once: keep edits to `index.html` and one shell part small and local; new code goes in a new module when it is more than about 40 lines.
 - New files: aim for under 400 lines, one header comment line saying what the file is.
