@@ -6,6 +6,7 @@ cd "$(dirname "$0")/.." || exit 1
 # (--update-baseline, compare) and the gate itself (smoke) stay local.
 case "$1" in
   smoke|repro|"") P=smoke ;;
+  selftest) P=test ;;  # seconds, no slot
   full|search|tune|sens) case " $* " in *" --update-baseline "*) P=full ;; *) P=extra ;; esac ;;
   *) P=full ;;
 esac
