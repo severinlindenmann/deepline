@@ -17,6 +17,7 @@ import './shell/devmode.js';
 import './shell/lobby.js';
 import './shell/panels.js';
 import './shell/input.js';
+import './shell/pilotfile.js';
 import './shell/pause.js';
 import './shell/hud.js';
 // ---------- loop ----------
@@ -54,7 +55,7 @@ function frame(now) {
     S.fx.update(held ? dt * 0.12 : dt); t1 = performance.now();
     if (S.mode === 'title' && S.sim.phase !== 'play' && S.sim.t > S.sim.tEnd + 4) newGame((Math.random() * 1e6) | 0, 'smart');
     if (S.sim.phase !== 'play' && !S.sim.tEnd) S.sim.tEnd = S.sim.t;
-    if (S.mode === 'play') { A.hud(); if (S.ui.ov === 'map' && S.wall - S.ui.ovAt > 0.5) A.ovRender(); if (S.sim.phase !== 'play' && S.sim.t > S.sim.tEnd + 2.2) A.duelEnd(); }
+    if (S.mode === 'play') { A.hud(); if (S.wall - (S.liveT || 0) > 1) { S.liveT = S.wall; A.noteLive(); } if (S.ui.ov === 'map' && S.wall - S.ui.ovAt > 0.5) A.ovRender(); if (S.sim.phase !== 'play' && S.sim.t > S.sim.tEnd + 2.2) A.duelEnd(); }
     t2 = performance.now();
   } else { S.fx.update(dt * 0.3); t1 = t2 = performance.now(); }
   if (S.wall > S.toastT) $('toast').className = '';
@@ -66,7 +67,7 @@ function frame(now) {
 }
 
 async function boot() {
-  await loadKv(); sfx.readMuted(); { const sp = Number(Q.get('speed') || kv.get('deepline.speed') || 1); S.speed = Q.get('speed') ? sp : [0.5, 1, 2, 3].includes(sp) ? sp : 1; } loadPilot(); pilotHtml();
+  await loadKv(); sfx.readMuted(); { const sp = Number(Q.get('speed') || kv.get('deepline.speed') || 1); S.speed = Q.get('speed') ? sp : [0.5, 1, 2, 3].includes(sp) ? sp : 1; } loadPilot(); A.applyPaint(); pilotHtml();
   try { setOverrides(JSON.parse(kv.get('deepline.keys') || '{}')); } catch (e) { setOverrides({}); }
   A.fillCaps(); A.syncTouch(); A.touchQ.addEventListener && A.touchQ.addEventListener('change', A.syncTouch);
   for (const [id, k] of [['i-miner', 'miner'], ['i-hg-merge', 'heavy'], ['i-hg-build', 'fighter'], ['i-hg-auto', 'elite'], ['logo-ship', 'mother'], ['fl-fighter', 'fighter'], ['fl-heavy', 'heavy'], ['fl-elite', 'elite']]) {
@@ -86,12 +87,12 @@ async function boot() {
   requestAnimationFrame(frame);
   // ---------- test hooks (used by tools/dl.py and the e2e tests) ----------
   window.__dl = {
-    overlay: () => (S.ui && S.ui.ov) || '', keyOf, cap, keyRows: () => KEYS.map((k) => ({ id: k.id, key: keyOf(k.id), scope: k.scope })), helpRows: () => helpRows(), rebind: (id, key) => { setBinding(id, key); kv.set('deepline.keys', JSON.stringify(getOverrides())); A.fillCaps(); if (S.ui.ov) A.ovRender(); }, setOre: (n) => { S.sim.player.ore = n; }, setCrystal: (n) => { S.sim.player.crystal = n; }, setScrap: (n) => { S.sim.player.scrap = n; }, addWreck: (dx, dy, scrap = 1) => { const m = S.sim.units.find(u => u.kind === 'mother'); S.sim.wrecks.push({ id: S.sim.nextId++, x: m.x + dx, y: m.y + dy, scrap, until: 1e9, kind: 'drone' }); }, /* PER-341 */ log: () => S.sim.log.map(c => ({ ...c })),
+    overlay: () => (S.ui && S.ui.ov) || '', keyOf, cap, keyRows: () => KEYS.map((k) => ({ id: k.id, key: keyOf(k.id), scope: k.scope })), helpRows: () => helpRows(), rebind: (id, key) => { setBinding(id, key); kv.set('deepline.keys', JSON.stringify(getOverrides())); A.fillCaps(); if (S.ui.ov) A.ovRender(); }, setOre: (n) => { S.sim.player.ore = n; }, setCrystal: (n) => { S.sim.player.crystal = n; }, setScrap: (n) => { S.sim.player.scrap = n; }, setOutFlow: (n) => { S.sim.mods.outFlow = n; }, addWreck: (dx, dy, scrap = 1) => { const m = S.sim.units.find(u => u.kind === 'mother'); S.sim.wrecks.push({ id: S.sim.nextId++, x: m.x + dx, y: m.y + dy, scrap, until: 1e9, kind: 'drone' }); }, /* PER-341 */ log: () => S.sim.log.map(c => ({ ...c })),
     hangarStep: (n) => A.hangarStep(n), ready: true, version: 'run-2026-12-30', storage: () => kv.where, dev: (where, fleet) => { S.dev = true; A.syncDev(); A.devStart(where, fleet); }, upgrade: (part) => { const ok = hangarUpgrade(S.run, part); if (ok) A.hangarRefresh(); return ok; }, sound: () => ({ sfxVol: sfx.sfxVol, musicVol: sfx.musicVol, on: sfx.on, started: sfx.started, music: sfx.music, mood: sfx.mood, musicStyle: sfx.musicStyle, sfxStyle: sfx.sfxStyle }), run: () => S.run, save: () => (loadSave()), resume: () => A.start(true), hangar: (w) => A.hangarAct(w), pick: (i) => A.chooseReward(i), leave: A.leave, node: (id) => { if (chooseNode(S.run, id)) { save(); A.enter(); return true; } return false; },
     pilot: () => ({ ...S.pilot, rank: rankOf(S.pilot.xp).rank }), setPilot: (xp) => { S.pilot.xp = xp; savePilot(); pilotHtml(); }, hard: (on) => { S.heatSel = on ? 1 : 0; pilotHtml(); }, heat: (n, m = '') => { S.heatSel = n; S.mutSel = m; pilotHtml(); },
     sendGhostForTest: () => A.sendGhost(),
     vs: () => S.vs && { st: { ...S.vs.st }, m: S.vs.summary(), hash: S.vs.hash(), turns: S.vs.turns(), log: S.vs.s.log.length, seed: S.vs.s.seed }, vsOk: () => S.vsOk, lobby: () => A.lobby(), vsOpen: () => A.vsOpen(), vsJoin: (r) => A.vsJoin(r), setSpeed: (x) => { S.speed = x; }, pauseMenu: () => ({ open: A.pmOpen(), mode: S.mode }), speed: () => S.speed, mode: () => S.mode, level: (id) => sectorLevel(S.run.map.flat().find(n => n.id === id), S.run.jump + 1, S.run.heat || 0), rarity: (id) => CARDS.find(c => c.id === id).rarity, start: (m) => A.start(false, m), eventPick: (i) => A.eventPick(i), state: () => summary(S.sim), hash: () => hash(S.sim),
-    step: (seconds) => { const n = Math.round(seconds / DT); for (let i = 0; i < n && (S.sim.phase === 'play' || i < 200); i++) { if (S.bot) for (const c of S.bot(S.sim)) command(S.sim, c); step(S.sim); } for (const e of S.sim.events) S.fx.onEvent(e, S.sim); S.sim.events.length = 0; if (S.mode === 'play') A.hud(true); return summary(S.sim); },
+    step: (seconds) => { const n = Math.round(seconds / DT); for (let i = 0; i < n && (S.sim.phase === 'play' || i < 200); i++) { if (i % 90 === 0) A.noteLive(); if (S.bot) for (const c of S.bot(S.sim)) command(S.sim, c); step(S.sim); } for (const e of S.sim.events) S.fx.onEvent(e, S.sim); S.sim.events.length = 0; if (S.mode === 'play') A.hud(true); return summary(S.sim); },
     cmd: (c) => A.act(c), hold: (on = true) => { S.hold = on; }, setBot: (name) => { S.bot = name ? BOTS[name]() : null; },
     redraw: () => { if (S.mode === 'map') A.renderMap(); },
     hangarRedraw: () => { if (S.mode === 'hangar') { A.renderHangar(); A.syncReward(); } }, // PER-323: draw the hangar again after a test changed the run // test hook (PER-349): draw the map again after a test changed a node

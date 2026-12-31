@@ -5,7 +5,7 @@ import { hypot } from './dmath.js';
 import { createDuel, step, command, summary, mergeOptions, buildCost, isFighter, shipOf, craftBlocked } from './duel.js';
 import { UNITS } from './data.js';
 import { newRun, duelSetup, finishDuel, availableNodes, chooseNode, hangarUpgrade, hangarMerge, hangarBuild, pickCard, leaveHangar,
-  answerWish, wishCost, setOutpost, aiLevel, hangarAuto, buyCard, cardPrice, currentEvent, eventChoose, eventCanPay, autoCraft, cardScore, takeRelic, rerollCards, rerollCost, lockCard, relicOf } from './run.js';
+  answerWish, wishCost, setOutpost, aiLevel, hangarAuto, buyCard, cardPrice, currentEvent, eventChoose, eventCanPay, autoCraft, autoTrade, cardScore, takeRelic, rerollCards, rerollCost, lockCard, relicOf } from './run.js';
 
 // ---------- the duel plan of a persona ----------
 // o: think (seconds between decisions), miners (wanted), minersFirst, merge, attackPower, keepAttack, ring (defend home), forms (Wall/Spear),
@@ -34,6 +34,7 @@ export function planBot(o) {
     if (o.hooks && m.power >= 10 && m.crystal >= 1 && (m.ships.hook || 0) + m.queue.filter(k => k === 'hook').length < o.hooks && m.ore >= buildCost(s, 'hook') && m.queue.length < 2) cmds.push({ type: 'build', kind: 'hook' }); // Corsair: a few Hooks once the fleet is out (they cost a crystal)
     if (m.miners + m.queue.filter(k => k === 'miner').length < wanted && m.ore >= buildCost(s, 'miner') && m.queue.length === 0) cmds.push({ type: 'build', kind: 'miner' });
     else if (m.ore >= buildCost(s, kind) && m.queue.length < 2 && (!o.minersFirst || m.miners >= wanted)) { cmds.push({ type: 'build', kind }); mixI++; }
+    if (s.cache && !(m.ships.hauler || 0) && !m.queue.includes('hauler') && m.ore >= buildCost(s, 'hauler') && m.queue.length < 2) cmds.push({ type: 'build', kind: 'hauler' }); // Guild (PER-342): a lost Hauler is built again
     if (o.merge !== false && mergeOptions(s).length) cmds.push({ type: 'merge' });
     if (o.craft && craftBlocked(s, 'rebuild') === '') cmds.push({ type: 'craft', id: 'rebuild' }); // Scrapper (PER-341): wrecks near home into fighters
     const threat = s.units.filter(u => u.side === 1 && u.kind === 'drone' && hypot(u.x - mother.x, u.y - mother.y) < 130).length;
@@ -97,6 +98,7 @@ function hangarPlan(run, h) {
     answerWish(run, 'no');
   }
   if (h.merge !== false) while (hangarMerge(run));
+  if (h.trade) autoTrade(run, h.trade); // Guild (PER-342): sell, buy, hire
   if (h.build !== false) while (hangarBuild(run));
   // relics (PER-323): 'first' takes the first one, 'best' the one bots like most, 'last' leaves them
   const ro = run.relicOffer || [];
@@ -118,6 +120,7 @@ function mapPlan(run, m, route) {
   if (!a.length) return;
   let n = a[0];
   if (route === 'elite') n = a.find(x => x.type === 'elite') || a.find(x => x.type === 'fight') || a[0];
+  else if (route === 'price') { const f = a.filter(x => x.type === 'fight' && x.trait !== 'nest'); n = (f.length ? f : a).reduce((b, x) => ((x.price || 0) > (b.price || 0) ? x : b)); } // Guild (PER-342): the best price
   else if (route === 'safe') n = ['shop', 'dock', 'event', 'unknown', 'fight'].map(t => a.find(x => x.type === t)).find(Boolean) || a[0];
   else if (Array.isArray(m)) {
     const f = run.fleet, power = f.fighter + 2 * f.heavy + 4 * f.elite, by = (t) => a.find(x => x.type === t), fights = a.filter(x => x.type === 'fight');
@@ -190,6 +193,11 @@ export const PERSONAS = {
   miner:          { faction: 'foundry', note: 'Foundry: five miners, then Anvils, Longbows and fighters; Mk III from alloy', d: { ...SMART, mix: true, miners: 5, attackPower: 16, keepAttack: 8 }, h: { ...SMART_H, parts: ['hull', 'laser', 'field'] }, m: ['rich'], mother: 'foundry' },
   // part 3 (PER-341)
   crafter:        { faction: 'scrapper', note: 'Scrapper: fights near home so the crane gets the wrecks, Salvagers bring the rest; rebuilds wrecks, crafts Overclock and plating', d: { ...SMART, mix: true, craft: true, attackPower: 16, keepAttack: 8 }, h: { ...SMART_H, craft: true, parts: ['hull', 'laser', 'field'] }, m: ['wreckfield', 'rich'], mother: 'scrapper' },
+  // part 4 (PER-342)
+  trader:         { faction: 'guild', note: 'Guild: routes to high prices, sells spare ore for credits, buys a Hauler, hires a squad every duel and fills the fleet with credits', d: { ...SMART, mix: true, attackPower: 16, keepAttack: 8 }, h: { ...SMART_H, trade: { squads: 1 }, parts: ['hull', 'laser', 'field'] }, m: ['market', 'rich'], route: 'price', mother: 'guild' },
+  // cross checks (PER-342, section 9): a faction's plan on the wrong mothership must do worse than on its own
+  traderOnProspector: { ablate: 'mothership: the Guild plan on a Prospector (no market, no cache)', d: { ...SMART, mix: true, attackPower: 16, keepAttack: 8 }, h: { ...SMART_H, trade: { squads: 1 }, parts: ['hull', 'laser', 'field'] }, m: ['market', 'rich'], route: 'price', mother: 'prospector' },
+  mixedOnGuild:   { ablate: 'mothership: the Prospector plan on a Guild', d: { ...SMART, mix: true }, h: SMART_H, m: ['rich'], mother: 'guild' },
   slow:           { ablate: 'reaction speed', note: 'smart decides only every 3 s', d: { ...SMART, think: 3 }, h: SMART_H, m: ['rich'] },
 };
 
@@ -207,6 +215,12 @@ export const SCENARIOS = {
   heat3:     { note: 'Heat 3: the hive rules of the Heat ladder up to 3', fix: (r) => { r.hard = true; r.heat = 3; } },
   heat4:     { note: 'Heat 4: the hive rules of the Heat ladder up to 4', fix: (r) => { r.hard = true; r.heat = 4; } },
   heat5:     { note: 'Heat 5: the hive rules of the Heat ladder up to 5', fix: (r) => { r.hard = true; r.heat = 5; } },
+  heat6:    { note: 'Heat 6: the hive rules of the Heat ladder up to 6', fix: (r) => { r.hard = true; r.heat = 6; } },
+  heat7:    { note: 'Heat 7: the hive rules of the Heat ladder up to 7', fix: (r) => { r.hard = true; r.heat = 7; } },
+  heat8:    { note: 'Heat 8: the hive rules of the Heat ladder up to 8', fix: (r) => { r.hard = true; r.heat = 8; } },
+  heat9:    { note: 'Heat 9: the hive rules of the Heat ladder up to 9', fix: (r) => { r.hard = true; r.heat = 9; } },
+  heat10:   { note: 'Heat 10: the hive rules of the Heat ladder up to 10', fix: (r) => { r.hard = true; r.heat = 10; } },
+  fresh:     { note: 'First run of a new pilot: nothing bought in the lab (PER-325), the pool must still be fair', fix: (r) => { r.lab = []; } },
   scarce:    { note: 'Scarce start: 30 ore less in every duel', fix: (r) => { r.wishMods.push({ ore: -30 }); } },
   nestRoad:  { note: 'Every sector is a Nest (strong hive, 4 cards)', fix: (r) => { for (const col of r.map) for (const n of col) if (!n.boss) n.trait = 'nest'; } },
   convoyRoad: { note: 'Every sector is a Convoy sector: a hive supply ship with 4 escorts crosses the field (PER-340)', fix: (r) => { for (const col of r.map) for (const n of col) if (!n.boss) n.trait = 'convoy'; } },

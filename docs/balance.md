@@ -125,3 +125,36 @@ What the numbers taught (40-seed runs with `tmp` scripts; the old main compared 
 - Scrapper with miners at 80 %: 33 % (seeds 1-40); at 90 %: about 40 %. The crane does most of the work (the fleet fights near home); the persona's plan is
   the autopilot's `auto` cycle plus Wreck rebuild and the one-click crafting (`autoCraft`: Overclock, plating, then the press).
 - Prospector sits high (main alone: 27 of 40 = 68 % after PER-321's events); not changed here.
+
+## Factions part 4: the Guild (PER-342, 31 Dec 2026)
+The Guild (`MOTHERSHIPS.guild`, pilot rank 6 (Veteran); all eight motherships are open then). Run level: `credits` (30 at the start). Every sector of a full map has
+a price in the swing 0.5 to 2.0 (`MARKET`, drawn from the run seed on its own generator, shown on the map as a tag; the old act has none). In the hangar the Guild sells 20 ore
+a click at the price of the sector it just won, buys ships for 0.8 credits per ore of their price, and hires a squad of 3 mercenaries for 80 credits (they fight one duel, then
+they are gone; at most two squads wait). Trait `market` (laid over Quiet sectors with its own generator like the Wreckfield, 0.5 per column with one): every mothership sells ore
+there at 1.5, and may hire a squad for 1.5 times the price; it plays like a Quiet sector. Outposts: the Guild's pay 25 % more and do not send ore straight in: they fill a cache of 90 ore
+in the field, a Hauler (hp 40, cargo 30) carries it home, so the Guild needs a living Hauler (it starts with one). Weakness: mothership laser 25 %, hull 320, no repair beyond the
+field, kit of one Hauler and one fighter. Persona `trader` (routes to the best price without Nests, sells, buys a Hauler when none is left, hires a squad every duel, turns credits into
+fighters), cross checks `traderOnProspector` and `mixedOnGuild`, plans `guild` (40 seeds) and `cross` (100 seeds) in `docs/balance/targets.json`.
+
+| Mothership | persona | seeds 1-40 | seeds 1-100 |
+|---|---|---|---|
+| Prospector | mixed | 57 % | 58 % |
+| Bulwark | defensive | 48 % | |
+| Carrier | aggressive | 35 % | |
+| Mind | mindIdle | 48 % | |
+| Corsair | pirate | 55 % | |
+| Foundry | miner | 50 % | |
+| Scrapper | crafter | 45 % | |
+| Guild | trader | 60 % | 54 % |
+
+No faction wins above 70 % and every one wins at least 35 %. Cross check (100 seeds): the Guild plan on the Guild 54 %, the Prospector plan on the Guild 48 %, the Guild plan on
+a Prospector 57 %, the Prospector plan on a Prospector 58 %. The market is worth about 6 points on the Guild; the Prospector, with no weakness, is simply stronger in raw
+power, so the Guild plan does not do worse on it (its trade rules do nothing there, and the Prospector is strong). The 95 % ranges overlap: with 100 seeds only a gap above 15 points shows.
+
+What the numbers taught:
+- A Guild with outposts from the start, +50 % outposts, a full cache at the start of every duel and two fighters in the kit won 88 % (seeds 1-40); the credits and squads were not
+  the cause (a plan with no squads won 78 %). Without starting outposts and the full cache, 70 to 73 %; without the kit fighters, 55 %.
+- With the kit Hauler alone the first duel is lost often (S1 62 to 70 %): a Hauler does not fight. One kit fighter brings S1 to 85 % and was needed for the identity ("weak start, strong middle").
+- The persona's route first took the highest price, which led into Nests: it must skip Nests (S1 64 -> 84 %).
+- Selling at a price of at least 1 only, and buying ships at 0.8, is worth about 10 %; the swing 0.5 to 2.0 matters little for the plan because spare ore at the hangar is small.
+- Mercenary squads (3 x hp 22, dmg 4) change little: a plan with no squads wins about the same. They are a safety net for a lost sector, not a strategy.

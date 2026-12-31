@@ -21,6 +21,7 @@ const SCENES = {
   vault: { sky: [K.void, K.rep0], glow: [80, 36, 12, K.violet3], fx: 'core' },
   rift: { sky: [K.void, K.violet0], fx: 'rift', ships: [['fighter', 30, 32, 2]] },
   refugees: { sky: [K.void, K.steel1], ships: [['convoy', 60, 16, 1, 'base', 0], ['miner', 92, 34, 1], ['miner', 110, 28, 1], ['convoy', 126, 42, 1], ['fighter', 30, 48, 1]] },
+  veteran: { sky: [K.void, K.steel1], glow: [100, 30, 18, K.cyan2], ships: [['miner', 98, 30, 2, 'base', 0], ['heavy', 40, 36, 2], ['fighter', 24, 26, 1]] },
   nursery: { sky: [K.hive0, K.hive1], glow: [96, 40, 22, K.hive4], fx: 'eggs', ships: [['heavy', 26, 30, 2]] },
 };
 

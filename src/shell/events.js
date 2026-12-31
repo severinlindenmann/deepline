@@ -1,9 +1,9 @@
 // Events with a choice and a price, rewards, run end screens and Retry.
 // Part of the game shell, split out of main.js (PER-347): shared state is S, functions other parts call are in A (src/shell/state.js).
 import { S, A } from './state.js';
-import { CARDS, SHIP_PARTS, AI_WISHES, MARK, OUTPOST, HEAT, MUTATORS, COMBAT_KINDS, SMELTER, CRAFT } from '../sim/data.js';
+import { CARDS, SHIP_PARTS, AI_WISHES, MARK, OUTPOST, HEAT, MUTATORS, COMBAT_KINDS, SMELTER, CRAFT, MARKET } from '../sim/data.js';
 import { RANKS, rankOf, heatAvailable } from '../sim/pilot.js';
-import { pickCard, hangarMerge, hangarBuild, hangarMergeOptions, leaveHangar, totalJumps, migrateRun, hangarUpgrade, partCost, hangarAuto, suggestCard, buyCard, cardPrice, rerollCards, lockCard, takeRelic, relicOf, currentEvent, eventChoose, eventCanPay, answerWish, wishCost, wishAffordable, outpostNet, outpostFlow, setOutpost, motherOf, hangarBuildCost, hangarSmelt, hangarCraft, hangarCraftBlocked } from '../sim/run.js';
+import { pickCard, hangarMerge, hangarBuild, hangarMergeOptions, leaveHangar, totalJumps, migrateRun, hangarUpgrade, partCost, hangarAuto, suggestCard, buyCard, cardPrice, rerollCards, lockCard, takeRelic, relicOf, currentEvent, eventChoose, eventCanPay, answerWish, wishCost, wishAffordable, outpostNet, outpostFlow, setOutpost, motherOf, hangarBuildCost, hangarSmelt, hangarCraft, hangarCraftBlocked, marketPrice, hangarSell, hangarHire, hangarBuyShip, squadCost, shipCredits } from '../sim/run.js';
 import { kv } from '../kv.js';
 import { spriteDataUrl } from '../render/sprites.js';
 import { eventArt } from '../ui/eventart.js';
@@ -41,6 +41,17 @@ function hangarRefresh() {
       const cost = [R.scrap && R.scrap + ' scrap', R.ore && R.ore + ' ore', R.alloy && id !== 'press' && R.alloy + ' alloy'].filter(Boolean).join(' + ');
       return `<button class="part craft ${b === 'made' ? 'max' : b ? 'off' : ''}" data-craft="${id}" title="${R.text}"><small>${R.name}</small><b>${R.text}</b><em>${b === 'made' ? why.made : cost + (b ? ' · ' + why[b] : '')}</em></button>`; }).join(''));
     for (const b of document.querySelectorAll('[data-craft]')) b.onclick = () => { if (hangarCraft(S.run, b.dataset.craft)) { sfx.play('upgrade'); hangarRefresh(); save(); } else { sfx.play('nope'); A.nudge(null, b); } };
+  }
+  { // Guild and Market sectors (PER-342): sell ore for credits, buy ships, hire an escort squad for the next duel
+    const px = marketPrice(S.run), guild = !!motherOf(S.run).market, cr = S.run.credits || 0;
+    if (px || guild || cr || S.run.hired) {
+      const sell = Math.min(MARKET.sell, Math.floor(S.run.ore)), btn = (id, name, text, cost, off) => `<button class="part craft ${off ? 'off' : ''}" data-mk="${id}" title="${text}"><small>${name}</small><b>${text}</b><em>${cost}</em></button>`;
+      $('hg-parts').insertAdjacentHTML('beforeend', `<div class="craft-head"><b>${cr} credits</b> · ${px ? `ore sells here at x${px.toFixed(2)}` : 'no market in this sector'}${S.run.hired ? ` · ${S.run.hired} hired ships wait` : ''} · market</div>`
+        + btn('sell', 'Sell ore', px ? `${sell} ore for ${Math.round(sell * px * MARKET.rate)} credits` : 'Nobody buys ore here', `${MARKET.sell} ore a click`, !px || sell < 1)
+        + btn('hire', 'Hire a squad', `${MARKET.squad.n} mercenaries fight for you in the next duel only`, `${squadCost(S.run)} credits`, cr < squadCost(S.run) || S.run.hired >= 2 * MARKET.squad.n)
+        + (guild ? motherOf(S.run).ships.filter(k => COMBAT_KINDS.includes(k)).map(k => btn('buy:' + k, 'Buy ' + A.NAMES[k], `A ${A.NAMES[k]} joins your fleet`, `${shipCredits(k)} credits`, cr < shipCredits(k))).join('') : ''));
+      for (const b of document.querySelectorAll('[data-mk]')) b.onclick = () => { const id = b.dataset.mk, ok = id === 'sell' ? hangarSell(S.run) : id === 'hire' ? hangarHire(S.run) : hangarBuyShip(S.run, id.slice(4)); if (ok) { sfx.play('upgrade'); hangarRefresh(); save(); } else { sfx.play('nope'); A.nudge(null, b); } };
+    }
   }
   for (const b of document.querySelectorAll('[data-part]')) b.onclick = () => { if (hangarUpgrade(S.run, b.dataset.part)) { sfx.play('upgrade'); hangarRefresh(); save(); } else { sfx.play('nope'); A.nudge(null, b); } };
   const net = outpostNet(S.run);
@@ -114,7 +125,7 @@ function runEnd(won) {
   $(won ? 'won-fleet' : 'lost-fleet').innerHTML = fleetPicture(S.run.fleet, motherOf(S.run).look);
   box.innerHTML = [['Run time', A.fmt(s.time)], ['Sectors won', s.duels], ['Ships lost', s.lost]].map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
   const ru = S.run.rankUp ? RANKS.find(x => x.rank === S.run.rankUp) : null;
-  $(won ? 'won-rank' : 'lost-rank').innerHTML = '<span class="saved">Run saved.</span> ' + (S.run.xpGained ? `Pilot xp +${S.run.xpGained}${S.run.heat ? ` (${HEAT[S.run.heat].name}${S.run.mutator ? ', ' + MUTATORS[S.run.mutator].name : ''})` : ''}. ` : '') + (ru ? `<b>New rank: ${ru.name}.</b> ${ru.unlock}` : `Rank ${rankOf(S.pilot.xp).name}, ${S.pilot.xp} xp.`);
+  $(won ? 'won-rank' : 'lost-rank').innerHTML = '<span class="saved">Run saved.</span> ' + (S.run.xpGained ? `Pilot xp +${S.run.xpGained}${S.run.heat ? ` (${HEAT[S.run.heat].name}${S.run.mutator ? ', ' + MUTATORS[S.run.mutator].name : ''})` : ''}. ` : '') + (S.run.coresGained ? `Data cores +${S.run.coresGained} (${S.pilot.cores} to spend in the Pilot file). ` : '') + (ru ? `<b>New rank: ${ru.name}.</b> ${ru.unlock}` : `Rank ${rankOf(S.pilot.xp).name}, ${S.pilot.xp} xp.`);
   if (!won) $('lost-tip').textContent = s.merged === 0 ? 'Merge early: one heavy fighter beats two small ones.' : s.lost > 8 ? 'Recall the miners (R) when a swarm comes near them. Press R again to send them back.' : 'Kill the hive harvesters first: fewer drones later.';
   if (won) { const nx = Math.min(HEAT.length - 1, (S.run.heat || 0) + 1), can = nx > (S.run.heat || 0) && nx <= heatAvailable(S.pilot, HEAT.length); $('won-harder').hidden = !can; $('won-harder').textContent = can ? `Again, harder: ${HEAT[nx].name}` : ''; if (can) $('won-hard-text').textContent = HEAT[nx].text; $('won-hard-text').hidden = !can; }
   if (won) $('won-cards').innerHTML = A.chips(S.run.cards, S.run.relics); else $('lost-sub').textContent = `Lost in ${last ? last.name : 'the dark'} · jump ${S.run.jump + 1} of ${totalJumps(S.run)}`;

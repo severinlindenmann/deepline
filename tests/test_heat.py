@@ -24,7 +24,7 @@ def test_heat_rules_add_up_and_only_change_the_hive(g):
     assert x['aShip'] == x['bShip'], 'Heat never changes your ship'
     assert x['heat'] == [0, 5, 1] and x['hard'] == [False, True, True], x
     assert x['mut'] == ['', 'glass', ''], 'a handicap needs Heat 1 or more and a real id'
-    assert x['max'] == 5, x
+    assert x['max'] == 10, x   # PER-325: the ladder goes to Heat 10
 
 
 def test_a_won_run_at_the_top_heat_opens_the_next_one(g):
@@ -34,11 +34,11 @@ def test_a_won_run_at_the_top_heat_opens_the_next_one(g):
     p.wins = 1; seen.push(P.heatAvailable(p, n));                      // first win: Heat 1 opens
     const o1 = P.heatWon(p, { heat: 0 }, n), o2 = P.heatWon(p, { heat: 1 }, n); seen.push(P.heatAvailable(p, n));
     const o3 = P.heatWon(p, { heat: 1 }, n);                           // an old heat does not open more
-    for (let h = 2; h < 9; h++) P.heatWon(p, { heat: h }, n);
+    for (let h = 2; h < 12; h++) P.heatWon(p, { heat: h }, n);
     return { seen, o1, o2, o3, top: P.heatAvailable(p, n), xp: [P.xpFactor({ heat: 0 }), P.xpFactor({ heat: 1 }), P.xpFactor({ heat: 2, mutator: 'glass' })], migrated: P.migratePilot({ v: 1, xp: 5, runs: 1, wins: 0 }).heatMax };'''
     x = run_js(g, q)
     assert x['seen'] == [0, 1, 2] and x['o1'] is True and x['o2'] is True and x['o3'] is False, x
-    assert x['top'] == 5 and x['xp'] == [1, 2, 4.5] and x['migrated'] == 0, x
+    assert x['top'] == 10 and x['xp'] == [1, 2, 4.5] and x['migrated'] == 0, x
 
 
 def test_title_offers_heat_and_handicap_and_the_run_carries_them(g):

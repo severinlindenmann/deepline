@@ -49,3 +49,6 @@
 #hg-parts .craft-head { grid-column: 1 / -1; font-size: 13px; color: var(--dust); margin-top: 4px; } #hg-parts .craft-head b { color: var(--gold, #ffcf5a); }
 /* seven motherships (PER-341): four in a row on a wide screen so all fit without scrolling; the card shrinks a little */
 @media (min-width: 1100px) { .card-main.wide.ships { width: min(1240px, 100%); } #ms-list { grid-template-columns: repeat(4, 1fr); gap: 10px; } .ms { min-height: 0; padding: 8px 10px 6px; gap: 4px; } .ms .art { height: 40px; } .ms .art img { max-height: 40px; } .ms .msrule { font-size: 12.5px; } .ms .weak { font-size: 12px; } }
+/* Guild (PER-342): the price of a sector on the map, the market in the hangar */
+.node .px { position: absolute; top: 2px; right: 4px; font-size: 11px; padding: 0 4px; border-radius: 3px; background: rgba(8, 14, 24, .8); color: var(--dust); border: 1px solid var(--edge); }
+.node .px.hi { color: var(--gold, #ffcf5a); border-color: var(--gold, #ffcf5a); } .node .px.lo { color: #8aa0b8; }

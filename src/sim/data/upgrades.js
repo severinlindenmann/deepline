@@ -25,7 +25,7 @@ export const FIELD_STEP = 25;
 export const OUTPOST = {
   drill: { name: 'Drill', text: 'Steady ore from this outpost.', flow: 0.3, link: 0 },
   relay: { name: 'Relay', text: 'Weak alone, +ore for every link to a neighbour outpost.', flow: 0.12, link: 0.18 },
-  trait: { quiet: 0.8, rich: 1.5, nest: 1.2, convoy: 1 },
+  trait: { market: 0.8, wreckfield: 0.8, quiet: 0.8, rich: 1.5, nest: 1.2, convoy: 1 },
   chainBonus: 0.1,     // every outpost beyond the second adds this to the whole network (x), the long chain pays
 };
 

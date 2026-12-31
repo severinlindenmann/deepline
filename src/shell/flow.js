@@ -3,7 +3,7 @@
 import { S, A } from './state.js';
 import { summary } from '../sim/duel.js';
 import { TRAITS, NODE_TYPES, SHOP, OUTPOST, HEAT, MOTHERSHIPS, MOTHERSHIP_KEYS, COMBAT_KINDS } from '../sim/data.js';
-import { RANKS, rankOf, sectorXp, lostXp, addXp, heatWon } from '../sim/pilot.js';
+import { RANKS, rankOf, sectorXp, lostXp, addXp, heatWon, coresFor } from '../sim/pilot.js';
 import { bountyFor } from '../sim/run.js';
 import { nextText } from '../ui/bounty.js';
 import { newRun, chooseNode, duelSetup, finishDuel, availableNodes, currentNode, pressure, totalJumps, cleanGhost, ghostFor, buyCrystal, cardPrice, outpostNet, outpostFlow, motherOf } from '../sim/run.js';
@@ -30,7 +30,7 @@ function sendGhost() {
 }
 // A new run first asks for the mothership (PER-339), unless the address names one (?mother=bulwark) or the game starts at once (?play=1).
 S.shipMode = 'full';
-const NAMES = { fighter: 'Fighter', swarmling: 'Swarm x3', dart: 'Dart', anvil: 'Anvil', longbow: 'Longbow', mender: 'Mender', raider: 'Raider', hook: 'Hook', salvager: 'Salvager', minelayer: 'Minelayer', flare: 'Flare', heavy: 'Mk II', elite: 'Mk III', miner: 'Miner' };
+const NAMES = { fighter: 'Fighter', swarmling: 'Swarm x3', dart: 'Dart', anvil: 'Anvil', longbow: 'Longbow', mender: 'Mender', raider: 'Raider', hook: 'Hook', salvager: 'Salvager', minelayer: 'Minelayer', flare: 'Flare', hauler: 'Hauler', merc: 'Mercenary', heavy: 'Mk II', elite: 'Mk III', miner: 'Miner' };
 // Motherships past the first four open with pilot rank (MOTHERSHIPS.rank). A named mothership in the address (?mother=, tests) and dev mode skip the lock.
 const rankNow = () => rankOf(S.pilot.xp).rank;
 const shipOpen = (id) => !(MOTHERSHIPS[id].rank > rankNow()) || Q.get('dev') === '1' || !!Q.get('mother') || S.dev;
@@ -54,8 +54,8 @@ function start(resume, runMode, mother) {
   if (MOTHERSHIPS[mother]) kv.set('deepline.mother', mother);
   const seed = Number(Q.get('seed') || ((Math.random() * 1e6) | 0));
   const rank = rankOf(S.pilot.xp).rank, m = runMode || Q.get('mode') || 'full';
-  S.run = resume ? loadSave() : newRun(seed, rank, S.heatSel, S.mutSel, m, mother);
-  if (!S.run) S.run = newRun(seed, rank, S.heatSel, S.mutSel, m, mother);
+  S.run = resume ? loadSave() : newRun(seed, rank, S.heatSel, S.mutSel, m, mother, S.pilot.lab);
+  if (!S.run) S.run = newRun(seed, rank, S.heatSel, S.mutSel, m, mother, S.pilot.lab);
   if (!('ghost' in S.run)) {
     S.run.ghost = Q.get('fakeghost') ? cleanGhost({ name: 'Test pilot', rank: 1, fleet: { fighter: 4, heavy: 1, elite: 0 } }) : null;
     if (!S.run.ghost && !Q.get('fakeghost')) { const mine = S.run; fetchGhost().then(g => { if (g && S.run === mine && !mine.ghost) { mine.ghost = g; save(); } }); }
@@ -87,6 +87,13 @@ function duelEnd() {
   S.ui.last = { won, t: m.t, st, cpm, name: currentNode(S.run).name };
   const node = currentNode(S.run), xp = S.run.dev ? 0 : won ? sectorXp(S.run, node) : lostXp(S.run);
   finishDuel(S.run, S.sim);
+  // PER-325: data cores for a won sector (and the run win and kept bounties when the run is over), and the codex
+  if (!S.run.dev) {
+    let c = won ? coresFor(S.run, 'sector', node) : 0;
+    if (S.run.phase === 'won') c += coresFor(S.run, 'win') + (S.run.stats.bounties || 0) * coresFor(S.run, 'bounty');
+    if (c) { S.pilot.cores += c; S.run.coresGained = (S.run.coresGained || 0) + c; savePilot(); }
+    A.noteCodex(S.run, S.sim);
+  }
   if (xp) {
     const r = addXp(S.pilot, xp); S.run.xpGained = (S.run.xpGained || 0) + xp; if (r.rankUp) S.run.rankUp = r.rankUp.rank;
     if (S.run.phase === 'won' || S.run.phase === 'lost') { S.pilot.runs++; if (S.run.phase === 'won') { S.pilot.wins++; S.run.heatOpened = heatWon(S.pilot, S.run, HEAT.length); } }
@@ -116,9 +123,10 @@ function renderMap() {
     const cls = c < jump ? 'taken' : c === jump ? 'now' : '';
     return `<div class="mcol ${cls}"><div class="lbl">${c === boss ? 'Boss' : 'Sector ' + (c + 1)}${c < jump ? (col.some(n => visited.includes(n.id) && (n.type === 'fight' || n.type === 'elite')) ? ' · your outpost' : ' · passed') : ''}</div>` + col.map(n => {
       const t = TRAITS[n.trait] || {}, won = visited.includes(n.id), type = n.boss ? 'boss' : n.type || 'fight', fightish = type === 'fight' || type === 'elite';
-      const d = nodeCard(n, type, nodeLabel(n), ghostFor(S.run, n) ? `<br>Ghost fleet of ${S.run.ghost.name} guards it.` : '', won ? null : bountyFor(S.run, n));
+      const px = !won && !n.boss && n.price && (motherOf(S.run).market || n.trait === 'market') ? n.price : 0; // the market price of the sector (Guild: every sector, others: Market sectors)
+      const d = nodeCard(n, type, nodeLabel(n), (ghostFor(S.run, n) ? `<br>Ghost fleet of ${S.run.ghost.name} guards it.` : '') + (px ? `<br>Ore sells here at x${px.toFixed(2)}.` : ''), won ? null : bountyFor(S.run, n));
       const pic = won ? 'won' : n.boss ? 'boss' : fightish && type === 'fight' ? n.trait : type;
-      return `<button class="node ${type} ${fightish ? n.trait || '' : ''} ${won ? 'visited' : ''}" data-node="${n.id}" data-to="${(n.links || []).join(' ')}" ${avail.includes(n.id) ? '' : 'disabled'}><img class="pl" src="${planetUrl(pic, c === jump ? 9 : 7)}" alt=""><b>${n.name}</b><span class="tag">${nodeLabel(n)}</span><small class="ncard">${d}</small>${avail.includes(n.id) ? `<kbd>${cap('node' + (avail.indexOf(n.id) + 1))}</kbd>` : ''}</button>`;
+      return `<button class="node ${type} ${fightish ? n.trait || '' : ''} ${won ? 'visited' : ''}" data-node="${n.id}" data-to="${(n.links || []).join(' ')}" ${avail.includes(n.id) ? '' : 'disabled'}><img class="pl" src="${planetUrl(pic, c === jump ? 9 : 7)}" alt=""><b>${n.name}</b><span class="tag">${nodeLabel(n)}</span>${px ? `<span class="px ${px >= 1.2 ? 'hi' : px < 0.9 ? 'lo' : ''}" title="Price of ore here">x${px.toFixed(2)}</span>` : ''}<small class="ncard">${d}</small>${avail.includes(n.id) ? `<kbd>${cap('node' + (avail.indexOf(n.id) + 1))}</kbd>` : ''}</button>`;
     }).join('') + '</div>';
   }).join('');
   requestAnimationFrame(() => { const cur = $('map').querySelector('.mcol.now'); if (cur && $('map').scrollWidth > $('map').clientWidth) $('map').scrollLeft = Math.max(0, cur.offsetLeft - 8); drawRoutes($('map')); });

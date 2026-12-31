@@ -10,9 +10,9 @@ def test_launch_shows_the_motherships_and_a_click_starts_that_run(g):
     g.page.click('#start')
     assert g.js('window.__dl.mode()') == 'ships'
     cards = g.page.locator('[data-ms]')
-    assert cards.count() == 7
-    assert [cards.nth(i).get_attribute('data-ms') for i in range(7)] == ['prospector', 'bulwark', 'carrier', 'mind', 'foundry', 'corsair', 'scrapper']  # PER-340, PER-341: three more, locked by pilot rank
-    for i in range(7):
+    assert cards.count() == 8
+    assert [cards.nth(i).get_attribute('data-ms') for i in range(8)] == ['prospector', 'bulwark', 'carrier', 'mind', 'foundry', 'corsair', 'scrapper', 'guild']  # PER-340, PER-341: three more, locked by pilot rank
+    for i in range(8):
         t = cards.nth(i).inner_text()
         assert 'Weak:' in t and len(t) > 40, t
         assert cards.nth(i).locator('.msrule').is_visible(), 'the rule text shows'
