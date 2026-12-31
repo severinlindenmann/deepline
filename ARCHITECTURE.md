@@ -21,10 +21,15 @@ The player acts only through `command(state, cmd)`; seed + command log replays a
 | change how the fleet fights or what a click does (stances) | `STANCES` in `data.js`, `src/sim/stance.js` (shared by duel.js and versus.js) |
 | change what a bot or persona does | `src/sim/bot.js`, `src/sim/personas.js` |
 | change drawing, effects, light | `src/render/*` (header line of each file says what it is) |
-| change a screen, button, HUD, CSS | `index.html` (HTML + all CSS, large: search, do not read it whole), `src/main.js` (HUD, screens), `src/ui/*` |
+| change a screen, button, HUD, CSS | markup in `index.html` (about 25 KB plus the inline logo line), styles in `css/*.css` (see Styles below), `src/main.js` (HUD, screens), `src/ui/*` |
 | change sound | `src/audio.js` |
 | change keys or touch | `src/main.js` (input section) |
 | live 1v1 | `src/sim/versus.js`, `src/ui/versus.js`, server in `publish/deepline` |
+
+## Styles (css/, PER-347)
+Six files, loaded in this order by `index.html`; a later file overrides an earlier one (the look was built in passes), so the order is the cascade:
+`base.css` (variables, fonts, first layout) -> `redesign.css` (PER-299) -> `look.css` (PER-331 art direction) -> `command-bar.css` (PER-317 bar, hangar, map, end screens) -> `overlays.css` (star map, inventory, key caps, pause menu, big map) -> `planets-factions.css` (planet card, mothership choice).
+A rule for a new screen goes in the newest file it belongs to, or a new file linked last. `tools/bundle.py` inlines them for the one-file build. Moving or merging rules: prove it with `tools/same_look.py` (computed style of every element on 10 screens x 3 sizes must stay identical).
 
 ## Tests and gates (cheapest first)
 All of them in one command: `sh tools/check.sh [browsers]`. Size and token numbers: `python3 tools/health.py`.
@@ -35,6 +40,6 @@ All of them in one command: `sh tools/check.sh [browsers]`. Size and token numbe
 
 ## Habits that keep tickets cheap
 - Read `tools/api.py` output and this page first; open only the file you change.
-- Do not read `index.html` whole: `grep -n` the id or class, then read that range.
+- Do not read `index.html` or a css file whole: `grep -n` the id or class in `index.html css/`, then read that range.
 - Several tickets run at once: keep edits to `main.js`/`index.html` small and local; new code goes in a new module when it is more than about 40 lines.
 - New files: aim for under 400 lines, one header comment line saying what the file is.

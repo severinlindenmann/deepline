@@ -41,7 +41,8 @@ Balance gate (every change to `src/sim/` ends with it, PER-343): `sh tools/balan
 ## Layout
 | Path | What |
 |---|---|
-| `index.html` | Page, HUD panels, screens (title, pause, won, lost), all CSS |
+| `index.html` | Page, HUD panels, screens (title, pause, won, lost) |
+| `css/` | All styles, six files in cascade order (ARCHITECTURE.md, Styles) |
 | `src/sim/` | **Simulation, pure**: `run.js` (the run: map, fleet and cards carried between duels, hangar, save as JSON), `data.js` (every number, cards, traits, `sectorLevel`), `duel.js` (fixed step 1/60 s, commands, events), `rng.js` (seeded), `bot.js` (test players) |
 | `src/render/` | `sprites.js` (pixel maps, palette, rocks, hive, glow, pixel font), `background.js` (nebula, planet, stars), `fx.js` (particles), `renderer.js` (frame, scaling, light) |
 | `src/ui/overlays.js` | Star map and inventory overlays (HTML builders, `forecast` of next sectors, `moduleSlots`); mid-round upgrades are `FIELD_UPGRADES` in data.js and the `field` command in duel.js |
