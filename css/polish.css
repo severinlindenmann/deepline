@@ -13,7 +13,7 @@
 /* end screens: the last fight's explosions and +ore numbers drew right behind the result; a dark veil keeps it readable */
 [data-screen=runwon], [data-screen=runlost] { background: rgba(11, 10, 20, .72); }
 /* the miner group was squeezed, so Recall miners ran into the Overdrive block */
-#actions #g-miners, #actions #g-fighters { flex: none; min-width: max-content; }
+@media (min-width: 761px) and (min-height: 521px) { #actions #g-miners, #actions #g-fighters { flex: none; min-width: max-content; } } /* desktop only: the phone bar is a grid */
 /* inventory: an upgrade you cannot pay yet was written in hive pink; the bar's rule is "dimmed, never red" (pink means the hive) */
 .up.poor i { color: var(--dust) !important; }
 /* first-time hints (PER-358): one small plate under the hive bar; it never takes clicks meant for the field (only its button does) */

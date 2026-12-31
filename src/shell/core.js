@@ -63,6 +63,6 @@ export function setMode(m) {
   S.mode = m; document.body.dataset.mode = m === 'versus' ? 'play' : m; document.body.classList.toggle('vs', m === 'versus');
   if (m !== 'play' && m !== 'paused') sfx.setMood('calm');
   for (const el of document.querySelectorAll('[data-screen]')) el.hidden = el.dataset.screen !== m;
-  if (m === 'map' && A.firstHint) A.firstHint(['map']);
+  if (m === 'map' && A.firstHint) { try { A.firstHint(['map']); } catch (e) { /* a hint must never stop the map */ } }
 }
 

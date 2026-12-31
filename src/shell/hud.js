@@ -104,7 +104,7 @@ function toast(text, kind = '') { const el = $('toast'); el.textContent = text; 
 // Automated browsers (tests) see none unless the address has hints=1.
 const hintsOff = () => (typeof navigator !== 'undefined' && navigator.webdriver && !Q.get('hints')) || !!Q.get('bot') || Q.get('hints') === '0';
 function firstHint(ids) {
-  if (!ids.length || S.ui.hintOpen || hintsOff()) return;
+  if (!ids.length || hintsOff() || !S.ui || S.ui.hintOpen) return;
   if (S.ui.hintGap && S.ui.hintGap.sim === S.sim && S.sim && S.sim.t < S.ui.hintGap.t) return; // 20 s of play between two hints in one duel
   const seen = seenHints(kv), id = ids.find(x => !seen.has(x) && FIRST_HINTS[x]);
   if (!id) return;
