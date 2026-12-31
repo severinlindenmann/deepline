@@ -222,3 +222,23 @@ def test_old_v6_save_is_migrated(g):
     assert g.page.locator('.mcol.now .node:not([disabled])').count() == 2, 'the old map still offers two sectors'
     g.page.click('.mcol.now .node:not([disabled]) >> nth=0')
     assert g.js('window.__dl.mode()') == 'play'
+
+
+def test_phone_map_scrolls_to_the_current_column_at_once(g):
+    """PER-357: on a phone the map scrolled to the current column only in the next animation frame; until then (late on a busy
+    phone) the boss column sat outside the map strip (the phone whole-run test saw it now and then: node boss 346..410 at 390x844)."""
+    g.page.set_viewport_size({'width': 390, 'height': 844})
+    g.open('hold=1&seed=3&mother=prospector&bot=smart')
+    g.js('window.__dl.start()'); checked = []
+    assert g.js('window.__dl.mode()') == 'map'
+    for _ in range(3):  # jump ahead: win sectors without playing them
+        nid = g.js("document.querySelector('.mcol.now .node:not([disabled])').dataset.node")
+        g.js('i => window.__dl.node(i)', nid); g.step(420)
+        if g.js('window.__dl.finish()') != 'hangar': break  # a lost sector ends the walk; the columns before it were checked
+        g.js('window.__dl.pick(0)')
+        r = g.js("""() => { window.__dl.leave(); const m = document.getElementById('map'), cur = m.querySelector('.mcol.now');
+          return { mode: window.__dl.mode(), sl: m.scrollLeft, want: cur ? Math.min(Math.max(0, cur.offsetLeft - 8), m.scrollWidth - m.clientWidth) : 0, over: m.scrollWidth > m.clientWidth }; }""")
+        if r['mode'] == 'event': g.js('window.__dl.eventPick(0)'); continue
+        assert r['mode'] == 'map', r
+        if r['over']: checked.append(r); assert abs(r['sl'] - r['want']) <= 1, f'map not scrolled to the current column in the same frame: {r}'
+    assert checked, 'the map never needed to scroll: the test did not reach a later column'

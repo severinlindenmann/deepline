@@ -67,7 +67,7 @@ function meetGhost() {
 function enter() {
   if (S.run.phase === 'map') {
     if (Q.get('play') === '1' && Q.get('map') !== '1' && S.run.jump === 0) chooseNode(S.run, ['quiet', 'rich', 'nest'].map(t => availableNodes(S.run).find(n => n.trait === t && n.type === 'fight')).find(Boolean).id);
-    else { renderMap(); setMode('map'); return; }
+    else { renderMap(); setMode('map'); mapToNow(); return; } // PER-357: scroll now, not a frame later (a late frame left the boss column outside the strip)
   }
   if (S.run.phase === 'event') { A.renderEvent(); setMode('event'); return; }
   if (S.run.phase === 'duel') { save(); startDuel(); }
@@ -115,6 +115,8 @@ S.touchPointer = false; // set by the last pointer on the screen (PER-349)
 function nodeSheet() { let e = document.getElementById('node-sheet'); if (!e) { e = document.createElement('div'); e.id = 'node-sheet'; e.className = 'ncard'; e.hidden = true; document.body.appendChild(e); } return e; }
 function unpeek() { for (const o of document.querySelectorAll('.node.peek')) o.classList.remove('peek'); const e = document.getElementById('node-sheet'); if (e) e.hidden = true; }
 document.addEventListener('pointerdown', (e) => { S.touchPointer = e.pointerType === 'touch'; if (!e.target.closest('.node')) unpeek(); }, true);
+// the phone map scrolls sideways: show the current column (needs the map screen visible to measure)
+function mapToNow() { const m = $('map'), cur = m.querySelector('.mcol.now'); if (cur && m.scrollWidth > m.clientWidth) m.scrollLeft = Math.max(0, cur.offsetLeft - 8); }
 function renderMap() {
   const jump = S.run.jump, avail = availableNodes(S.run).map(n => n.id), boss = S.run.map.length - 1;
   const visited = S.run.history.map(h => h.node);
@@ -131,7 +133,7 @@ function renderMap() {
       return `<button class="node ${type} ${fightish ? n.trait || '' : ''} ${won ? 'visited' : ''}" data-node="${n.id}" data-to="${(n.links || []).join(' ')}" ${avail.includes(n.id) ? '' : 'disabled'}><img class="pl" src="${planetUrl(pic, c === jump ? 9 : 7)}" alt=""><b>${n.name}</b><span class="tag">${nodeLabel(n)}</span>${px ? `<span class="px ${px >= 1.2 ? 'hi' : px < 0.9 ? 'lo' : ''}" title="Price of ore here">x${px.toFixed(2)}</span>` : ''}<small class="ncard">${d}</small>${avail.includes(n.id) ? `<kbd>${cap('node' + (avail.indexOf(n.id) + 1))}</kbd>` : ''}</button>`;
     }).join('') + '</div>';
   }).join('');
-  requestAnimationFrame(() => { const cur = $('map').querySelector('.mcol.now'); if (cur && $('map').scrollWidth > $('map').clientWidth) $('map').scrollLeft = Math.max(0, cur.offsetLeft - 8); drawRoutes($('map')); });
+  requestAnimationFrame(() => { mapToNow(); drawRoutes($('map')); });
   // PER-349: on touch the first tap on a sector shows its detail card (a sheet at the bottom of the screen), the second tap jumps; mouse and keys jump at once
   unpeek();
   for (const b of document.querySelectorAll('[data-node]')) {
