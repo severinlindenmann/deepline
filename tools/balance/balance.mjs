@@ -52,7 +52,7 @@ function codeHash() {
   for (const f of [...files(path.join(ROOT, 'src/sim')), ...files(path.join(ROOT, 'tools/balance')), path.join(ROOT, 'docs/balance/targets.json')].filter(f => /\.(js|mjs|json)$/.test(f)).sort()) h.update(f).update(fs.readFileSync(f));
   return h.digest('hex').slice(0, 12);
 }
-let gitInfo = ''; try { gitInfo = execSync('git rev-parse --short HEAD', { cwd: ROOT }).toString().trim(); } catch {}
+let gitInfo = ''; try { gitInfo = execSync('git rev-parse --short HEAD', { cwd: ROOT, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim(); } catch {}
 
 // ---------- plans: which games each mode plays ----------
 function plan(m) {
