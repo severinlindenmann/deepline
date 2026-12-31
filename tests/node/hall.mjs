@@ -37,7 +37,7 @@ run.cards.push('lens'); must(e.cards.length === 2, 'entry is a copy');
 
 // share card: exact text, no emoji, no html
 const text = shareText(e);
-const want = ['DEEPLINE daily 2026-12-31', '\u25A0\u25A0\u25A3\u25A1\u25A1\u25A1\u25A1  2/7 sectors', 'Lost at sector 3 of 7', 'Time 5:32  Kills 51  Ships lost 9', 'Fleet 3 Fighter, 2 Mk II', 'Mothership Prospector'];
+const want = ['DEEPLINE daily 2026-12-31', '\u25A0\u25A0\u25A3\u25A1\u25A1\u25A1\u25A1  2/7 sectors', 'Lost at sector 3 of 7', 'Time 5:32  Kills 51  Ships lost 9', 'Fleet 3 Mk I, 2 Mk II', 'Mothership Prospector'];
 must(e.total === 7, `full map has 7 columns, got ${e.total}`);
 must(text === want.join('\n'), `share card:\n${text}`);
 must(!/\p{Extended_Pictographic}/u.test(text) && !/[\uFE0F\u200D]/.test(text), 'no emoji in the share card');

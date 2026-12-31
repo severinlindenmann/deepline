@@ -3,7 +3,7 @@
 import { MOTHERSHIPS } from '../sim/data.js';
 import { fleetSize } from '../sim/hall.js';
 
-export const SHIP_WORDS = { fighter: 'Fighter', heavy: 'Mk II', elite: 'Mk III', swarmling: 'Swarm', dart: 'Dart', anvil: 'Anvil', longbow: 'Longbow', mender: 'Mender', raider: 'Raider', hook: 'Hook', salvager: 'Salvager', minelayer: 'Minelayer' };
+export const SHIP_WORDS = { fighter: 'Mk I', heavy: 'Mk II', elite: 'Mk III', swarmling: 'Swarm', dart: 'Dart', anvil: 'Anvil', longbow: 'Longbow', mender: 'Mender', raider: 'Raider', hook: 'Hook', salvager: 'Salvager', minelayer: 'Minelayer' };
 export const BLOCK = { won: '\u25A0', lost: '\u25A3', none: '\u25A1' }; // filled, crossed, empty square (geometric shapes, not emoji)
 const clock = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 export const fleetWords = (f) => fleetSize(f) ? Object.entries(f).filter(([, n]) => n > 0).map(([k, n]) => `${n} ${SHIP_WORDS[k] || k}`).join(', ') : 'none left';

@@ -23,7 +23,7 @@ def test_daily_first_try_counts_and_share_card(g):
     assert g.js('window.__dl.mode()') == 'runlost'
     assert g.page.is_hidden('#lost-retry'), 'no retry in the counting daily try'
     text = g.page.input_value('#lost-share-text')
-    assert text.splitlines()[0] == f'DEEPLINE daily {DAY}' and '1/7 sectors' in text and 'Time 2:45' in text and 'Fleet 3 Fighter, 1 Mk II' in text, text
+    assert text.splitlines()[0] == f'DEEPLINE daily {DAY}' and '1/7 sectors' in text and 'Time 2:45' in text and 'Fleet 3 Mk I, 1 Mk II' in text, text
     assert all(ord(c) < 0x2600 for c in text), 'no emoji in the share card'
     h = g.js('window.__dl.hall()')
     assert len(h) == 1 and h[0]['daily'] == DAY and h[0]['counts'] and [r['name'] for r in h[0]['route']] == ['Vela', 'Orin'] and h[0]['cards'] == ['plate']

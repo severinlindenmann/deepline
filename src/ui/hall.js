@@ -11,7 +11,7 @@ const motherName = (id) => (MOTHERSHIPS[id] || {}).name || id;
 const result = (e) => e.won ? 'Won' : `Lost at ${Math.min(e.jump + 1, e.total)} of ${e.total}`;
 export const cardNames = (e) => [...e.cards.map(id => (cardOf(id) || {}).name || id), ...(e.relics || []).map(id => (relicOf(id) || {}).name || id)];
 // the share card as a read-only text box plus a copy button (the shell wires data-share)
-export const shareBox = (e, id) => `<div class="share-card"><textarea readonly rows="6" id="${id}-text" aria-label="Share card">${esc(shareText(e))}</textarea><button class="go alt" data-share="${id}-text">Copy share card</button></div>`;
+export const shareBox = (e, id) => `<div class="share-card"><textarea readonly rows="6" wrap="off" id="${id}-text" aria-label="Share card">${esc(shareText(e))}</textarea><button class="share-copy" data-share="${id}-text">Copy share card</button></div>`;
 
 function boardHtml(b) {
   if (!b) return '<p class="hall-note">The board of the day is on the app only.</p>';
