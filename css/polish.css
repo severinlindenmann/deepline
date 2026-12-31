@@ -28,3 +28,5 @@ body:not([data-mode=play]):not([data-mode=paused]) #firsthint { top: auto; botto
 @media (max-width: 760px), (max-height: 520px) { #firsthint { top: 64px; font-size: 16px; } }
 @media (max-width: 760px) and (min-height: 521px) { #firsthint { top: auto; bottom: 210px; } }
 @media (prefers-reduced-motion: reduce) { #firsthint, #firsthint.show { transition: none; transform: translate(-50%, 0); } }
+/* phone upright: the stance word (Attack, Guard ...) was 2 px wider than its button (also on main, test_screens caught it now and then) */
+@media (max-width: 420px) { #actions .fm.st { padding-left: 2px; padding-right: 2px; } #actions .fm.st b { font-size: 10px; letter-spacing: 0; } }
