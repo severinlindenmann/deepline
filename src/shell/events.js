@@ -134,6 +134,8 @@ function runEnd(won) {
   if (won) $('won-cards').innerHTML = A.chips(S.run.cards, S.run.relics); else $('lost-sub').textContent = `Lost in ${last ? last.name : 'the dark'} · jump ${S.run.jump + 1} of ${totalJumps(S.run)}`;
   if (!won) { const snap = S.retrySnap && JSON.parse(S.retrySnap); $('lost-retry').hidden = !(snap && snap.jump === 0) || !!(S.run.daily && S.run.daily.counts); } // the daily's first try has no retry
   A.shareShow(won ? 'won-share' : 'lost-share');
+  // PER-358: one gold button per screen: New run is gold when it is the only way on (no Retry, no Harder)
+  for (const b of document.querySelectorAll(`[data-screen=${won ? 'runwon' : 'runlost'}] [data-again]`)) b.classList.toggle('alt', !$(won ? 'won-harder' : 'lost-retry').hidden);
   setMode(won ? 'runwon' : 'runlost');
 }
 $('lost-retry').onclick = () => { if (!S.retrySnap) return; S.run = migrateRun(JSON.parse(S.retrySnap)); save(); A.enter(); };
