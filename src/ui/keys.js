@@ -17,6 +17,7 @@ export const KEYS = [
   { id: 'stance1', key: 'q', scope: 'duel', group: 'Fight', text: 'Aggressive stance: swarm and fight' },
   { id: 'stance2', key: 'w', scope: 'duel', group: 'Fight', text: 'Protective stance: follow my lead' },
   { id: 'stance3', key: 'e', scope: 'duel', group: 'Fight', text: 'Defensive stance: hover at the mothership' },
+  { id: 'bounty', key: 't', scope: 'duel', group: 'Fight', text: 'Take the sector bounty (first 20 seconds)' },
   { id: 'auto', key: 'a', scope: 'duel', group: 'Fight', text: 'Autopilot on or off' },
   { id: 'pause', key: 'p', scope: 'duel', group: 'Fight', text: 'Pause' },
   { id: 'starmap', key: 'g', scope: 'duel', group: 'Overlays', text: 'Star map' },

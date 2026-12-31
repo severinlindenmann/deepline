@@ -4,6 +4,8 @@ import { S, A } from './state.js';
 import { summary } from '../sim/duel.js';
 import { CARDS, TRAITS, NODE_TYPES, SHOP, OUTPOST, HEAT, MOTHERSHIPS, MOTHERSHIP_KEYS, COMBAT_KINDS } from '../sim/data.js';
 import { RANKS, rankOf, sectorXp, lostXp, addXp, heatWon } from '../sim/pilot.js';
+import { bountyFor } from '../sim/run.js';
+import { nextText } from '../ui/bounty.js';
 import { newRun, chooseNode, duelSetup, finishDuel, availableNodes, currentNode, pressure, totalJumps, cleanGhost, ghostFor, buyCrystal, cardPrice, outpostNet, outpostFlow, motherOf } from '../sim/run.js';
 import { kv } from '../kv.js';
 import { spriteDataUrl } from '../render/sprites.js';
@@ -113,7 +115,7 @@ function renderMap() {
     const cls = c < jump ? 'taken' : c === jump ? 'now' : '';
     return `<div class="mcol ${cls}"><div class="lbl">${c === boss ? 'Boss' : 'Sector ' + (c + 1)}${c < jump ? (col.some(n => visited.includes(n.id) && (n.type === 'fight' || n.type === 'elite')) ? ' · your outpost' : ' · passed') : ''}</div>` + col.map(n => {
       const t = TRAITS[n.trait] || {}, won = visited.includes(n.id), type = n.boss ? 'boss' : n.type || 'fight', fightish = type === 'fight' || type === 'elite';
-      const d = nodeCard(n, type, nodeLabel(n), ghostFor(S.run, n) ? `<br>Ghost fleet of ${S.run.ghost.name} guards it.` : '');
+      const d = nodeCard(n, type, nodeLabel(n), ghostFor(S.run, n) ? `<br>Ghost fleet of ${S.run.ghost.name} guards it.` : '', won ? null : bountyFor(S.run, n));
       const pic = won ? 'won' : n.boss ? 'boss' : fightish && type === 'fight' ? n.trait : type;
       return `<button class="node ${type} ${fightish ? n.trait || '' : ''} ${won ? 'visited' : ''}" data-node="${n.id}" data-to="${(n.links || []).join(' ')}" ${avail.includes(n.id) ? '' : 'disabled'}><img class="pl" src="${planetUrl(pic, c === jump ? 9 : 7)}" alt=""><b>${n.name}</b><span class="tag">${nodeLabel(n)}</span><small class="ncard">${d}</small>${avail.includes(n.id) ? `<kbd>${cap('node' + (avail.indexOf(n.id) + 1))}</kbd>` : ''}</button>`;
     }).join('') + '</div>';
@@ -130,6 +132,7 @@ function renderMap() {
     unpeek(); nodeSheet().hidden = true;
     if (chooseNode(S.run, b.dataset.node)) { sfx.play('jump'); save(); enter(); }
   };
+  { const nx = nextText(S.run); $('map-next').hidden = !nx.length; $('map-next').innerHTML = nx.length ? `<b>Next sector:</b> ${nx.join(', ')}.` : ''; }
   const net = outpostNet(S.run);
   $('net-line').textContent = net.length ? `Outpost network: ${net.length} outpost${net.length === 1 ? '' : 's'}, ${Math.max(0, net.length - 1)} link${net.length === 2 ? '' : 's'}, ${outpostFlow(S.run).toFixed(1)} ore per second in every duel` : 'Take a sector and it becomes an outpost that sends you ore.';
   $('net').innerHTML = net.map((o, i) => `${i ? '<i class="nlink"></i>' : ''}<span class="nd">${o.name}<small>${OUTPOST[o.type].name} · ${o.flow.toFixed(1)}/s</small></span>`).join('');
@@ -152,6 +155,7 @@ function renderHangar() {
   $('hg-sub').textContent = S.run.hangarNote ? `${S.run.hangarNote} · jump ${S.run.jump} of ${totalJumps(S.run)}` : `${l.name} clear · jump ${S.run.jump} of ${totalJumps(S.run)}`;
   const stop = !!S.run.hangarNote && !S.run.hangarNote.startsWith('Elite');
   $('hg-stats').innerHTML = stop ? '' : [['Time', A.fmt(l.t)], ['Hive kills', l.st.kills], ['Ships lost', l.st.lost], ['Salvage', '+' + (S.run.salvage || 0) + ' ore']].map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
+  { const bn = S.run.bountyNote, el = $('hg-bounty'); el.hidden = !bn; el.className = bn ? (bn.kept ? 'kept' : 'failed') : ''; el.textContent = bn ? bn.text : ''; }
   A.hangarRefresh(); hangarStep(1);
   $('rewards').className = S.run.offer.length === 4 ? 'four' : '';
   renderRewards();
