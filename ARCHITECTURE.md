@@ -19,8 +19,8 @@ The player acts only through `command(state, cmd)`; seed + command log replays a
 ## Where to change what
 | I want to ... | Open |
 |---|---|
-| change a number (cost, hp, damage, curve) | `src/sim/data.js` only, then `sh tools/balance.sh smoke` |
-| add or change a unit, card, trait, part, formation, mutator | its table in `data.js`; behaviour in `src/sim/duel.js` (`step`, `think`, `applyCmd`); sprite in `render/sprites.js` |
+| change a number (cost, hp, damage, curve) | its table in `src/sim/data/`: `units.js` (ships, motherships), `combat.js` (combat, repair, formations, stances, elites, boss), `upgrades.js` (parts, field upgrades, Overdrive), `cards.js` (cards, traits), `map.js` (map, node types, events), `sectors.js` (levels, CURVE, ECON, Heat, `sectorLevel`), `ai.js` (autopilot, AI chip, live 1v1); `python3 tools/api.py data` lists every table. Code imports from `src/sim/data.js`, which re-exports them all. Then `sh tools/balance.sh smoke` |
+| add or change a unit, card, trait, part, formation, mutator | its table in `src/sim/data/`; behaviour in `src/sim/duel.js` (`step`, `think`, `applyCmd`); sprite in `render/sprites.js` |
 | change run flow (map, hangar, cards, save) | `src/sim/run.js` |
 | change how the fleet fights or what a click does (stances) | `STANCES` in `data.js`, `src/sim/stance.js` (shared by duel.js and versus.js) |
 | change what a bot or persona does | `src/sim/bot.js`, `src/sim/personas.js` |
