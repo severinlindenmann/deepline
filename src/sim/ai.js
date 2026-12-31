@@ -1,7 +1,7 @@
 // AI chip level 2 in a duel (PER-294): defence, Overdrive timing, merge hints (and merging by itself after the "merge" wish).
 // Pure like auto.js: it acts only through the commands the player has too. Level 1 (mining, targeting) lives in duel.js.
 import { hypot } from './dmath.js';
-import { AI, UNITS } from './data.js';
+import { AI, } from './data.js';
 
 const dist = (a, b) => hypot(a.x - b.x, a.y - b.y);
 

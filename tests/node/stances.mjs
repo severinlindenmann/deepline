@@ -1,6 +1,6 @@
 // Fleet stances (PER-346): a move click breaks the fleet off in every stance, Aggressive still swarms, Defensive stays near the mothership.
 import { createDuel, command, step } from '../../src/sim/duel.js';
-import { LEVELS, STANCES, UNITS } from '../../src/sim/data.js';
+import { LEVELS, STANCES, } from '../../src/sim/data.js';
 
 const L1 = LEVELS[1];
 const must = (c, m) => { if (!c) throw new Error(m); };

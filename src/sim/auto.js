@@ -2,7 +2,7 @@
 // Pure: reads the duel state, changes it only through the same rules the player uses. Slower and plainer than a person on
 // purpose: no Overdrive, never Spear, no attack while an elite drone lives, a bigger fleet wanted before the boss, a short pause after the player's own order, so clicking stays a boost.
 import { hypot } from './dmath.js';
-import { AUTO, UNITS } from './data.js';
+import { AUTO, } from './data.js';
 
 export const AUTO_KEYS = ['build', 'merge', 'attack', 'recall'];
 const dist = (a, b) => hypot(a.x - b.x, a.y - b.y);

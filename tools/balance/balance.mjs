@@ -7,8 +7,8 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { execSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { PERSONAS, SCENARIOS, groupOf } from './personas.mjs';
-import { runJob, numericLeaves, withOverrides } from './play.mjs';
+import { PERSONAS, SCENARIOS, } from './personas.mjs';
+import { runJob, numericLeaves, } from './play.mjs';
 import { aggregate, compare, checkTargets, unusedContent, wilson } from './stats.mjs';
 import { writeReport } from './report.mjs';
 
