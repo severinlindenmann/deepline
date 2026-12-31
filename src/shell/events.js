@@ -6,14 +6,15 @@ import { RANKS, rankOf, heatAvailable } from '../sim/pilot.js';
 import { pickCard, hangarMerge, hangarBuild, hangarMergeOptions, leaveHangar, totalJumps, migrateRun, hangarUpgrade, partCost, hangarAuto, suggestCard, buyCard, cardPrice, currentEvent, eventChoose, eventCanPay, answerWish, wishCost, wishAffordable, outpostNet, outpostFlow, setOutpost, motherOf, hangarBuildCost, hangarSmelt, hangarCraft, hangarCraftBlocked } from '../sim/run.js';
 import { kv } from '../kv.js';
 import { spriteDataUrl } from '../render/sprites.js';
+import { eventArt } from '../ui/eventart.js';
 import { hangarShip, fleetPicture } from '../ui/look.js';
 import { $, put, sfx, save, setMode } from './core.js';
 // events: a short story with a choice and a price
 function renderEvent() {
   const e = currentEvent(S.run);
-  $('ev-sub').textContent = `Event · jump ${S.run.jump} of ${totalJumps(S.run)}`; $('ev-title').textContent = e.name; $('ev-text').textContent = e.text;
+  $('ev-sub').textContent = `Event · jump ${S.run.jump} of ${totalJumps(S.run)}`; $('ev-title').textContent = e.name; $('ev-text').textContent = e.text; $('ev-art').src = eventArt(e.id); $('ev-art').alt = e.name;
   $('ev-choices').innerHTML = e.choices.map((c, i) => `<button class="act ev-choice ${eventCanPay(S.run, c) ? '' : 'off'}" data-ev="${i}"><b>${c.label}</b><small>${c.text}</small><kbd>${i + 1}</kbd></button>`).join('');
-  $('ev-have').textContent = `You have ${S.run.ore} ore, ${S.run.crystal} crystal, ${S.run.fleet.fighter} Mk I and ${S.run.fleet.heavy} Mk II.`;
+  $('ev-have').textContent = `You have ${S.run.ore} ore, ${S.run.crystal} crystal, ${S.run.fleet.fighter} Mk I, ${S.run.fleet.heavy} Mk II and ${S.run.fleet.elite || 0} Mk III.`;
   for (const b of document.querySelectorAll('[data-ev]')) b.onclick = () => eventPick(+b.dataset.ev);
 }
 function eventPick(i) {

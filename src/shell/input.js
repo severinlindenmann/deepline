@@ -20,6 +20,7 @@ function act(c) {
   if (ok && c.type === 'auto') A.toast(Object.values(S.sim.player.auto).every(Boolean) ? 'Autopilot ON' : Object.values(S.sim.player.auto).some(Boolean) ? 'Autopilot ON for: ' + Object.keys(S.sim.player.auto).filter(k => S.sim.player.auto[k]).join(', ') : 'Autopilot OFF');
   if (ok && c.type === 'formation' && !c.auto) A.toast(`${FORMATIONS[c.key].name}: ${FORMATIONS[c.key].text}`);
   if (ok && c.type === 'stance' && !c.auto) A.toast(`${STANCES[c.key].name}: ${STANCES[c.key].text}`);
+  if (ok && c.type === 'bounty') A.toast('Bounty taken: the hive is tougher from now on. Keep the goal and win');
   if (ok && c.type === 'retreat') A.toast(S.sim.player.recall ? 'Miners recalled to the repair field' : 'Miners back to work');
   if (!ok) sfx.play('nope');
   if (!ok) nudge(c.type === 'build' ? (c.kind === 'miner' ? 'b-miner' : c.kind === mainKind() ? 'b-fighter' : 'b-' + c.kind) : c.type === 'merge' ? 'b-merge' : c.type === 'overdrive' ? 'b-od' : c.type === 'craft' ? 'b-rebuild' : null);
@@ -89,6 +90,7 @@ addEventListener('keydown', (e) => {
   else if (is('recall', k)) act({ type: 'retreat' });
   else if (is('auto', k)) act({ type: 'auto', key: 'all' });
   else if (is('od', k)) { e.preventDefault(); act({ type: 'overdrive' }); }
+  else if (is('bounty', k)) act({ type: 'bounty' });
 });
 screen.addEventListener('pointerdown', (e) => {
   if (S.mode !== 'play' && S.mode !== 'versus') return;
@@ -123,5 +125,7 @@ $('dev-go').onclick = () => A.devStart($('dev-where').value, $('dev-fleet').valu
 $('continue').onclick = () => A.start(true);
 $('hg-merge').onclick = () => A.hangarAct('merge'); $('hg-build').onclick = () => A.hangarAct('build'); $('hg-go').onclick = A.leave;
 for (const b of document.querySelectorAll('[data-again]')) b.onclick = () => A.again();
+
+$('bty').addEventListener('click', (e) => { if (e.target.closest('[data-bounty]')) act({ type: 'bounty' }); });
 
 Object.assign(A, { act, paintRoster, nudge });

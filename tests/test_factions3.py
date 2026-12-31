@@ -112,7 +112,7 @@ def test_bulwark_lays_mines_and_prospector_sends_a_flare(g):
     g.open('play=1&hold=1&seed=3&mother=prospector')
     g.js('window.__dl.setOre(300)')
     assert g.page.locator('#b-flare').is_visible()
-    g.key('t')  # fourth roster ship: Flare
+    g.key('d')  # fourth roster ship: Flare
     st = g.step(1.5)
     assert st['flares'] == 1, st
     g.shot('duel-flare')

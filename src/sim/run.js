@@ -1,7 +1,7 @@
 // One run (an act): galaxy map, 3 duels, hangar and a card after each, then the boss. Pure: plain data in, plain data out,
 // so it can be saved as JSON after each sector. Randomness only from seeded generators, never Math.random.
 import { makeRng } from './rng.js';
-import { UNITS, MERGES, CARDS, TRAITS, MUTATORS, HEAT, ACT, MAPS, NODE_WEIGHTS, UNKNOWN_ODDS, WRECKFIELDS, ELITE, SHOP, DOCK, EVENTS, SECTOR_NAMES, BOSS_NAME, SHIP_PARTS, SALVAGE, sectorLevel, AI, AI_WISHES, OUTPOST, MOTHERSHIPS, COMBAT_KINDS, SMELTER, CRAFT } from './data.js';
+import { UNITS, MERGES, CARDS, TRAITS, MUTATORS, HEAT, ACT, MAPS, NODE_WEIGHTS, UNKNOWN_ODDS, WRECKFIELDS, ELITE, SHOP, DOCK, EVENTS, BOUNTIES, BOUNTY, SECTOR_NAMES, BOSS_NAME, SHIP_PARTS, SALVAGE, sectorLevel, AI, AI_WISHES, OUTPOST, MOTHERSHIPS, COMBAT_KINDS, SMELTER, CRAFT } from './data.js';
 import { isFighter } from './duel.js';
 
 export const RUN_VERSION = 8;
@@ -187,7 +187,7 @@ function revealNode(run, n) {
 }
 // The hangar after a sector or a stop: `offer` = cards to choose (empty: none), `note` = a line for the header.
 function enterHangar(run, offer, note = '') {
-  run.phase = 'hangar'; run.offer = offer; run.offerPicked = offer.length === 0; run.shop = false; run.hangarNote = note;
+  run.phase = 'hangar'; run.offer = offer; run.offerPicked = offer.length === 0; run.shop = false; run.hangarNote = note; run.bountyNote = null;
   run.wishLeft = 0; run.wish = ''; run.wishGiven = false; grantWishes(run);
 }
 
@@ -203,24 +203,66 @@ export function buyCrystal(run) {
   run.ore -= SHOP.crystal; run.crystal++; run.crystalBought = (run.crystalBought || 0) + 1; return true;
 }
 export const currentEvent = (run) => EVENTS.find(e => e.id === run.event);
-// A choice can be taken when you can pay what it costs (ore, ships).
+// A choice can be taken when you can pay what it costs (ore, crystal, ships), has a card to give up and a part level to gain.
 export function eventCanPay(run, c) {
   const fx = c.fx || {};
-  return run.ore + (fx.ore || 0) >= 0 && run.fleet.fighter + (fx.fighter || 0) >= 0 && run.fleet.heavy + (fx.heavy || 0) >= 0 && run.crystal + (fx.crystal || 0) >= 0;
+  if (run.ore + (fx.ore || 0) < 0 || run.crystal + (fx.crystal || 0) < 0) return false;
+  if (COMBAT_KINDS.some(k => fx[k] && (run.fleet[k] || 0) + fx[k] < 0)) return false;
+  if (fx.cardLose && run.cards.length < fx.cardLose) return false;
+  if (fx.part && partCost({ ...run, shop: false }, fx.part) === null) return false;
+  return true;
+}
+const cardName = (id) => (CARDS.find(x => x.id === id) || {}).name || id;
+// Give the run a free card of a rarity ('common' | 'rare' = rare or better | 'any'); returns its id or '' when none is left.
+function freeCard(run, kind, r) {
+  const left = CARDS.filter(x => !run.cards.includes(x.id) && !(run.offer || []).includes(x.id) && (x.rank || 1) <= (run.rank || 1) && (kind === 'any' || (kind === 'rare' ? x.rarity !== 'common' : x.rarity === 'common')));
+  if (!left.length) return '';
+  const id = r.pick(left).id; run.cards.push(id); return id;
+}
+// What the next fight carries from events: hiveHp (share), k (tier steps) and mods (duel modifiers), added up.
+function addNext(run, nx) {
+  const o = run.next || {};
+  run.next = { hiveHp: +((o.hiveHp || 0) + (nx.hiveHp || 0)).toFixed(3), k: +((o.k || 0) + (nx.k || 0)).toFixed(3), mods: [...(o.mods || []), ...(nx.mods ? [nx.mods] : [])] };
 }
 export function eventChoose(run, i) {
   const e = currentEvent(run), c = e && e.choices[i];
   if (run.phase !== 'event' || !c || !eventCanPay(run, c)) return false;
-  const fx = c.fx || {}, r = makeRng(run.seed * 73 + run.jump * 19 + i);
-  run.ore += fx.ore || 0; run.crystal += fx.crystal || 0; run.fleet.fighter += fx.fighter || 0; run.fleet.heavy += fx.heavy || 0;
-  if (fx.card) {
-    const left = CARDS.filter(x => !run.cards.includes(x.id) && (x.rank || 1) <= (run.rank || 1) && (fx.card === 'any' || (fx.card === 'rare' ? x.rarity !== 'common' : x.rarity === 'common')));
-    if (left.length) run.cards.push(r.pick(left).id);
-  }
-  if (fx.next) run.next = { hiveHp: ((run.next || {}).hiveHp || 0) + (fx.next.hiveHp || 0) };
-  run.event = null; enterHangar(run, [], `${e.name}: ${c.text}`);
+  const fx = c.fx || {}, r = makeRng(run.seed * 73 + run.jump * 19 + i), got = [];
+  run.ore += fx.ore || 0; run.crystal += fx.crystal || 0;
+  for (const k of COMBAT_KINDS) if (fx[k]) run.fleet[k] = (run.fleet[k] || 0) + fx[k];
+  if (fx.cardLose) for (let n = 0; n < fx.cardLose; n++) { const id = run.cards.pop(); if (id) got.push(`lost ${cardName(id)}`); }
+  if (fx.card) { const id = freeCard(run, fx.card, r); got.push(id ? `new card: ${cardName(id)}` : 'no card left to take'); }
+  if (fx.part) run.ship[fx.part] = (run.ship[fx.part] || 0) + 1;
+  if (fx.next) addNext(run, fx.next);
+  run.lastEvent = { id: e.id, choice: i };
+  run.event = null; enterHangar(run, [], `${e.name}: ${c.text}${got.length ? ' (' + got.join(', ') + ')' : ''}`);
   return true;
 }
+
+// ---------- sector bounties (PER-321) ----------
+// Every fight and elite sector after the first column has one optional goal, picked from its seed (nothing is stored: the same node always shows the same one).
+export function bountyFor(run, n) {
+  if (!n || n.boss || (n.col || 0) <= 1 || !(n.type === 'fight' || n.type === 'elite')) return null; // none in the first column (the tutorial sector)
+  const k = (n.k ?? n.col ?? 0) + (n.type === 'elite' ? ELITE.k : 0), list = BOUNTIES.filter(b => !b.needElites || k >= 1);
+  return makeRng(run.seed * 89 + n.seed * 7 + 5).pick(list);
+}
+// How a bounty stands in a running duel: { state: 'offer'|'none'|'open'|'kept'|'failed', text }: offer = can still be taken,
+// none = not taken (too late or no offer), kept only once the sector is won.
+export function bountyState(s, b) {
+  if (!b) return null;
+  if (!s.bounty || !s.bounty.on) return { state: s.bounty && s.t <= BOUNTY.takeBy && s.phase === 'play' ? 'offer' : 'none', text: s.bounty ? `${Math.max(0, Math.ceil(BOUNTY.takeBy - s.t))} s to take it` : '' };
+  const st = s.player.stats, ta = s.tally || { miners: 0, od: 0 }, won = s.phase === 'won', over = s.phase !== 'play';
+  let fail = false, progress = '';
+  if (b.goal === 'miners') { fail = ta.miners > b.n; progress = `${ta.miners} lost`; }
+  else if (b.goal === 'time') { fail = s.t > b.n; progress = `${Math.max(0, Math.ceil(b.n - s.t))} s left`; }
+  else if (b.goal === 'lost') { fail = st.lost > b.n; progress = `${st.lost} of ${b.n} lost`; }
+  else if (b.goal === 'elites') { fail = over && (st.elites || 0) < b.n; progress = `${Math.min(b.n, st.elites || 0)} of ${b.n}`; }
+  else if (b.goal === 'noOd') { fail = ta.od > 0; progress = ta.od ? 'Overdrive used' : 'no Overdrive yet'; }
+  else if (b.goal === 'built') { fail = st.built > b.n; progress = `${st.built} of ${b.n} built`; }
+  const state = fail || (over && !won) ? 'failed' : won ? 'kept' : 'open';
+  return { state, text: progress };
+}
+export const bountyRewardText = (b) => [b.reward.ore && `${b.reward.ore} ore`, b.reward.crystal && `${b.reward.crystal} crystal`, b.reward.card && `a ${b.reward.card} card`].filter(Boolean).join(' + ');
 
 // Ghost fleet (PER-295): another player's saved fleet, fetched when the run starts (run.ghost = {name, rank, fleet}).
 // It guards the hive in the second duel of the act.
@@ -232,10 +274,10 @@ export const cleanGhost = (g) => (g && g.fleet && ['fighter', 'heavy', 'elite'].
 // What the duel needs from the run.
 export function duelSetup(run) {
   const n = currentNode(run);
-  const level = sectorLevel(n, run.jump + 1, run.heat || 0);
-  if (run.next && run.next.hiveHp) level.hiveHp = +(level.hiveHp * (1 + run.next.hiveHp)).toFixed(2);
+  const nx = run.next || {}, level = sectorLevel(nx.k ? { ...n, k: (n.k ?? run.jump) + nx.k } : n, run.jump + 1, run.heat || 0);
+  if (nx.hiveHp) level.hiveHp = +Math.max(0.3, level.hiveHp * (1 + nx.hiveHp)).toFixed(2);
   const M = motherOf(run);
-  return { level, seed: n.seed, opts: { mother: run.mother || 'prospector', ...(M.alloy ? { alloy: run.alloy || 0 } : {}), ...(M.crane ? { scrap: run.scrap || 0 } : {}), auto: { ...(run.auto || {}) }, formation: run.formation || 'wall', fleet: { ...run.fleet }, crystal: run.crystal, ghost: ghostFor(run, n), mods: { ...mergeMods(run.cards, run.ship, [...run.wishMods, ...(MUTATORS[run.mutator] ? [MUTATORS[run.mutator].mods] : []), ...(M.mods ? [M.mods] : []), ...(run.crafted || []).map(id => CRAFT[id].mods)]), outFlow: outpostFlow(run), ...((run.ai || {}).sulk > 0 && (run.ship.ai || 0) >= 1 ? { aiSlow: M.sulk || AI.sulk } : {}) } } };
+  return { level, seed: n.seed, opts: { mother: run.mother || 'prospector', ...(M.alloy ? { alloy: run.alloy || 0 } : {}), ...(M.crane ? { scrap: run.scrap || 0 } : {}), auto: { ...(run.auto || {}) }, formation: run.formation || 'wall', fleet: { ...run.fleet }, crystal: run.crystal, ghost: ghostFor(run, n), bounty: (bountyFor(run, n) || {}).id || '', mods: { ...mergeMods(run.cards, run.ship, [...run.wishMods, ...(MUTATORS[run.mutator] ? [MUTATORS[run.mutator].mods] : []), ...(M.mods ? [M.mods] : []), ...(nx.mods || []), ...(run.crafted || []).map(id => CRAFT[id].mods)]), outFlow: outpostFlow(run), ...((run.ai || {}).sulk > 0 && (run.ship.ai || 0) >= 1 ? { aiSlow: M.sulk || AI.sulk } : {}) } } };
 }
 
 // Take the result of a finished duel into the run (call once, when the duel phase is won or lost).
@@ -243,7 +285,8 @@ export function finishDuel(run, s) {
   const st = s.player.stats, n = currentNode(run);
   run.stats.duels += s.phase === 'won' ? 1 : 0; run.stats.kills += st.kills; run.stats.lost += st.lost;
   run.stats.merged += st.merged; run.stats.time = +(run.stats.time + s.t).toFixed(1); run.stats.ore += st.ore;
-  run.history.push({ node: n.id, name: n.name, won: s.phase === 'won', t: +s.t.toFixed(1), lost: st.lost, kills: st.kills });
+  const b0 = bountyFor(run, n), bs = bountyState(s, b0), b = bs && (bs.state === 'kept' || bs.state === 'failed' || bs.state === 'open') ? b0 : null;
+  run.history.push({ node: n.id, name: n.name, won: s.phase === 'won', t: +s.t.toFixed(1), lost: st.lost, kills: st.kills, ...(b ? { bounty: b.id, kept: bs.state === 'kept' } : {}) });
   run.next = null;
   if (run.ai && run.ai.sulk > 0) run.ai.sulk--;
   if (s.phase !== 'won') { run.phase = 'lost'; return run; }
@@ -257,10 +300,19 @@ export function finishDuel(run, s) {
   run.jump++;
   if (n.boss) { run.phase = 'won'; return run; }
   enterHangar(run, pickOffer(run, n.trait === 'nest' ? TRAITS.nest.cards : 3, n.type === 'elite'), n.type === 'elite' ? 'Elite guard destroyed: the first card is rare or better.' : '');
+  if (b) run.bountyNote = payBounty(run, b, bs);
   run.offerPicked = false;
   return run;
 }
 
+// A kept bounty pays at once (a card reward is a free card beside the normal pick); returns { kept, text } for the hangar.
+function payBounty(run, b, bs) {
+  if (bs.state !== 'kept') return { kept: false, text: `Bounty failed: ${b.text} (${bs.text}).` };
+  const R = b.reward; run.ore += R.ore || 0; run.crystal += R.crystal || 0;
+  const id = R.card ? freeCard(run, R.card, makeRng(run.seed * 97 + run.jump * 13)) : '';
+  run.stats.bounties = (run.stats.bounties || 0) + 1;
+  return { kept: true, text: `Bounty kept: ${b.text}. +${[R.ore && R.ore + ' ore', R.crystal && R.crystal + ' crystal', id && cardName(id)].filter(Boolean).join(', ') || 'nothing left to give'}.` };
+}
 export function pickOffer(run, count, elite = false) {
   const r = makeRng(run.seed * 31 + run.jump * 977);
   const left = CARDS.filter(c => !run.cards.includes(c.id) && (c.rank || 1) <= (run.rank || 1));

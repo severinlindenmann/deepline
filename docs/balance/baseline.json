@@ -1,27 +1,27 @@
 {
  "smoke": {
   "mode": "smoke",
-  "git": "74d3087",
-  "codeHash": "16eb7e214f8a",
+  "git": "27c094d",
+  "codeHash": "862a8297111e",
   "games": 1020,
   "agg": {
    "smart/standard": {
     "n": 30,
-    "wins": 11,
-    "winRate": 0.367,
+    "wins": 13,
+    "winRate": 0.433,
     "ci": [
-     0.219,
-     0.545
+     0.274,
+     0.608
     ],
-    "meanWinTime": 556,
-    "meanRunTime": 454.4,
-    "jump": 4.5,
+    "meanWinTime": 555.9,
+    "meanRunTime": 455.7,
+    "jump": 4.7,
     "fights": [
      {
       "reached": 30,
       "won": 27,
       "rate": 0.9,
-      "meanT": 99.2,
+      "meanT": 99.6,
       "meanTWon": 88,
       "lost": 2
      },
@@ -29,47 +29,47 @@
       "reached": 27,
       "won": 23,
       "rate": 0.852,
-      "meanT": 81.8,
-      "meanTWon": 64.8,
+      "meanT": 82.1,
+      "meanTWon": 64.9,
       "lost": 3.1
      },
      {
       "reached": 23,
       "won": 20,
       "rate": 0.87,
-      "meanT": 93.4,
-      "meanTWon": 77.4,
-      "lost": 3.8
+      "meanT": 92.5,
+      "meanTWon": 76.4,
+      "lost": 3.9
      },
      {
       "reached": 20,
-      "won": 17,
-      "rate": 0.85,
-      "meanT": 88.5,
-      "meanTWon": 72.4,
-      "lost": 5.8
+      "won": 18,
+      "rate": 0.9,
+      "meanT": 87.7,
+      "meanTWon": 76,
+      "lost": 4.5
      }
     ],
     "cards": {
      "plate": 23,
      "charge": 19,
      "chain": 25,
-     "salvage": 18,
-     "twin": 14,
-     "hull": 10,
+     "salvage": 19,
+     "twin": 13,
+     "hull": 11,
      "miner": 1
     },
     "parts": {
-     "laser": 1.133,
-     "hull": 0.933,
-     "field": 1.6,
+     "laser": 1.167,
+     "hull": 0.867,
+     "field": 1.667,
      "ai": 0
     },
-    "merged": 77.2,
-    "elites": 10.9,
-    "built": 24.5,
+    "merged": 78.5,
+    "elites": 11.267,
+    "built": 24.4,
     "bugs": 0,
-    "ms": 2843.7
+    "ms": 3494
    },
    "boost/standard": {
     "n": 30,
@@ -79,63 +79,63 @@
      0.192,
      0.512
     ],
-    "meanWinTime": 678,
-    "meanRunTime": 442.3,
-    "jump": 3.5,
+    "meanWinTime": 656.1,
+    "meanRunTime": 427.1,
+    "jump": 3.4,
     "fights": [
      {
       "reached": 30,
-      "won": 20,
-      "rate": 0.667,
-      "meanT": 139.4,
-      "meanTWon": 100,
-      "lost": 6.2
+      "won": 19,
+      "rate": 0.633,
+      "meanT": 138.5,
+      "meanTWon": 95.8,
+      "lost": 6.4
      },
      {
-      "reached": 20,
-      "won": 17,
-      "rate": 0.85,
-      "meanT": 93.5,
-      "meanTWon": 78.9,
-      "lost": 5.5
+      "reached": 19,
+      "won": 16,
+      "rate": 0.842,
+      "meanT": 96.5,
+      "meanTWon": 76.9,
+      "lost": 5.9
      },
      {
-      "reached": 17,
-      "won": 15,
-      "rate": 0.882,
-      "meanT": 115,
-      "meanTWon": 98.6,
-      "lost": 7.9
-     },
-     {
-      "reached": 15,
+      "reached": 16,
       "won": 14,
-      "rate": 0.933,
-      "meanT": 111.5,
-      "meanTWon": 104.4,
-      "lost": 8.5
+      "rate": 0.875,
+      "meanT": 119.1,
+      "meanTWon": 102.4,
+      "lost": 8.2
+     },
+     {
+      "reached": 14,
+      "won": 13,
+      "rate": 0.929,
+      "meanT": 106.9,
+      "meanTWon": 100.4,
+      "lost": 7.6
      }
     ],
     "cards": {
-     "plate": 16,
-     "charge": 15,
-     "chain": 18,
+     "plate": 15,
+     "charge": 14,
+     "chain": 17,
      "salvage": 12,
-     "twin": 11,
-     "hull": 9,
+     "twin": 10,
+     "hull": 8,
      "miner": 1
     },
     "parts": {
      "laser": 0.867,
-     "hull": 0.633,
-     "field": 1.2,
+     "hull": 0.6,
+     "field": 1.133,
      "ai": 0
     },
-    "merged": 46.3,
-    "elites": 10.5,
-    "built": 24.4,
+    "merged": 44.2,
+    "elites": 9.3,
+    "built": 24.8,
     "bugs": 0,
-    "ms": 4693
+    "ms": 4968.6
    },
    "idle/standard": {
     "n": 30,
@@ -145,40 +145,40 @@
      0.006,
      0.167
     ],
-    "meanWinTime": 819,
-    "meanRunTime": 282.7,
+    "meanWinTime": 841,
+    "meanRunTime": 280.3,
     "jump": 1.1,
     "fights": [
      {
       "reached": 30,
       "won": 12,
       "rate": 0.4,
-      "meanT": 172.1,
+      "meanT": 169.4,
       "meanTWon": 120,
-      "lost": 9.9
+      "lost": 9.8
      },
      {
       "reached": 12,
       "won": 4,
       "rate": 0.333,
-      "meanT": 179.6,
+      "meanT": 181.5,
       "meanTWon": 84.3,
-      "lost": 17.5
+      "lost": 17.3
      },
      {
       "reached": 4,
       "won": 2,
       "rate": 0.5,
-      "meanT": 150.8,
+      "meanT": 152,
       "meanTWon": 101.5,
-      "lost": 22.5
+      "lost": 21
      },
      {
       "reached": 2,
       "won": 1,
       "rate": 0.5,
-      "meanT": 167.5,
-      "meanTWon": 148,
+      "meanT": 149.5,
+      "meanTWon": 153,
       "lost": 25
      }
     ],
@@ -189,16 +189,16 @@
      "cache": 4
     },
     "parts": {
-     "laser": 0.167,
-     "hull": 0.1,
+     "laser": 0.133,
+     "hull": 0.067,
      "field": 0.433,
      "ai": 0
     },
-    "merged": 16.8,
-    "elites": 1.767,
-    "built": 24.2,
+    "merged": 16.9,
+    "elites": 1.733,
+    "built": 24.4,
     "bugs": 0,
-    "ms": 1970.4
+    "ms": 2317.5
    },
    "passive/standard": {
     "n": 30,
@@ -209,14 +209,14 @@
      0.114
     ],
     "meanWinTime": null,
-    "meanRunTime": 133.5,
+    "meanRunTime": 132.2,
     "jump": 0,
     "fights": [
      {
       "reached": 30,
       "won": 0,
       "rate": 0,
-      "meanT": 133.4,
+      "meanT": 132.2,
       "meanTWon": null,
       "lost": 2
      },
@@ -256,7 +256,7 @@
     "elites": 0,
     "built": 0,
     "bugs": 0,
-    "ms": 499
+    "ms": 552.9
    },
    "rush/standard": {
     "n": 30,
@@ -267,16 +267,16 @@
      0.114
     ],
     "meanWinTime": null,
-    "meanRunTime": 151.5,
+    "meanRunTime": 149.9,
     "jump": 0,
     "fights": [
      {
       "reached": 30,
       "won": 0,
       "rate": 0,
-      "meanT": 151.5,
+      "meanT": 149.8,
       "meanTWon": null,
-      "lost": 17.3
+      "lost": 17.2
      },
      {
       "reached": 0,
@@ -312,9 +312,9 @@
     },
     "merged": 0,
     "elites": 0,
-    "built": 15.4,
+    "built": 15.3,
     "bugs": 0,
-    "ms": 694
+    "ms": 779.4
    },
    "spam/standard": {
     "n": 30,
@@ -325,44 +325,44 @@
      0.114
     ],
     "meanWinTime": null,
-    "meanRunTime": 277,
-    "jump": 1.9,
+    "meanRunTime": 275.4,
+    "jump": 2,
     "fights": [
      {
       "reached": 30,
       "won": 14,
       "rate": 0.467,
-      "meanT": 145.5,
+      "meanT": 142.9,
       "meanTWon": 92.1,
-      "lost": 8.5
+      "lost": 8.4
      },
      {
       "reached": 14,
       "won": 10,
       "rate": 0.714,
-      "meanT": 87.6,
-      "meanTWon": 71.1,
-      "lost": 5.9
+      "meanT": 90.6,
+      "meanTWon": 69.6,
+      "lost": 6.1
      },
      {
       "reached": 10,
-      "won": 7,
-      "rate": 0.7,
-      "meanT": 89.8,
-      "meanTWon": 82.3,
-      "lost": 10.2
+      "won": 8,
+      "rate": 0.8,
+      "meanT": 89.1,
+      "meanTWon": 87.1,
+      "lost": 8.9
      },
      {
-      "reached": 7,
+      "reached": 8,
       "won": 5,
-      "rate": 0.714,
-      "meanT": 98.7,
-      "meanTWon": 103,
-      "lost": 17
+      "rate": 0.625,
+      "meanT": 91.8,
+      "meanTWon": 93.8,
+      "lost": 15.6
      }
     ],
     "cards": {
-     "hull": 6,
+     "hull": 7,
      "twin": 10,
      "miner": 11,
      "cache": 9,
@@ -375,29 +375,29 @@
      "field": 0,
      "ai": 0
     },
-    "merged": 30.7,
-    "elites": 4.633,
+    "merged": 31.6,
+    "elites": 4.933,
     "built": 22.6,
     "bugs": 0,
-    "ms": 1509.8
+    "ms": 1738.2
    },
    "allMiner/standard": {
     "n": 30,
-    "wins": 7,
-    "winRate": 0.233,
+    "wins": 6,
+    "winRate": 0.2,
     "ci": [
-     0.118,
-     0.409
+     0.095,
+     0.373
     ],
-    "meanWinTime": 576.9,
-    "meanRunTime": 390.5,
-    "jump": 2.9,
+    "meanWinTime": 564.7,
+    "meanRunTime": 388.2,
+    "jump": 2.8,
     "fights": [
      {
       "reached": 30,
       "won": 16,
       "rate": 0.533,
-      "meanT": 163.9,
+      "meanT": 162,
       "meanTWon": 101.1,
       "lost": 10.3
      },
@@ -405,25 +405,25 @@
       "reached": 16,
       "won": 14,
       "rate": 0.875,
-      "meanT": 83,
-      "meanTWon": 67.3,
-      "lost": 4
+      "meanT": 81.9,
+      "meanTWon": 66.1,
+      "lost": 4.1
      },
      {
       "reached": 14,
       "won": 14,
       "rate": 1,
-      "meanT": 84.4,
-      "meanTWon": 84.4,
-      "lost": 1.7
+      "meanT": 84.8,
+      "meanTWon": 84.8,
+      "lost": 1.8
      },
      {
       "reached": 14,
       "won": 11,
       "rate": 0.786,
-      "meanT": 105.1,
-      "meanTWon": 78,
-      "lost": 11.6
+      "meanT": 102.7,
+      "meanTWon": 77.2,
+      "lost": 10.4
      }
     ],
     "cards": {
@@ -431,21 +431,21 @@
      "plate": 14,
      "salvage": 11,
      "charge": 13,
-     "twin": 9,
+     "twin": 8,
      "hull": 6,
      "miner": 1
     },
     "parts": {
      "laser": 0.7,
-     "hull": 0.6,
+     "hull": 0.567,
      "field": 1.033,
      "ai": 0
     },
-    "merged": 56.1,
-    "elites": 7.533,
-    "built": 30.4,
+    "merged": 55.5,
+    "elites": 7.067,
+    "built": 30.5,
     "bugs": 0,
-    "ms": 2912.8
+    "ms": 3246.8
    },
    "phone/standard": {
     "n": 30,
@@ -456,46 +456,46 @@
      0.114
     ],
     "meanWinTime": null,
-    "meanRunTime": 371.8,
+    "meanRunTime": 368.5,
     "jump": 2.7,
     "fights": [
      {
       "reached": 30,
       "won": 21,
       "rate": 0.7,
-      "meanT": 127.1,
+      "meanT": 126.3,
       "meanTWon": 104.3,
-      "lost": 5.2
+      "lost": 5.1
      },
      {
       "reached": 21,
       "won": 12,
       "rate": 0.571,
-      "meanT": 130.8,
-      "meanTWon": 81.8,
-      "lost": 9.4
+      "meanT": 132.3,
+      "meanTWon": 79.1,
+      "lost": 9.6
      },
      {
       "reached": 12,
-      "won": 9,
-      "rate": 0.75,
-      "meanT": 112.8,
-      "meanTWon": 92.9,
-      "lost": 7.6
+      "won": 10,
+      "rate": 0.833,
+      "meanT": 104.4,
+      "meanTWon": 97.6,
+      "lost": 5.8
      },
      {
-      "reached": 9,
-      "won": 8,
-      "rate": 0.889,
-      "meanT": 103.1,
-      "meanTWon": 100.4,
-      "lost": 6.7
+      "reached": 10,
+      "won": 7,
+      "rate": 0.7,
+      "meanT": 109.1,
+      "meanTWon": 88,
+      "lost": 10.6
      }
     ],
     "cards": {
      "plate": 14,
-     "charge": 10,
-     "salvage": 9,
+     "charge": 11,
+     "salvage": 8,
      "chain": 15,
      "twin": 6,
      "miner": 1,
@@ -503,15 +503,15 @@
     },
     "parts": {
      "laser": 0.667,
-     "hull": 0.4,
-     "field": 1.2,
+     "hull": 0.367,
+     "field": 1.167,
      "ai": 0
     },
-    "merged": 42.8,
-    "elites": 6.467,
-    "built": 23.7,
+    "merged": 42,
+    "elites": 6.633,
+    "built": 23.5,
     "bugs": 0,
-    "ms": 1989
+    "ms": 2123.4
    },
    "protector/standard": {
     "n": 30,
@@ -521,15 +521,15 @@
      0.006,
      0.167
     ],
-    "meanWinTime": 613,
-    "meanRunTime": 440.1,
+    "meanWinTime": 627,
+    "meanRunTime": 440.2,
     "jump": 4.5,
     "fights": [
      {
       "reached": 30,
       "won": 28,
       "rate": 0.933,
-      "meanT": 92.3,
+      "meanT": 92.1,
       "meanTWon": 84.6,
       "lost": 1.6
      },
@@ -537,47 +537,47 @@
       "reached": 28,
       "won": 20,
       "rate": 0.714,
-      "meanT": 100.5,
-      "meanTWon": 66.9,
-      "lost": 5.5
+      "meanT": 102.5,
+      "meanTWon": 65.7,
+      "lost": 5.6
      },
      {
       "reached": 20,
       "won": 19,
       "rate": 0.95,
-      "meanT": 92.8,
-      "meanTWon": 92.5,
-      "lost": 2.8
+      "meanT": 96.5,
+      "meanTWon": 91.5,
+      "lost": 3
      },
      {
       "reached": 19,
       "won": 15,
       "rate": 0.789,
-      "meanT": 93.3,
-      "meanTWon": 86.3,
-      "lost": 7.6
+      "meanT": 95.3,
+      "meanTWon": 84.2,
+      "lost": 8.8
      }
     ],
     "cards": {
      "plate": 22,
      "charge": 18,
      "chain": 23,
-     "salvage": 15,
+     "salvage": 14,
      "hull": 5,
      "twin": 11,
      "miner": 1
     },
     "parts": {
-     "laser": 0.9,
-     "hull": 0.867,
+     "laser": 0.933,
+     "hull": 0.7,
      "field": 1.567,
      "ai": 0
     },
     "merged": 72.7,
-    "elites": 10.5,
-    "built": 25.6,
+    "elites": 10.467,
+    "built": 26,
     "bugs": 0,
-    "ms": 3206.9
+    "ms": 3027.4
    },
    "aiChip/standard": {
     "n": 30,
@@ -587,15 +587,15 @@
      0.018,
      0.213
     ],
-    "meanWinTime": 642.5,
-    "meanRunTime": 450.2,
-    "jump": 3.8,
+    "meanWinTime": 628,
+    "meanRunTime": 436.7,
+    "jump": 3.9,
     "fights": [
      {
       "reached": 30,
       "won": 27,
       "rate": 0.9,
-      "meanT": 99.2,
+      "meanT": 99.6,
       "meanTWon": 88,
       "lost": 2
      },
@@ -603,65 +603,65 @@
       "reached": 27,
       "won": 23,
       "rate": 0.852,
-      "meanT": 78.2,
-      "meanTWon": 60.3,
-      "lost": 3.3
+      "meanT": 76.5,
+      "meanTWon": 59.9,
+      "lost": 3.1
      },
      {
       "reached": 23,
       "won": 19,
       "rate": 0.826,
-      "meanT": 98,
-      "meanTWon": 73.3,
-      "lost": 6.2
+      "meanT": 95.4,
+      "meanTWon": 72.6,
+      "lost": 6
      },
      {
       "reached": 19,
       "won": 17,
       "rate": 0.895,
-      "meanT": 92.8,
-      "meanTWon": 84.5,
-      "lost": 9.1
+      "meanT": 91.3,
+      "meanTWon": 83.2,
+      "lost": 9.3
      }
     ],
     "cards": {
      "plate": 22,
-     "charge": 18,
+     "charge": 19,
      "chain": 25,
-     "salvage": 15,
-     "twin": 11,
-     "hull": 9,
+     "salvage": 16,
+     "twin": 10,
+     "hull": 8,
      "miner": 1
     },
     "parts": {
-     "laser": 0.633,
-     "hull": 0.133,
+     "laser": 0.567,
+     "hull": 0.2,
      "field": 1.267,
      "ai": 1.567
     },
-    "merged": 70,
-    "elites": 7.867,
-    "built": 25.8,
+    "merged": 67.4,
+    "elites": 7.267,
+    "built": 25,
     "bugs": 0,
-    "ms": 3266.6
+    "ms": 2888.1
    },
    "relay/standard": {
     "n": 30,
-    "wins": 11,
-    "winRate": 0.367,
+    "wins": 10,
+    "winRate": 0.333,
     "ci": [
-     0.219,
-     0.545
+     0.192,
+     0.512
     ],
-    "meanWinTime": 587.9,
-    "meanRunTime": 453.1,
+    "meanWinTime": 597.8,
+    "meanRunTime": 457.4,
     "jump": 4.5,
     "fights": [
      {
       "reached": 30,
       "won": 27,
       "rate": 0.9,
-      "meanT": 99.2,
+      "meanT": 99.6,
       "meanTWon": 88,
       "lost": 2
      },
@@ -669,25 +669,25 @@
       "reached": 27,
       "won": 23,
       "rate": 0.852,
-      "meanT": 83.3,
-      "meanTWon": 65.7,
+      "meanT": 82.9,
+      "meanTWon": 65.9,
       "lost": 3.2
      },
      {
       "reached": 23,
       "won": 19,
       "rate": 0.826,
-      "meanT": 90.9,
-      "meanTWon": 74.5,
-      "lost": 4
+      "meanT": 92.5,
+      "meanTWon": 74.2,
+      "lost": 4.3
      },
      {
       "reached": 19,
       "won": 17,
       "rate": 0.895,
-      "meanT": 87.2,
-      "meanTWon": 80.4,
-      "lost": 5.4
+      "meanT": 91.9,
+      "meanTWon": 81.1,
+      "lost": 5.8
      }
     ],
     "cards": {
@@ -695,39 +695,39 @@
      "charge": 19,
      "chain": 25,
      "salvage": 17,
-     "twin": 15,
+     "twin": 14,
      "hull": 10,
      "miner": 1
     },
     "parts": {
-     "laser": 1.033,
+     "laser": 1.067,
      "hull": 0.967,
-     "field": 1.567,
+     "field": 1.6,
      "ai": 0
     },
-    "merged": 80.1,
-    "elites": 10.8,
-    "built": 25.4,
+    "merged": 82,
+    "elites": 10.3,
+    "built": 26.3,
     "bugs": 0,
-    "ms": 3429.3
+    "ms": 3458.4
    },
    "no-parts/standard": {
     "n": 30,
-    "wins": 8,
-    "winRate": 0.267,
+    "wins": 12,
+    "winRate": 0.4,
     "ci": [
-     0.142,
-     0.444
+     0.246,
+     0.577
     ],
-    "meanWinTime": 525.8,
-    "meanRunTime": 453.9,
-    "jump": 4.8,
+    "meanWinTime": 530.8,
+    "meanRunTime": 461.1,
+    "jump": 5.1,
     "fights": [
      {
       "reached": 30,
       "won": 27,
       "rate": 0.9,
-      "meanT": 99.2,
+      "meanT": 99.6,
       "meanTWon": 88,
       "lost": 2
      },
@@ -735,34 +735,34 @@
       "reached": 27,
       "won": 25,
       "rate": 0.926,
-      "meanT": 65.4,
-      "meanTWon": 58.8,
+      "meanT": 65.3,
+      "meanTWon": 58.7,
       "lost": 1.9
      },
      {
       "reached": 25,
-      "won": 23,
-      "rate": 0.92,
+      "won": 24,
+      "rate": 0.96,
       "meanT": 81.9,
-      "meanTWon": 74.2,
-      "lost": 2.8
+      "meanTWon": 77,
+      "lost": 2.4
      },
      {
-      "reached": 23,
-      "won": 20,
-      "rate": 0.87,
-      "meanT": 82,
-      "meanTWon": 72.4,
-      "lost": 5.5
+      "reached": 24,
+      "won": 21,
+      "rate": 0.875,
+      "meanT": 83.8,
+      "meanTWon": 77.3,
+      "lost": 5.4
      }
     ],
     "cards": {
      "plate": 25,
      "charge": 23,
      "chain": 26,
-     "salvage": 18,
-     "twin": 17,
-     "hull": 10,
+     "salvage": 20,
+     "twin": 16,
+     "hull": 11,
      "miner": 1
     },
     "parts": {
@@ -771,29 +771,29 @@
      "field": 0,
      "ai": 0
     },
-    "merged": 87.4,
-    "elites": 12.8,
+    "merged": 89.9,
+    "elites": 12.167,
     "built": 23.3,
     "bugs": 0,
-    "ms": 3822.1
+    "ms": 3557.6
    },
    "bad-cards/standard": {
     "n": 30,
-    "wins": 7,
-    "winRate": 0.233,
+    "wins": 4,
+    "winRate": 0.133,
     "ci": [
-     0.118,
-     0.409
+     0.053,
+     0.297
     ],
-    "meanWinTime": 656.3,
-    "meanRunTime": 481.7,
-    "jump": 4.5,
+    "meanWinTime": 640.8,
+    "meanRunTime": 451.1,
+    "jump": 4.2,
     "fights": [
      {
       "reached": 30,
       "won": 27,
       "rate": 0.9,
-      "meanT": 99.2,
+      "meanT": 99.6,
       "meanTWon": 88,
       "lost": 2
      },
@@ -801,65 +801,64 @@
       "reached": 27,
       "won": 25,
       "rate": 0.926,
-      "meanT": 79,
-      "meanTWon": 70.3,
-      "lost": 2
+      "meanT": 78.2,
+      "meanTWon": 69.9,
+      "lost": 2.1
      },
      {
       "reached": 25,
       "won": 20,
       "rate": 0.8,
-      "meanT": 98,
-      "meanTWon": 79.6,
-      "lost": 4.5
+      "meanT": 94.6,
+      "meanTWon": 78,
+      "lost": 4.3
      },
      {
       "reached": 20,
-      "won": 18,
-      "rate": 0.9,
-      "meanT": 94.2,
-      "meanTWon": 90.9,
-      "lost": 4.5
+      "won": 16,
+      "rate": 0.8,
+      "meanT": 95.7,
+      "meanTWon": 81.3,
+      "lost": 7
      }
     ],
     "cards": {
      "vein": 24,
-     "cache": 21,
+     "cache": 20,
      "hull": 20,
-     "twin": 17,
+     "twin": 16,
      "miner": 18,
-     "charge": 11,
-     "salvage": 2
+     "charge": 8
     },
     "parts": {
-     "laser": 1.2,
-     "hull": 0.933,
-     "field": 1.567,
+     "laser": 1.133,
+     "hull": 0.9,
+     "field": 1.467,
      "ai": 0
     },
-    "merged": 88.3,
-    "elites": 12.8,
-    "built": 26.5,
+    "merged": 80.1,
+    "elites": 12.4,
+    "built": 25.7,
     "bugs": 0,
-    "ms": 3645.8
+    "ms": 3180.8
    },
    "eliteRoad/standard": {
     "n": 30,
-    "wins": 7,
-    "winRate": 0.233,
+    "wins": 11,
+    "winRate": 0.367,
     "ci": [
-     0.118,
-     0.409
+     0.219,
+     0.545
     ],
-    "meanWinTime": 570.3,
-    "meanRunTime": 436.2,
-    "jump": 4.2,
+    "meanWinTime": 578.9,
+    "meanRunTime": 434.5,
+    "jump": 4.4,
     "fights": [
      {
       "reached": 30,
       "won": 26,
       "rate": 0.867,
-      "meanT": 100.1,
+      "meanT": 100.5,
       "meanTWon": 85.8,
       "lost": 2.1
      },
@@ -867,46 +866,46 @@
       "reached": 26,
       "won": 22,
       "rate": 0.846,
-      "meanT": 81.6,
-      "meanTWon": 63.8,
-      "lost": 3.1
+      "meanT": 82.1,
+      "meanTWon": 64.1,
+      "lost": 3.2
      },
      {
       "reached": 22,
       "won": 19,
       "rate": 0.864,
-      "meanT": 89.6,
-      "meanTWon": 77.5,
-      "lost": 3.9
+      "meanT": 88.7,
+      "meanTWon": 76.6,
+      "lost": 4
      },
      {
       "reached": 19,
-      "won": 16,
-      "rate": 0.842,
-      "meanT": 91.8,
-      "meanTWon": 75.4,
-      "lost": 6.6
+      "won": 17,
+      "rate": 0.895,
+      "meanT": 90.4,
+      "meanTWon": 78.4,
+      "lost": 5.4
      }
     ],
     "cards": {
      "plate": 21,
      "charge": 19,
      "chain": 24,
-     "salvage": 17,
+     "salvage": 18,
      "twin": 13,
-     "hull": 10
+     "hull": 11
     },
     "parts": {
      "laser": 1.1,
      "hull": 0.867,
-     "field": 1.5,
+     "field": 1.567,
      "ai": 0
     },
-    "merged": 71.6,
-    "elites": 10.567,
-    "built": 24.1,
+    "merged": 72.4,
+    "elites": 10.833,
+    "built": 23.8,
     "bugs": 0,
-    "ms": 3145.3
+    "ms": 3070
    },
    "safeRoad/standard": {
     "n": 30,
@@ -916,74 +915,143 @@
      0.018,
      0.213
     ],
-    "meanWinTime": 507.5,
-    "meanRunTime": 324.4,
-    "jump": 2.8,
+    "meanWinTime": 517.5,
+    "meanRunTime": 331.6,
+    "jump": 2.9,
     "fights": [
      {
       "reached": 30,
       "won": 15,
       "rate": 0.5,
-      "meanT": 154.5,
+      "meanT": 153.6,
       "meanTWon": 94.8,
       "lost": 7.4
      },
      {
       "reached": 15,
+      "won": 12,
+      "rate": 0.8,
+      "meanT": 100.3,
+      "meanTWon": 63.1,
+      "lost": 4.5
+     },
+     {
+      "reached": 12,
       "won": 11,
-      "rate": 0.733,
-      "meanT": 110.6,
-      "meanTWon": 61.2,
-      "lost": 6.1
+      "rate": 0.917,
+      "meanT": 84.5,
+      "meanTWon": 75.5,
+      "lost": 2.4
      },
      {
       "reached": 11,
-      "won": 10,
-      "rate": 0.909,
-      "meanT": 83.8,
-      "meanTWon": 73.8,
-      "lost": 2.3
-     },
-     {
-      "reached": 10,
-      "won": 7,
-      "rate": 0.7,
-      "meanT": 103,
-      "meanTWon": 89.6,
-      "lost": 10.5
+      "won": 8,
+      "rate": 0.727,
+      "meanT": 102.9,
+      "meanTWon": 90.3,
+      "lost": 9.6
      }
     ],
     "cards": {
-     "chain": 12,
+     "chain": 13,
      "plate": 12,
-     "salvage": 6,
+     "salvage": 8,
      "charge": 10,
      "hull": 3,
-     "twin": 5
+     "twin": 5,
+     "cache": 1,
+     "miner": 1
     },
     "parts": {
      "laser": 0.533,
-     "hull": 0.4,
+     "hull": 0.5,
      "field": 0.767,
      "ai": 0
     },
-    "merged": 39,
-    "elites": 5.033,
-    "built": 23.5,
+    "merged": 41.7,
+    "elites": 5.467,
+    "built": 23.8,
     "bugs": 0,
-    "ms": 1748.2
+    "ms": 1762.7
+   },
+   "bountyHunter/standard": {
+    "n": 30,
+    "wins": 8,
+    "winRate": 0.267,
+    "ci": [
+     0.142,
+     0.444
+    ],
+    "meanWinTime": 549.4,
+    "meanRunTime": 448.7,
+    "jump": 4,
+    "fights": [
+     {
+      "reached": 30,
+      "won": 26,
+      "rate": 0.867,
+      "meanT": 107.1,
+      "meanTWon": 90.3,
+      "lost": 2.7
+     },
+     {
+      "reached": 26,
+      "won": 22,
+      "rate": 0.846,
+      "meanT": 83.5,
+      "meanTWon": 67.1,
+      "lost": 3.3
+     },
+     {
+      "reached": 22,
+      "won": 17,
+      "rate": 0.773,
+      "meanT": 105.2,
+      "meanTWon": 74.1,
+      "lost": 6
+     },
+     {
+      "reached": 17,
+      "won": 16,
+      "rate": 0.941,
+      "meanT": 84.1,
+      "meanTWon": 76.4,
+      "lost": 4.4
+     }
+    ],
+    "cards": {
+     "plate": 22,
+     "charge": 17,
+     "chain": 24,
+     "salvage": 15,
+     "twin": 13,
+     "miner": 7,
+     "hull": 9,
+     "cache": 4
+    },
+    "parts": {
+     "laser": 1,
+     "hull": 0.833,
+     "field": 1.633,
+     "ai": 0
+    },
+    "merged": 74.1,
+    "elites": 8.467,
+    "built": 25.3,
+    "bugs": 0,
+    "ms": 2884
    },
    "smart/rich": {
     "n": 15,
-    "wins": 10,
-    "winRate": 0.667,
+    "wins": 8,
+    "winRate": 0.533,
     "ci": [
-     0.417,
-     0.848
+     0.301,
+     0.752
     ],
-    "meanWinTime": 492.9,
-    "meanRunTime": 465.5,
-    "jump": 6.3,
+    "meanWinTime": 496.6,
+    "meanRunTime": 463.5,
+    "jump": 6.1,
     "fights": [
      {
       "reached": 15,
@@ -997,25 +1065,25 @@
       "reached": 15,
       "won": 15,
       "rate": 1,
-      "meanT": 49.8,
-      "meanTWon": 49.8,
+      "meanT": 49.2,
+      "meanTWon": 49.2,
       "lost": 0
      },
      {
       "reached": 15,
       "won": 14,
       "rate": 0.933,
-      "meanT": 73.2,
-      "meanTWon": 68.3,
-      "lost": 2.7
+      "meanT": 74.3,
+      "meanTWon": 68.1,
+      "lost": 2.6
      },
      {
       "reached": 14,
-      "won": 13,
-      "rate": 0.929,
-      "meanT": 79.5,
-      "meanTWon": 74.6,
-      "lost": 4.8
+      "won": 12,
+      "rate": 0.857,
+      "meanT": 83.9,
+      "meanTWon": 70.8,
+      "lost": 6.9
      }
     ],
     "cards": {
@@ -1024,33 +1092,33 @@
      "plate": 15,
      "charge": 14,
      "chain": 15,
-     "salvage": 13,
-     "twin": 12,
+     "salvage": 12,
+     "twin": 11,
      "hull": 6
     },
     "parts": {
      "laser": 1.6,
-     "hull": 1.333,
-     "field": 2.067,
+     "hull": 1.2,
+     "field": 2,
      "ai": 0
     },
-    "merged": 111.8,
-    "elites": 14,
-    "built": 25.1,
+    "merged": 110.9,
+    "elites": 14.333,
+    "built": 25.5,
     "bugs": 0,
-    "ms": 4639.1
+    "ms": 3701.5
    },
    "smart/veteran": {
     "n": 15,
-    "wins": 5,
-    "winRate": 0.333,
+    "wins": 8,
+    "winRate": 0.533,
     "ci": [
-     0.152,
-     0.583
+     0.301,
+     0.752
     ],
-    "meanWinTime": 502.2,
-    "meanRunTime": 434,
-    "jump": 5.4,
+    "meanWinTime": 486.4,
+    "meanRunTime": 433.3,
+    "jump": 5.7,
     "fights": [
      {
       "reached": 15,
@@ -1064,59 +1132,59 @@
       "reached": 15,
       "won": 15,
       "rate": 1,
-      "meanT": 56.5,
-      "meanTWon": 56.5,
+      "meanT": 56.3,
+      "meanTWon": 56.3,
       "lost": 0.5
      },
      {
       "reached": 15,
       "won": 12,
       "rate": 0.8,
-      "meanT": 92.1,
-      "meanTWon": 75.1,
-      "lost": 4.9
+      "meanT": 88.7,
+      "meanTWon": 73.4,
+      "lost": 4.5
      },
      {
       "reached": 12,
-      "won": 10,
-      "rate": 0.833,
-      "meanT": 88.3,
-      "meanTWon": 77.5,
-      "lost": 6.3
+      "won": 11,
+      "rate": 0.917,
+      "meanT": 87.7,
+      "meanTWon": 82.3,
+      "lost": 5.6
      }
     ],
     "cards": {
      "plate": 15,
      "charge": 13,
      "chain": 15,
-     "salvage": 13,
+     "salvage": 14,
      "twin": 11,
-     "hull": 9,
+     "hull": 10,
      "miner": 5
     },
     "parts": {
-     "laser": 1.4,
-     "hull": 1.2,
-     "field": 1.8,
+     "laser": 1.467,
+     "hull": 1.067,
+     "field": 1.933,
      "ai": 0
     },
-    "merged": 90.1,
-    "elites": 13.2,
-    "built": 22.1,
+    "merged": 93.3,
+    "elites": 14.133,
+    "built": 22,
     "bugs": 0,
-    "ms": 3451.7
+    "ms": 3029.6
    },
    "smart/heat1": {
     "n": 15,
-    "wins": 4,
-    "winRate": 0.267,
+    "wins": 5,
+    "winRate": 0.333,
     "ci": [
-     0.109,
-     0.52
+     0.152,
+     0.583
     ],
-    "meanWinTime": 589.8,
-    "meanRunTime": 418.3,
-    "jump": 4.2,
+    "meanWinTime": 562.2,
+    "meanRunTime": 422.3,
+    "jump": 4.5,
     "fights": [
      {
       "reached": 15,
@@ -1130,57 +1198,57 @@
       "reached": 12,
       "won": 12,
       "rate": 1,
-      "meanT": 63.6,
-      "meanTWon": 63.6,
+      "meanT": 63.4,
+      "meanTWon": 63.4,
       "lost": 0.8
      },
      {
       "reached": 12,
       "won": 10,
       "rate": 0.833,
-      "meanT": 96.3,
-      "meanTWon": 77.7,
-      "lost": 4.5
+      "meanT": 94.9,
+      "meanTWon": 77.9,
+      "lost": 4.4
      },
      {
       "reached": 10,
-      "won": 7,
-      "rate": 0.7,
-      "meanT": 105.9,
-      "meanTWon": 79.6,
-      "lost": 11.4
+      "won": 8,
+      "rate": 0.8,
+      "meanT": 91.3,
+      "meanTWon": 77.4,
+      "lost": 6.4
      }
     ],
     "cards": {
      "plate": 12,
-     "charge": 9,
-     "chain": 11,
+     "charge": 10,
+     "chain": 12,
      "salvage": 7,
      "twin": 7,
-     "hull": 3
+     "hull": 4
     },
     "parts": {
      "laser": 1.133,
-     "hull": 0.8,
-     "field": 1.333,
+     "hull": 0.867,
+     "field": 1.4,
      "ai": 0
     },
-    "merged": 72.6,
-    "elites": 9.467,
-    "built": 24.8,
+    "merged": 74.7,
+    "elites": 10.467,
+    "built": 24,
     "bugs": 0,
-    "ms": 2826.7
+    "ms": 2624.4
    },
    "smart/heat3": {
     "n": 15,
-    "wins": 2,
-    "winRate": 0.133,
+    "wins": 1,
+    "winRate": 0.067,
     "ci": [
-     0.037,
-     0.379
+     0.012,
+     0.298
     ],
-    "meanWinTime": 505,
-    "meanRunTime": 382.1,
+    "meanWinTime": 657,
+    "meanRunTime": 385.8,
     "jump": 3.7,
     "fights": [
      {
@@ -1195,25 +1263,25 @@
       "reached": 12,
       "won": 11,
       "rate": 0.917,
-      "meanT": 74.8,
-      "meanTWon": 64.4,
+      "meanT": 78.2,
+      "meanTWon": 64.2,
       "lost": 2.3
      },
      {
       "reached": 11,
       "won": 9,
       "rate": 0.818,
-      "meanT": 91.5,
-      "meanTWon": 78.9,
-      "lost": 4.6
+      "meanT": 88.4,
+      "meanTWon": 77.4,
+      "lost": 5.2
      },
      {
       "reached": 9,
       "won": 6,
       "rate": 0.667,
-      "meanT": 105.9,
-      "meanTWon": 87.2,
-      "lost": 12
+      "meanT": 101.7,
+      "meanTWon": 77.8,
+      "lost": 13.4
      }
     ],
     "cards": {
@@ -1225,28 +1293,28 @@
      "hull": 3
     },
     "parts": {
-     "laser": 0.933,
-     "hull": 0.867,
+     "laser": 1,
+     "hull": 0.733,
      "field": 1.2,
      "ai": 0
     },
-    "merged": 63.5,
-    "elites": 8.467,
-    "built": 23.8,
+    "merged": 67.5,
+    "elites": 10.2,
+    "built": 25,
     "bugs": 0,
-    "ms": 2448.2
+    "ms": 2097.7
    },
    "smart/scarce": {
     "n": 15,
-    "wins": 1,
-    "winRate": 0.067,
+    "wins": 3,
+    "winRate": 0.2,
     "ci": [
-     0.012,
-     0.298
+     0.07,
+     0.452
     ],
-    "meanWinTime": 634,
-    "meanRunTime": 398.1,
-    "jump": 2.8,
+    "meanWinTime": 596,
+    "meanRunTime": 389.3,
+    "jump": 3.1,
     "fights": [
      {
       "reached": 15,
@@ -1260,46 +1328,46 @@
       "reached": 9,
       "won": 9,
       "rate": 1,
-      "meanT": 78.3,
-      "meanTWon": 78.3,
+      "meanT": 79.2,
+      "meanTWon": 79.2,
       "lost": 0.9
      },
      {
       "reached": 9,
       "won": 8,
       "rate": 0.889,
-      "meanT": 101.1,
-      "meanTWon": 88.5,
-      "lost": 3.4
+      "meanT": 98,
+      "meanTWon": 85,
+      "lost": 3.2
      },
      {
       "reached": 8,
-      "won": 5,
-      "rate": 0.625,
-      "meanT": 135.6,
-      "meanTWon": 94.6,
-      "lost": 14.6
+      "won": 6,
+      "rate": 0.75,
+      "meanT": 90.6,
+      "meanTWon": 84.7,
+      "lost": 6.6
      }
     ],
     "cards": {
      "plate": 8,
-     "charge": 7,
+     "charge": 8,
      "chain": 9,
      "salvage": 5,
-     "twin": 4,
-     "hull": 2
+     "twin": 5,
+     "hull": 3
     },
     "parts": {
-     "laser": 0.733,
+     "laser": 0.8,
      "hull": 0.733,
-     "field": 0.867,
+     "field": 1,
      "ai": 0
     },
-    "merged": 51.2,
-    "elites": 7.533,
-    "built": 23.3,
+    "merged": 50.6,
+    "elites": 7.933,
+    "built": 21.7,
     "bugs": 0,
-    "ms": 2242.9
+    "ms": 2061.7
    },
    "smart/nestRoad": {
     "n": 15,
@@ -1333,17 +1401,17 @@
       "reached": 8,
       "won": 4,
       "rate": 0.5,
-      "meanT": 109.6,
+      "meanT": 112.6,
       "meanTWon": 73.5,
-      "lost": 10
+      "lost": 10.1
      },
      {
       "reached": 4,
       "won": 3,
       "rate": 0.75,
-      "meanT": 124.3,
+      "meanT": 118,
       "meanTWon": 105.7,
-      "lost": 16
+      "lost": 15
      }
     ],
     "cards": {
@@ -1360,23 +1428,23 @@
      "field": 0.733,
      "ai": 0
     },
-    "merged": 44.8,
-    "elites": 5.667,
-    "built": 23.5,
+    "merged": 44.3,
+    "elites": 5.6,
+    "built": 23.3,
     "bugs": 0,
-    "ms": 1889.2
+    "ms": 1566.3
    },
    "boost/rich": {
     "n": 15,
-    "wins": 12,
-    "winRate": 0.8,
+    "wins": 11,
+    "winRate": 0.733,
     "ci": [
-     0.548,
-     0.93
+     0.48,
+     0.891
     ],
-    "meanWinTime": 558.8,
-    "meanRunTime": 503.5,
-    "jump": 6.2,
+    "meanWinTime": 558.5,
+    "meanRunTime": 499.5,
+    "jump": 6.1,
     "fights": [
      {
       "reached": 15,
@@ -1390,25 +1458,25 @@
       "reached": 14,
       "won": 14,
       "rate": 1,
-      "meanT": 59.1,
-      "meanTWon": 59.1,
+      "meanT": 59,
+      "meanTWon": 59,
       "lost": 1.6
      },
      {
       "reached": 14,
       "won": 13,
       "rate": 0.929,
-      "meanT": 85.1,
-      "meanTWon": 79.2,
-      "lost": 6.2
+      "meanT": 85.6,
+      "meanTWon": 78.8,
+      "lost": 7.1
      },
      {
       "reached": 13,
       "won": 12,
       "rate": 0.923,
-      "meanT": 95.5,
-      "meanTWon": 94.3,
-      "lost": 7.7
+      "meanT": 97.9,
+      "meanTWon": 94.5,
+      "lost": 9.7
      }
     ],
     "cards": {
@@ -1418,32 +1486,32 @@
      "charge": 13,
      "chain": 14,
      "salvage": 12,
-     "twin": 12,
+     "twin": 11,
      "hull": 6
     },
     "parts": {
-     "laser": 1.467,
-     "hull": 1.333,
-     "field": 2,
+     "laser": 1.533,
+     "hull": 1.2,
+     "field": 1.933,
      "ai": 0
     },
-    "merged": 81.1,
-    "elites": 23.467,
-    "built": 27,
+    "merged": 80.3,
+    "elites": 22.4,
+    "built": 27.4,
     "bugs": 0,
-    "ms": 8823.7
+    "ms": 6965.2
    },
    "boost/veteran": {
     "n": 15,
-    "wins": 10,
-    "winRate": 0.667,
+    "wins": 9,
+    "winRate": 0.6,
     "ci": [
-     0.417,
-     0.848
+     0.357,
+     0.802
     ],
-    "meanWinTime": 576.6,
-    "meanRunTime": 491.1,
-    "jump": 5.8,
+    "meanWinTime": 555.2,
+    "meanRunTime": 472,
+    "jump": 5.7,
     "fights": [
      {
       "reached": 15,
@@ -1457,25 +1525,25 @@
       "reached": 15,
       "won": 15,
       "rate": 1,
-      "meanT": 65.7,
-      "meanTWon": 65.7,
-      "lost": 1.3
+      "meanT": 65.6,
+      "meanTWon": 65.6,
+      "lost": 1.2
      },
      {
       "reached": 15,
       "won": 12,
       "rate": 0.8,
-      "meanT": 106.8,
-      "meanTWon": 88.5,
-      "lost": 9.1
+      "meanT": 108.1,
+      "meanTWon": 85.8,
+      "lost": 10.1
      },
      {
       "reached": 12,
       "won": 10,
       "rate": 0.833,
-      "meanT": 110.2,
-      "meanTWon": 95.9,
-      "lost": 12.9
+      "meanT": 104.1,
+      "meanTWon": 93.1,
+      "lost": 11.5
      }
     ],
     "cards": {
@@ -1484,20 +1552,20 @@
      "chain": 15,
      "salvage": 13,
      "twin": 11,
-     "hull": 10,
+     "hull": 9,
      "miner": 5
     },
     "parts": {
      "laser": 1.467,
-     "hull": 1.133,
+     "hull": 1.067,
      "field": 1.867,
      "ai": 0
     },
-    "merged": 69,
-    "elites": 17.667,
-    "built": 22.1,
+    "merged": 67.1,
+    "elites": 17.267,
+    "built": 21.4,
     "bugs": 0,
-    "ms": 5674.1
+    "ms": 4420.3
    },
    "boost/heat1": {
     "n": 15,
@@ -1507,9 +1575,9 @@
      0.152,
      0.583
     ],
-    "meanWinTime": 665.6,
-    "meanRunTime": 454.7,
-    "jump": 3.5,
+    "meanWinTime": 667,
+    "meanRunTime": 454.5,
+    "jump": 3.7,
     "fights": [
      {
       "reached": 15,
@@ -1521,49 +1589,49 @@
      },
      {
       "reached": 13,
-      "won": 8,
-      "rate": 0.615,
-      "meanT": 131.2,
-      "meanTWon": 72.3,
-      "lost": 8.4
+      "won": 9,
+      "rate": 0.692,
+      "meanT": 119.8,
+      "meanTWon": 75,
+      "lost": 7.5
      },
      {
-      "reached": 8,
-      "won": 6,
-      "rate": 0.75,
-      "meanT": 112.3,
-      "meanTWon": 94,
-      "lost": 10.9
+      "reached": 9,
+      "won": 7,
+      "rate": 0.778,
+      "meanT": 111.4,
+      "meanTWon": 96.1,
+      "lost": 10.7
      },
      {
-      "reached": 6,
+      "reached": 7,
       "won": 6,
-      "rate": 1,
-      "meanT": 125.7,
-      "meanTWon": 125.7,
-      "lost": 10.3
+      "rate": 0.857,
+      "meanT": 104.9,
+      "meanTWon": 100.8,
+      "lost": 10.4
      }
     ],
     "cards": {
-     "plate": 9,
-     "charge": 7,
+     "plate": 10,
+     "charge": 8,
      "chain": 10,
      "salvage": 6,
-     "twin": 5,
+     "twin": 6,
      "hull": 2,
      "miner": 1
     },
     "parts": {
      "laser": 0.733,
-     "hull": 0.467,
+     "hull": 0.667,
      "field": 1.467,
      "ai": 0
     },
-    "merged": 44.5,
-    "elites": 9.333,
-    "built": 24.8,
+    "merged": 45.1,
+    "elites": 9.867,
+    "built": 24,
     "bugs": 0,
-    "ms": 4349.5
+    "ms": 3154.4
    },
    "boost/heat3": {
     "n": 15,
@@ -1573,9 +1641,9 @@
      0.037,
      0.379
     ],
-    "meanWinTime": 612,
-    "meanRunTime": 332.3,
-    "jump": 2.3,
+    "meanWinTime": 660,
+    "meanRunTime": 350.4,
+    "jump": 2.6,
     "fights": [
      {
       "reached": 15,
@@ -1587,47 +1655,48 @@
      },
      {
       "reached": 10,
-      "won": 8,
-      "rate": 0.8,
-      "meanT": 98.9,
-      "meanTWon": 73.3,
-      "lost": 6.1
+      "won": 9,
+      "rate": 0.9,
+      "meanT": 82.3,
+      "meanTWon": 74.1,
+      "lost": 4.1
      },
      {
-      "reached": 8,
-      "won": 4,
-      "rate": 0.5,
-      "meanT": 126.8,
-      "meanTWon": 100.5,
-      "lost": 13.6
+      "reached": 9,
+      "won": 5,
+      "rate": 0.556,
+      "meanT": 126.1,
+      "meanTWon": 100.2,
+      "lost": 13.3
      },
      {
-      "reached": 4,
-      "won": 2,
-      "rate": 0.5,
-      "meanT": 118,
-      "meanTWon": 95.5,
-      "lost": 19
+      "reached": 5,
+      "won": 3,
+      "rate": 0.6,
+      "meanT": 107,
+      "meanTWon": 89.7,
+      "lost": 15.6
      }
     ],
     "cards": {
-     "plate": 8,
+     "plate": 9,
      "charge": 5,
-     "chain": 7,
-     "salvage": 3,
-     "twin": 3
+     "chain": 8,
+     "salvage": 4,
+     "twin": 3,
+     "miner": 1
     },
     "parts": {
-     "laser": 0.6,
-     "hull": 0.267,
-     "field": 0.867,
+     "laser": 0.667,
+     "hull": 0.333,
+     "field": 1,
      "ai": 0
     },
-    "merged": 28.4,
-    "elites": 5.333,
-    "built": 21.1,
+    "merged": 31.5,
+    "elites": 5.533,
+    "built": 22.2,
     "bugs": 0,
-    "ms": 2454.4
+    "ms": 2162.7
    },
    "boost/scarce": {
     "n": 15,
@@ -1638,7 +1707,7 @@
      0.298
     ],
     "meanWinTime": 822,
-    "meanRunTime": 300.5,
+    "meanRunTime": 297.1,
     "jump": 1,
     "fights": [
      {
@@ -1661,37 +1730,37 @@
       "reached": 3,
       "won": 3,
       "rate": 1,
-      "meanT": 140,
-      "meanTWon": 140,
-      "lost": 7.3
+      "meanT": 139.3,
+      "meanTWon": 139.3,
+      "lost": 7
      },
      {
       "reached": 3,
       "won": 1,
       "rate": 0.333,
-      "meanT": 174.3,
+      "meanT": 158,
       "meanTWon": 111,
-      "lost": 31.3
+      "lost": 27.3
      }
     ],
     "cards": {
      "charge": 2,
-     "chain": 2,
+     "chain": 3,
      "plate": 3,
      "salvage": 2,
-     "twin": 2
+     "twin": 1
     },
     "parts": {
      "laser": 0.2,
-     "hull": 0.2,
+     "hull": 0.133,
      "field": 0.333,
      "ai": 0
     },
-    "merged": 18.5,
+    "merged": 18.2,
     "elites": 2.533,
-    "built": 22.8,
+    "built": 22.4,
     "bugs": 0,
-    "ms": 2817.3
+    "ms": 1892.1
    },
    "boost/nestRoad": {
     "n": 15,
@@ -1702,7 +1771,7 @@
      0.52
     ],
     "meanWinTime": 598.3,
-    "meanRunTime": 335.5,
+    "meanRunTime": 332.6,
     "jump": 2.6,
     "fights": [
      {
@@ -1733,9 +1802,9 @@
       "reached": 6,
       "won": 4,
       "rate": 0.667,
-      "meanT": 99,
+      "meanT": 92,
       "meanTWon": 77.8,
-      "lost": 13.7
+      "lost": 11.8
      }
     ],
     "cards": {
@@ -1752,23 +1821,23 @@
      "field": 0.8,
      "ai": 0
     },
-    "merged": 34.3,
-    "elites": 7.867,
-    "built": 21.8,
+    "merged": 33.7,
+    "elites": 7.8,
+    "built": 21.4,
     "bugs": 0,
-    "ms": 3547.5
+    "ms": 2591.5
    },
    "idle/rich": {
     "n": 15,
-    "wins": 7,
-    "winRate": 0.467,
+    "wins": 9,
+    "winRate": 0.6,
     "ci": [
-     0.248,
-     0.699
+     0.357,
+     0.802
     ],
-    "meanWinTime": 617,
-    "meanRunTime": 467.2,
-    "jump": 5,
+    "meanWinTime": 623.7,
+    "meanRunTime": 481.8,
+    "jump": 5.3,
     "fights": [
      {
       "reached": 15,
@@ -1782,25 +1851,25 @@
       "reached": 14,
       "won": 10,
       "rate": 0.714,
-      "meanT": 115.1,
-      "meanTWon": 75.9,
-      "lost": 9.1
+      "meanT": 111.6,
+      "meanTWon": 74.4,
+      "lost": 10
      },
      {
       "reached": 10,
       "won": 9,
       "rate": 0.9,
-      "meanT": 117,
-      "meanTWon": 113.9,
-      "lost": 9.2
+      "meanT": 117.9,
+      "meanTWon": 113.3,
+      "lost": 11.5
      },
      {
       "reached": 9,
-      "won": 7,
-      "rate": 0.778,
-      "meanT": 130.1,
-      "meanTWon": 89.9,
-      "lost": 23.2
+      "won": 9,
+      "rate": 1,
+      "meanT": 128.7,
+      "meanTWon": 128.7,
+      "lost": 8.7
      }
     ],
     "cards": {
@@ -1810,20 +1879,20 @@
      "twin": 11,
      "charge": 7,
      "chain": 8,
-     "plate": 7,
+     "plate": 9,
      "salvage": 1
     },
     "parts": {
-     "laser": 1,
-     "hull": 0.867,
+     "laser": 0.933,
+     "hull": 1,
      "field": 1.467,
      "ai": 0
     },
-    "merged": 59.5,
-    "elites": 14.2,
-    "built": 32,
+    "merged": 62.3,
+    "elites": 16,
+    "built": 32.8,
     "bugs": 0,
-    "ms": 7314.9
+    "ms": 6567.3
    },
    "idle/veteran": {
     "n": 15,
@@ -1833,8 +1902,8 @@
      0.152,
      0.583
     ],
-    "meanWinTime": 538.6,
-    "meanRunTime": 386.7,
+    "meanWinTime": 533.6,
+    "meanRunTime": 383.1,
     "jump": 4.8,
     "fights": [
      {
@@ -1849,25 +1918,25 @@
       "reached": 15,
       "won": 11,
       "rate": 0.733,
-      "meanT": 105,
-      "meanTWon": 65.6,
-      "lost": 8.2
+      "meanT": 99.5,
+      "meanTWon": 65.8,
+      "lost": 7.9
      },
      {
       "reached": 11,
       "won": 8,
       "rate": 0.727,
-      "meanT": 111.2,
-      "meanTWon": 94.1,
-      "lost": 12.8
+      "meanT": 115.2,
+      "meanTWon": 94.9,
+      "lost": 12.2
      },
      {
       "reached": 8,
       "won": 6,
       "rate": 0.75,
-      "meanT": 99.4,
-      "meanTWon": 87.7,
-      "lost": 13.3
+      "meanT": 100,
+      "meanTWon": 87,
+      "lost": 11.9
      }
     ],
     "cards": {
@@ -1881,15 +1950,15 @@
     },
     "parts": {
      "laser": 1,
-     "hull": 0.8,
-     "field": 1.333,
+     "hull": 0.6,
+     "field": 1.467,
      "ai": 0
     },
-    "merged": 46.8,
-    "elites": 11.6,
-    "built": 24.4,
+    "merged": 47.3,
+    "elites": 11.667,
+    "built": 24.6,
     "bugs": 0,
-    "ms": 4188
+    "ms": 3135.1
    },
    "idle/heat1": {
     "n": 15,
@@ -1900,7 +1969,7 @@
      0.204
     ],
     "meanWinTime": null,
-    "meanRunTime": 203.7,
+    "meanRunTime": 209.1,
     "jump": 0.7,
     "fights": [
      {
@@ -1915,17 +1984,17 @@
       "reached": 4,
       "won": 2,
       "rate": 0.5,
-      "meanT": 105,
+      "meanT": 124.3,
       "meanTWon": 118,
-      "lost": 11.8
+      "lost": 13.5
      },
      {
       "reached": 2,
       "won": 0,
       "rate": 0,
-      "meanT": 195,
+      "meanT": 198,
       "meanTWon": null,
-      "lost": 28
+      "lost": 33
      },
      {
       "reached": 0,
@@ -1947,11 +2016,11 @@
      "field": 0.267,
      "ai": 0
     },
-    "merged": 11.8,
-    "elites": 0.667,
-    "built": 19.7,
+    "merged": 12.5,
+    "elites": 0.6,
+    "built": 20.8,
     "bugs": 0,
-    "ms": 1048.5
+    "ms": 877.1
    },
    "idle/heat3": {
     "n": 15,
@@ -1962,7 +2031,7 @@
      0.204
     ],
     "meanWinTime": null,
-    "meanRunTime": 207.8,
+    "meanRunTime": 213.5,
     "jump": 1,
     "fights": [
      {
@@ -1977,15 +2046,15 @@
       "reached": 5,
       "won": 1,
       "rate": 0.2,
-      "meanT": 133.4,
+      "meanT": 148.2,
       "meanTWon": 91,
-      "lost": 18
+      "lost": 18.6
      },
      {
       "reached": 1,
       "won": 0,
       "rate": 0,
-      "meanT": 106,
+      "meanT": 118,
       "meanTWon": null,
       "lost": 29
      },
@@ -2005,15 +2074,15 @@
     },
     "parts": {
      "laser": 0.133,
-     "hull": 0.067,
+     "hull": 0,
      "field": 0.333,
      "ai": 0
     },
-    "merged": 12,
-    "elites": 0.933,
+    "merged": 11.7,
+    "elites": 0.867,
     "built": 19.9,
     "bugs": 0,
-    "ms": 1184.3
+    "ms": 799
    },
    "idle/scarce": {
     "n": 15,
@@ -2024,7 +2093,7 @@
      0.204
     ],
     "meanWinTime": null,
-    "meanRunTime": 220.5,
+    "meanRunTime": 223.7,
     "jump": 0.3,
     "fights": [
      {
@@ -2039,9 +2108,9 @@
       "reached": 3,
       "won": 0,
       "rate": 0,
-      "meanT": 229.3,
+      "meanT": 245.3,
       "meanTWon": null,
-      "lost": 23.3
+      "lost": 25.7
      },
      {
       "reached": 0,
@@ -2072,9 +2141,9 @@
     },
     "merged": 9.3,
     "elites": 0.4,
-    "built": 19.1,
+    "built": 19.5,
     "bugs": 0,
-    "ms": 1176.4
+    "ms": 772.1
    },
    "idle/nestRoad": {
     "n": 15,
@@ -2134,7 +2203,7 @@
     "elites": 0.067,
     "built": 18,
     "bugs": 0,
-    "ms": 792.4
+    "ms": 545.7
    },
    "smart/quick": {
     "n": 30,
@@ -2144,15 +2213,15 @@
      0.246,
      0.577
     ],
-    "meanWinTime": 194.2,
-    "meanRunTime": 251.6,
+    "meanWinTime": 193.8,
+    "meanRunTime": 251.9,
     "jump": 1.9,
     "fights": [
      {
       "reached": 30,
       "won": 27,
       "rate": 0.9,
-      "meanT": 99.2,
+      "meanT": 99.6,
       "meanTWon": 88,
       "lost": 2
      },
@@ -2160,17 +2229,17 @@
       "reached": 27,
       "won": 15,
       "rate": 0.556,
-      "meanT": 125.3,
-      "meanTWon": 61.3,
-      "lost": 9.6
+      "meanT": 125,
+      "meanTWon": 60.7,
+      "lost": 9.7
      },
      {
       "reached": 12,
       "won": 9,
       "rate": 0.75,
-      "meanT": 99.4,
-      "meanTWon": 60.4,
-      "lost": 8.6
+      "meanT": 99.8,
+      "meanTWon": 60.9,
+      "lost": 8.4
      },
      {
       "reached": 0,
@@ -2198,7 +2267,7 @@
     "elites": 4.2,
     "built": 20,
     "bugs": 0,
-    "ms": 1005.2
+    "ms": 694.2
    },
    "boost/quick": {
     "n": 30,
@@ -2208,33 +2277,33 @@
      0.167,
      0.479
     ],
-    "meanWinTime": 264,
-    "meanRunTime": 264.9,
+    "meanWinTime": 246.7,
+    "meanRunTime": 249.7,
     "jump": 1.4,
     "fights": [
      {
       "reached": 30,
-      "won": 20,
-      "rate": 0.667,
-      "meanT": 139.4,
-      "meanTWon": 100,
-      "lost": 6.2
+      "won": 19,
+      "rate": 0.633,
+      "meanT": 138.5,
+      "meanTWon": 95.8,
+      "lost": 6.4
      },
      {
-      "reached": 20,
-      "won": 10,
-      "rate": 0.5,
-      "meanT": 134.3,
-      "meanTWon": 68.3,
-      "lost": 13
-     },
-     {
-      "reached": 10,
+      "reached": 19,
       "won": 9,
-      "rate": 0.9,
-      "meanT": 107.7,
-      "meanTWon": 88.3,
-      "lost": 11.4
+      "rate": 0.474,
+      "meanT": 135,
+      "meanTWon": 62.6,
+      "lost": 13.3
+     },
+     {
+      "reached": 9,
+      "won": 9,
+      "rate": 1,
+      "meanT": 85.3,
+      "meanTWon": 85.3,
+      "lost": 7.8
      },
      {
       "reached": 0,
@@ -2246,59 +2315,59 @@
      }
     ],
     "cards": {
-     "plate": 13,
+     "plate": 12,
      "twin": 3,
-     "salvage": 6,
+     "salvage": 5,
      "charge": 1,
      "chain": 7
     },
     "parts": {
-     "laser": 0.333,
+     "laser": 0.3,
      "hull": 0,
-     "field": 0.667,
+     "field": 0.633,
      "ai": 0
     },
-    "merged": 17.8,
-    "elites": 2.567,
-    "built": 19.4,
+    "merged": 16.7,
+    "elites": 2.4,
+    "built": 18.9,
     "bugs": 0,
-    "ms": 1278.8
+    "ms": 843.8
    },
    "idle/quick": {
     "n": 30,
-    "wins": 1,
-    "winRate": 0.033,
+    "wins": 2,
+    "winRate": 0.067,
     "ci": [
-     0.006,
-     0.167
+     0.018,
+     0.213
     ],
-    "meanWinTime": 197,
-    "meanRunTime": 279.2,
+    "meanWinTime": 239.5,
+    "meanRunTime": 265.9,
     "jump": 0.7,
     "fights": [
      {
       "reached": 30,
       "won": 12,
       "rate": 0.4,
-      "meanT": 172.1,
+      "meanT": 169.4,
       "meanTWon": 120,
-      "lost": 9.9
+      "lost": 9.8
      },
      {
       "reached": 12,
       "won": 6,
       "rate": 0.5,
-      "meanT": 170.3,
-      "meanTWon": 112,
-      "lost": 16.8
+      "meanT": 162.2,
+      "meanTWon": 95.8,
+      "lost": 16
      },
      {
       "reached": 5,
-      "won": 0,
-      "rate": 0,
-      "meanT": 233.8,
-      "meanTWon": null,
-      "lost": 38
+      "won": 1,
+      "rate": 0.2,
+      "meanT": 189.6,
+      "meanTWon": 106,
+      "lost": 31.8
      },
      {
       "reached": 0,
@@ -2321,77 +2390,78 @@
      "field": 0.4,
      "ai": 0
     },
-    "merged": 15.5,
-    "elites": 1.133,
-    "built": 23.8,
+    "merged": 15.1,
+    "elites": 1.233,
+    "built": 23.1,
     "bugs": 0,
-    "ms": 1383
+    "ms": 870.8
    },
    "mixed/standard": {
     "n": 30,
-    "wins": 21,
-    "winRate": 0.7,
+    "wins": 19,
+    "winRate": 0.633,
     "ci": [
-     0.521,
-     0.833
+     0.455,
+     0.781
     ],
-    "meanWinTime": 643.9,
-    "meanRunTime": 556,
-    "jump": 5.4,
+    "meanWinTime": 624.9,
+    "meanRunTime": 533.5,
+    "jump": 5.1,
     "fights": [
      {
       "reached": 30,
       "won": 27,
       "rate": 0.9,
-      "meanT": 142.1,
+      "meanT": 138.7,
       "meanTWon": 132.5,
-      "lost": 4.6
+      "lost": 4.5
      },
      {
       "reached": 27,
-      "won": 25,
-      "rate": 0.926,
-      "meanT": 87,
-      "meanTWon": 78.1,
-      "lost": 3.4
+      "won": 24,
+      "rate": 0.889,
+      "meanT": 92.1,
+      "meanTWon": 77.4,
+      "lost": 4.3
      },
      {
-      "reached": 25,
-      "won": 23,
-      "rate": 0.92,
-      "meanT": 98,
-      "meanTWon": 86.8,
-      "lost": 5.2
+      "reached": 24,
+      "won": 22,
+      "rate": 0.917,
+      "meanT": 98.7,
+      "meanTWon": 87.1,
+      "lost": 5.8
      },
      {
-      "reached": 23,
-      "won": 21,
-      "rate": 0.913,
-      "meanT": 97.7,
-      "meanTWon": 90.3,
-      "lost": 5.7
+      "reached": 22,
+      "won": 20,
+      "rate": 0.909,
+      "meanT": 107,
+      "meanTWon": 96.6,
+      "lost": 7
      }
     ],
     "cards": {
-     "plate": 25,
-     "charge": 23,
+     "plate": 24,
+     "charge": 22,
      "chain": 26,
-     "salvage": 20,
-     "twin": 18,
-     "hull": 12,
-     "miner": 1
+     "salvage": 19,
+     "twin": 14,
+     "hull": 10,
+     "miner": 1,
+     "cache": 1
     },
     "parts": {
-     "laser": 1.2,
-     "hull": 1.067,
-     "field": 1.967,
+     "laser": 1.133,
+     "hull": 0.867,
+     "field": 1.833,
      "ai": 0
     },
-    "merged": 62.6,
-    "elites": 16.467,
-    "built": 23.9,
+    "merged": 59.3,
+    "elites": 15.167,
+    "built": 24.4,
     "bugs": 0,
-    "ms": 5679.5
+    "ms": 4495.2
    },
    "defensive/standard": {
     "n": 30,
@@ -2401,41 +2471,41 @@
      0.332,
      0.668
     ],
-    "meanWinTime": 820.7,
-    "meanRunTime": 592,
+    "meanWinTime": 808.7,
+    "meanRunTime": 585.5,
     "jump": 3.6,
     "fights": [
      {
       "reached": 30,
       "won": 18,
       "rate": 0.6,
-      "meanT": 236.3,
+      "meanT": 233.6,
       "meanTWon": 181.6,
-      "lost": 8.8
+      "lost": 8.7
      },
      {
       "reached": 18,
       "won": 15,
       "rate": 0.833,
-      "meanT": 119.9,
-      "meanTWon": 77.7,
-      "lost": 5.7
+      "meanT": 123.7,
+      "meanTWon": 77.6,
+      "lost": 6.2
      },
      {
       "reached": 15,
       "won": 15,
       "rate": 1,
-      "meanT": 120.1,
-      "meanTWon": 120.1,
-      "lost": 1.2
+      "meanT": 118.7,
+      "meanTWon": 118.7,
+      "lost": 0.9
      },
      {
       "reached": 15,
       "won": 15,
       "rate": 1,
-      "meanT": 131.7,
-      "meanTWon": 131.7,
-      "lost": 1.5
+      "meanT": 131.9,
+      "meanTWon": 131.9,
+      "lost": 1.7
      }
     ],
     "cards": {
@@ -2443,87 +2513,87 @@
      "charge": 16,
      "chain": 16,
      "salvage": 15,
-     "twin": 12,
+     "twin": 11,
      "hull": 7,
      "miner": 1
     },
     "parts": {
-     "laser": 0.533,
+     "laser": 0.467,
      "hull": 1.1,
-     "field": 1.233,
+     "field": 1.2,
      "ai": 0
     },
-    "merged": 37.9,
-    "elites": 10.267,
+    "merged": 37.5,
+    "elites": 10.3,
     "built": 22.2,
     "bugs": 0,
-    "ms": 9021.1
+    "ms": 7827.1
    },
    "aggressive/standard": {
     "n": 30,
-    "wins": 13,
-    "winRate": 0.433,
+    "wins": 14,
+    "winRate": 0.467,
     "ci": [
-     0.274,
-     0.608
+     0.302,
+     0.639
     ],
-    "meanWinTime": 693.3,
-    "meanRunTime": 472.9,
-    "jump": 3.6,
+    "meanWinTime": 658.4,
+    "meanRunTime": 463.7,
+    "jump": 3.8,
     "fights": [
      {
       "reached": 30,
-      "won": 19,
-      "rate": 0.633,
-      "meanT": 154,
-      "meanTWon": 117.6,
-      "lost": 10.6
+      "won": 20,
+      "rate": 0.667,
+      "meanT": 149.3,
+      "meanTWon": 116,
+      "lost": 10.2
      },
      {
-      "reached": 19,
+      "reached": 20,
+      "won": 17,
+      "rate": 0.85,
+      "meanT": 93.5,
+      "meanTWon": 78.1,
+      "lost": 6.2
+     },
+     {
+      "reached": 17,
       "won": 16,
-      "rate": 0.842,
-      "meanT": 93.9,
-      "meanTWon": 79.4,
-      "lost": 6.1
+      "rate": 0.941,
+      "meanT": 107.8,
+      "meanTWon": 100.6,
+      "lost": 7.4
      },
      {
       "reached": 16,
       "won": 15,
       "rate": 0.938,
-      "meanT": 113.6,
-      "meanTWon": 106.3,
-      "lost": 8.3
-     },
-     {
-      "reached": 15,
-      "won": 15,
-      "rate": 1,
-      "meanT": 100.5,
-      "meanTWon": 100.5,
-      "lost": 5.5
+      "meanT": 97.5,
+      "meanTWon": 95.9,
+      "lost": 5.6
      }
     ],
     "cards": {
-     "plate": 17,
-     "twin": 13,
-     "chain": 17,
-     "charge": 15,
+     "plate": 18,
+     "twin": 12,
+     "chain": 18,
+     "charge": 16,
      "hull": 9,
      "salvage": 14,
      "miner": 2
     },
     "parts": {
      "laser": 0,
-     "hull": 0.933,
-     "field": 1.367,
+     "hull": 1,
+     "field": 1.4,
      "ai": 0
     },
-    "merged": 113.7,
-    "elites": 11.7,
-    "built": 55.1,
+    "merged": 112.3,
+    "elites": 12.533,
+    "built": 53.1,
     "bugs": 0,
-    "ms": 4530.8
+    "ms": 3914.8
    },
    "mindIdle/standard": {
     "n": 30,
@@ -2533,8 +2603,8 @@
      0.302,
      0.639
     ],
-    "meanWinTime": 660.2,
-    "meanRunTime": 498.3,
+    "meanWinTime": 672.8,
+    "meanRunTime": 511.6,
     "jump": 4.9,
     "fights": [
      {
@@ -2542,251 +2612,186 @@
       "won": 29,
       "rate": 0.967,
       "meanT": 82,
-      "meanTWon": 78,
-      "lost": 1.9
+      "meanTWon": 78.1,
+      "lost": 2
      },
      {
       "reached": 29,
       "won": 20,
       "rate": 0.69,
-      "meanT": 121.8,
-      "meanTWon": 90,
-      "lost": 7.9
+      "meanT": 129.2,
+      "meanTWon": 93.3,
+      "lost": 8.5
      },
      {
       "reached": 20,
-      "won": 17,
-      "rate": 0.85,
-      "meanT": 126.8,
-      "meanTWon": 113.8,
-      "lost": 7.8
+      "won": 18,
+      "rate": 0.9,
+      "meanT": 127.5,
+      "meanTWon": 120.5,
+      "lost": 5.3
      },
      {
-      "reached": 17,
+      "reached": 18,
       "won": 16,
-      "rate": 0.941,
-      "meanT": 138.5,
-      "meanTWon": 130.9,
-      "lost": 8.9
+      "rate": 0.889,
+      "meanT": 136.4,
+      "meanTWon": 126.1,
+      "lost": 10.5
      }
     ],
     "cards": {
-     "cache": 20,
+     "cache": 21,
      "miner": 21,
-     "twin": 20,
+     "twin": 21,
      "hull": 18,
-     "plate": 7,
+     "plate": 6,
      "charge": 6,
      "chain": 3
     },
     "parts": {
-     "laser": 1,
+     "laser": 0.967,
      "hull": 0.767,
      "field": 1.567,
      "ai": 2
     },
-    "merged": 55.8,
-    "elites": 13.6,
-    "built": 26.3,
+    "merged": 57.8,
+    "elites": 14.233,
+    "built": 26.7,
     "bugs": 0,
-    "ms": 5594.7
+    "ms": 4965.4
    },
    "pirate/standard": {
     "n": 30,
-    "wins": 10,
-    "winRate": 0.333,
+    "wins": 9,
+    "winRate": 0.3,
     "ci": [
-     0.192,
-     0.512
+     0.167,
+     0.479
     ],
-    "meanWinTime": 588.5,
-    "meanRunTime": 502.7,
-    "jump": 5.3,
+    "meanWinTime": 583.8,
+    "meanRunTime": 499.4,
+    "jump": 5.1,
     "fights": [
      {
       "reached": 30,
       "won": 29,
       "rate": 0.967,
-      "meanT": 113.9,
-      "meanTWon": 110.2,
-      "lost": 7.3
+      "meanT": 115.3,
+      "meanTWon": 111.6,
+      "lost": 7.5
      },
      {
       "reached": 29,
       "won": 27,
       "rate": 0.931,
-      "meanT": 59.3,
-      "meanTWon": 54.6,
-      "lost": 7.2
+      "meanT": 61.2,
+      "meanTWon": 52.3,
+      "lost": 7.3
      },
      {
       "reached": 27,
-      "won": 25,
-      "rate": 0.926,
-      "meanT": 78.3,
-      "meanTWon": 72.9,
-      "lost": 10
+      "won": 24,
+      "rate": 0.889,
+      "meanT": 82.1,
+      "meanTWon": 72.6,
+      "lost": 10.8
      },
      {
-      "reached": 25,
-      "won": 23,
-      "rate": 0.92,
-      "meanT": 82.8,
-      "meanTWon": 77.7,
-      "lost": 12.8
+      "reached": 24,
+      "won": 21,
+      "rate": 0.875,
+      "meanT": 86.4,
+      "meanTWon": 73.4,
+      "lost": 14.8
      }
     ],
     "cards": {
-     "plate": 27,
-     "charge": 24,
-     "chain": 28,
-     "salvage": 21,
+     "plate": 26,
+     "charge": 23,
+     "chain": 29,
+     "salvage": 20,
      "twin": 15,
      "hull": 14,
      "miner": 1
     },
     "parts": {
-     "laser": 1.533,
-     "hull": 1.733,
+     "laser": 1.467,
+     "hull": 1.667,
      "field": 0,
      "ai": 0
     },
-    "merged": 87,
-    "elites": 13.3,
-    "built": 32.9,
+    "merged": 84.6,
+    "elites": 13.333,
+    "built": 32.7,
     "bugs": 0,
-    "ms": 2831.8
+    "ms": 2375.1
    },
    "miner/standard": {
     "n": 30,
-    "wins": 17,
-    "winRate": 0.567,
+    "wins": 16,
+    "winRate": 0.533,
     "ci": [
-     0.392,
-     0.726
+     0.361,
+     0.698
     ],
-    "meanWinTime": 688.5,
-    "meanRunTime": 521.4,
-    "jump": 4.1,
+    "meanWinTime": 677.9,
+    "meanRunTime": 505.9,
+    "jump": 4,
     "fights": [
      {
       "reached": 30,
       "won": 19,
       "rate": 0.633,
-      "meanT": 193.9,
+      "meanT": 191.3,
       "meanTWon": 141.8,
-      "lost": 7.3
+      "lost": 7.2
      },
      {
       "reached": 19,
       "won": 18,
       "rate": 0.947,
-      "meanT": 80.8,
-      "meanTWon": 72.1,
-      "lost": 2
+      "meanT": 80,
+      "meanTWon": 71.3,
+      "lost": 1.6
      },
      {
       "reached": 18,
       "won": 17,
       "rate": 0.944,
-      "meanT": 98.2,
-      "meanTWon": 90.9,
-      "lost": 2.9
+      "meanT": 98.9,
+      "meanTWon": 91.7,
+      "lost": 3.3
      },
      {
       "reached": 17,
-      "won": 17,
-      "rate": 1,
-      "meanT": 101.6,
-      "meanTWon": 101.6,
-      "lost": 1.4
+      "won": 16,
+      "rate": 0.941,
+      "meanT": 103.1,
+      "meanTWon": 96.8,
+      "lost": 3.2
      }
     ],
     "cards": {
      "chain": 19,
      "plate": 18,
-     "salvage": 17,
+     "salvage": 16,
      "charge": 17,
-     "twin": 14,
-     "hull": 10,
+     "twin": 13,
+     "hull": 9,
      "miner": 1
     },
     "parts": {
-     "laser": 1.167,
-     "hull": 1.2,
-     "field": 1.033,
+     "laser": 1.133,
+     "hull": 1.167,
+     "field": 1,
      "ai": 0
     },
-    "merged": 44.9,
-    "elites": 13.067,
-    "built": 22.5,
+    "merged": 44,
+    "elites": 12.6,
+    "built": 22.4,
     "bugs": 0,
-    "ms": 6046.7
-   },
-   "crafter/standard": {
-    "n": 30,
-    "wins": 11,
-    "winRate": 0.367,
-    "ci": [
-     0.219,
-     0.545
-    ],
-    "meanWinTime": 639.5,
-    "meanRunTime": 562.8,
-    "jump": 4.2,
-    "fights": [
-     {
-      "reached": 30,
-      "won": 29,
-      "rate": 0.967,
-      "meanT": 132.3,
-      "meanTWon": 128.4,
-      "lost": 4.6
-     },
-     {
-      "reached": 29,
-      "won": 21,
-      "rate": 0.724,
-      "meanT": 144.3,
-      "meanTWon": 86.7,
-      "lost": 12.9
-     },
-     {
-      "reached": 21,
-      "won": 16,
-      "rate": 0.762,
-      "meanT": 147.2,
-      "meanTWon": 92,
-      "lost": 16.7
-     },
-     {
-      "reached": 16,
-      "won": 13,
-      "rate": 0.813,
-      "meanT": 127.5,
-      "meanTWon": 93.5,
-      "lost": 16.1
-     }
-    ],
-    "cards": {
-     "plate": 19,
-     "charge": 17,
-     "chain": 27,
-     "twin": 12,
-     "hull": 9,
-     "salvage": 13
-    },
-    "parts": {
-     "laser": 1.1,
-     "hull": 1.567,
-     "field": 1.033,
-     "ai": 0
-    },
-    "merged": 56.9,
-    "elites": 9.033,
-    "built": 27,
-    "bugs": 0,
-    "ms": 3655.6
+    "ms": 5217.5
    }
   },
   "bugs": []

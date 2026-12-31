@@ -11,13 +11,14 @@
 <link rel="stylesheet" href="css/command-bar.css">
 <link rel="stylesheet" href="css/overlays.css">
 <link rel="stylesheet" href="css/planets-factions.css">
+<link rel="stylesheet" href="css/events-bounties.css">
 </head>
 <body data-mode="title">
 <div id="stage"><canvas id="screen"></canvas></div>
 <div id="scan"></div>
 
 <div class="hud" id="top">
-  <div class="panel" id="objective"><div id="obj-name">Objective</div><div id="obj-text"></div><ul id="obj-list"></ul>
+  <div class="panel" id="objective"><div id="obj-name">Objective</div><div id="obj-text"></div><div id="bty"></div><ul id="obj-list"></ul>
     <div class="hull"><span>Mothership</span><div class="bar"><i id="mother-bar"></i></div><b id="mother-n"></b></div></div>
   <div id="corebox"><div id="core-label">Hive outpost</div><div class="bar"><i id="core-bar"></i></div><div id="wave"></div></div>
   <div class="panel" id="res">
@@ -113,6 +114,7 @@
     <div class="sub" id="map-sub">Galaxy map</div><h2 id="map-title">Choose the next sector</h2>
     <div id="pressure"><span class="lbl">Hive pressure</span><div class="bar"><i id="pressure-bar"></i></div><span id="pressure-n">0 %</span></div>
     <div id="map"></div>
+    <div id="map-next" hidden></div>
     <div id="map-note" class="note">Follow a route from left to right. Fights give cards and outposts; trade posts, repair docks and events do not fight. Your fleet and cards come with you.</div>
     <div id="net-line"></div><div id="net"></div>
     <div id="map-cards" class="chips"></div>
@@ -121,6 +123,7 @@
 <div class="screen" data-screen="event" hidden>
   <div class="panel card-main">
     <div class="sub" id="ev-sub">Event</div><h2 id="ev-title"></h2>
+    <img id="ev-art" class="ev-art" alt="">
     <p id="ev-text"></p>
     <div id="ev-choices"></div>
     <div id="ev-have"></div>
@@ -128,7 +131,7 @@
 </div>
 <div class="screen" data-screen="hangar" hidden>
   <div class="panel card-main wide hangar">
-    <div class="hg-head"><div><div class="sub" id="hg-sub">Sector clear</div><h2>Hangar</h2></div><div class="stats" id="hg-stats"></div></div>
+    <div class="hg-head"><div><div class="sub" id="hg-sub">Sector clear</div><h2>Hangar</h2><div id="hg-bounty" hidden></div></div><div class="stats" id="hg-stats"></div></div>
     <div class="hg-steps" id="hg-steps"><button data-hgstep="1"><i>1</i>Fleet</button><button data-hgstep="2"><i>2</i>Parts</button><button data-hgstep="3"><i>3</i>Card</button></div>
     <div class="hg-grid">
       <section class="sec"><div class="sec-t"><i>1</i>Your fighters</div>

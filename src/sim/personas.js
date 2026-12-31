@@ -125,7 +125,10 @@ function mapPlan(run, m, route) {
   chooseNode(run, n.id);
 }
 // events: 'first' takes the first choice you can pay; otherwise the choice with the best value (ore 1, fighter 25, Mk II 60, crystal 60, card 100, a tougher hive costs 400 per share)
-const fxValue = (fx) => (fx.ore || 0) + 25 * (fx.fighter || 0) + 60 * (fx.heavy || 0) + 60 * (fx.crystal || 0) + (fx.card ? 100 : 0) - 400 * ((fx.next || {}).hiveHp || 0);
+// (PER-321: Mk III 120, a free part level 80, a card given up -100, a tier step of the next hive -300 per step, next-sector modifiers 30)
+const fxValue = (fx) => { const nx = fx.next || {};
+  return (fx.ore || 0) + 25 * (fx.fighter || 0) + 60 * (fx.heavy || 0) + 120 * (fx.elite || 0) + 60 * (fx.crystal || 0) + (fx.card ? 100 : 0) + (fx.part ? 80 : 0) - 100 * (fx.cardLose || 0)
+    - 400 * (nx.hiveHp || 0) - 300 * (nx.k || 0) + 30 * (nx.mods ? 1 : 0); };
 function eventPlan(run, h) {
   const e = currentEvent(run); let best = -1, bv = -1e9;
   e.choices.forEach((c, i) => { if (!eventCanPay(run, c)) return; const v = h.ev === 'first' ? -i : fxValue(c.fx || {}); if (v > bv) { bv = v; best = i; } });
@@ -170,6 +173,7 @@ export const PERSONAS = {
   'miners-12':    { ablate: 'miner count', note: 'smart with 12 miners first', d: { ...SMART, miners: 12, minersFirst: true }, h: SMART_H, m: ['rich'] },
   'miners-16':    { ablate: 'miner count', note: 'smart with 16 miners first', d: { ...SMART, miners: 16, minersFirst: true }, h: SMART_H, m: ['rich'] },
   eliteRoad:      { note: 'Smart, always takes the elite node when there is one', d: SMART, h: SMART_H, m: ['rich'], route: 'elite' },
+  bountyHunter:   { note: 'Smart, takes every sector bounty at once (PER-321): a tougher hive for an extra reward', d: SMART, h: SMART_H, m: ['rich', 'quiet', 'nest'], bounty: true },
   safeRoad:       { note: 'Smart, avoids elites and fights; prefers trade posts, docks, events and unknown signals', d: SMART, h: SMART_H, m: ['quiet'], route: 'safe' },
   // one persona per mothership (PER-339): each plays its faction's plan; balance rule: each wins 25 to 70 % of full runs, none above 70
   mixed:          { faction: 'prospector', note: 'Prospector: smart, builds the mixed roster (fighters, Longbows, a Dart, a Mender)', d: { ...SMART, mix: true }, h: SMART_H, m: ['rich'], mother: 'prospector' },
@@ -220,6 +224,7 @@ export function playRun(personaId, scenarioId, seed, opts = {}) {
     if (run.phase === 'map') { mapPlan(run, P.m, P.route); continue; }
     if (run.phase === 'hangar') { const before = run.ore; hangarPlan(run, P.h); row.hangarSpent += Math.max(0, before - run.ore); continue; }
     const d = duelSetup(run), s = createDuel(d.level, d.seed, d.opts), bot = planBot(P.d);
+    if (P.bounty) command(s, { type: 'bounty' });
     row.fleetPeak = Math.max(row.fleetPeak, Object.values(run.fleet).reduce((a, n) => a + n, 0));
     let stopped = false;
     while (s.phase === 'play' && s.t < max) {
@@ -234,6 +239,7 @@ export function playRun(personaId, scenarioId, seed, opts = {}) {
     if (opts.onRun) opts.onRun(run);
     if (opts.net === false) run.outposts = [];
   }
+  row.bountiesTried = run.history.filter(h => h.bounty).length; row.bountiesKept = run.history.filter(h => h.bounty && h.kept).length;
   row.stops = run.history.filter(h => h.kind).length; row.won = run.phase === 'won'; row.phase = run.phase; row.jump = run.jump; row.t = Math.round(run.stats.time);
   row.cards = run.cards.length; row.cardIds = run.cards.slice(); row.ship = { ...run.ship }; row.fleetEnd = { ...run.fleet }; row.merged = run.stats.merged;
   row.outposts = (run.outposts || []).length; row.runHash = runHash(run);

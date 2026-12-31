@@ -1,0 +1,30 @@
+/* Event pictures and sector bounties (PER-321): event scene, bounty offer in the duel panel, bounty result in the hangar, next-sector line on the map. */
+.ev-art { display: block; width: 100%; max-width: 480px; aspect-ratio: 160 / 72; margin: 10px 0 4px; image-rendering: pixelated; border: 1px solid var(--line2); background: var(--bg); }
+/* a short landscape phone: picture and story on the left, the choices on the right */
+@media (max-height: 520px) and (min-width: 600px) {
+  [data-screen="event"] .card-main { display: grid; grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr); column-gap: 16px; width: min(960px, 96vw); padding: 10px 16px;
+    grid-template-areas: "sub ch" "ttl ch" "art ch" "txt ch" "have ch"; align-items: start; align-content: start; }
+  [data-screen="event"] #ev-sub { grid-area: sub; } [data-screen="event"] #ev-title { grid-area: ttl; margin: 0; font-size: 22px; }
+  [data-screen="event"] .ev-art { grid-area: art; max-width: 100%; margin: 6px 0 0; } [data-screen="event"] #ev-text { grid-area: txt; font-size: 14px; }
+  [data-screen="event"] #ev-choices { grid-area: ch; align-self: center; } [data-screen="event"] #ev-have { grid-area: have; margin-top: 4px; font-size: 12px; }
+}
+
+#bty:empty { display: none; }
+#bty .bty { margin-top: 7px; padding: 6px 8px; font-size: 12px; line-height: 1.35; display: flex; gap: 8px; align-items: center; border-left: 2px solid var(--gold); background: rgba(255, 216, 74, .07); color: var(--text); }
+#bty .bty b { color: var(--gold); font-weight: 600; }
+#bty .bty.open { border-left-color: var(--cyan); background: rgba(94, 240, 240, .07); } #bty .bty.open b { color: var(--cyan); }
+#bty .bty.kept { border-left-color: #7dffb0; } #bty .bty.kept b { color: #7dffb0; }
+#bty .bty.failed { border-left-color: var(--red); background: rgba(224, 48, 106, .08); } #bty .bty.failed b { color: var(--pink); }
+#bty .bty.next { border-left-color: #9a6aff; background: rgba(154, 106, 255, .08); } #bty .bty.next b { color: #d8c4ff; }
+#bty .bty-take { flex: none; cursor: pointer; pointer-events: auto; font: inherit; font-size: 12px; font-weight: 600; color: var(--bg); background: var(--gold); border: 0; padding: 5px 9px; display: flex; flex-direction: column; align-items: center; gap: 1px; }
+#bty .bty-take small { font-size: 10px; font-weight: 400; opacity: .8; }
+#bty .bty-take kbd { margin-left: 4px; }
+#bty .bty-take:hover { background: #fff6b0; }
+
+#hg-bounty { margin: 4px 0 0; padding: 4px 10px; font-size: 13px; border-left: 3px solid #7dffb0; background: rgba(125, 255, 176, .08); color: var(--text); }
+#hg-bounty.failed { border-left-color: var(--red); background: rgba(224, 48, 106, .08); }
+#map-next { margin: 6px auto 0; padding: 6px 12px; max-width: 760px; font-size: 14px; text-align: center; border-left: 3px solid #9a6aff; background: rgba(154, 106, 255, .1); color: var(--text); }
+#map-next b { color: #d8c4ff; }
+/* the effect line of an event choice stays visible on a phone too (base.css hides .act small on small screens) */
+.ev-choice small { display: block !important; font-size: 13px; line-height: 1.3; }
+@media (max-width: 600px), (max-height: 520px) { .ev-choice { padding: 8px 12px; margin-top: 8px; } .ev-choice b { font-size: 17px; } #ev-text { font-size: 16px; margin: 6px 0 4px; } }
