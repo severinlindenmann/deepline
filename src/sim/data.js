@@ -13,6 +13,7 @@ export const UNITS = {
   // hive side
   core:      { hp: 950, speed: 0,  radius: 20, range: 0, spawnEvery: 5.5 },
   spine:     { hp: 200, speed: 0,  radius: 7,  range: 72, dmg: 5,  rate: 0.7 },
+  mortar:    { hp: 90,  speed: 0,  radius: 7,  range: 150, dmg: 10, rate: 2.2 },   // artillery spine (PER-319): outranges every ship but the mothership
   drone:     { hp: 12,  speed: 72, radius: 3,  range: 30, dmg: 3,  rate: 0.5, cost: 12 },
   harvester: { hp: 34,  speed: 34, radius: 5,  cargo: 8, mineTime: 2.0 },
 };
@@ -32,7 +33,7 @@ export const COMBAT = {
   recallSpeed: 1.3,    // recalled miners fly home this much faster
   aimTime: 0.35,       // a ship turns its nose to what it shoots for this long
   // target choice: lower is first. Drones in a swarm hurt now, the core can wait.
-  priority: { drone: 0, harvester: 10, spine: 24, core: 70 },
+  priority: { drone: 0, harvester: 10, mortar: 18, spine: 24, core: 70 },
 };
 
 // Repair field of the mothership, by level (0 = what every run starts with). Full rate while the miners are recalled (R);
@@ -51,7 +52,7 @@ export const REPAIR_DRONE = { speed: 95, mend: 15, motherMend: 22, reach: 170, m
 // give: x on what the fighters deal to this kind of target. from: x on what they take from this kind of attacker (PER-318: each formation has a moment).
 export const FORMATIONS = {
   wall:  { name: 'Wall',  text: 'Line abreast. Takes 55 % less from spines. Best against spines.',   dmg: 0.95, taken: 1.0, near: 0.75, hold: 0.6, from: { spine: 0.45 }, best: 'spines' },
-  spear: { name: 'Spear', text: 'Arrow head. Hits 15 % harder, 40 % more on the core. Best against the core.',     dmg: 1.15, taken: 1.2, near: 0.55, hold: 0.45, give: { core: 1.4, spine: 1.15 }, best: 'the core' },
+  spear: { name: 'Spear', text: 'Arrow head. Hits 15 % harder, 40 % more on the core, 50 % more on mortars. Best against the core.',     dmg: 1.15, taken: 1.2, near: 0.55, hold: 0.45, give: { core: 1.4, spine: 1.15, mortar: 1.5 }, best: 'the core' },
   ring:  { name: 'Ring',  text: 'Circles the mothership. Takes 20 % less, and 20 % less from drones. Best against swarms.', dmg: 1, taken: 0.8, near: 0.75, hold: 0.6, leash: 100, orbit: 48, give: { drone: 1.2 }, from: { drone: 0.8 }, best: 'swarms' },
 };
 export const FORMATION_KEYS = ['wall', 'spear', 'ring'];
@@ -65,6 +66,28 @@ export const ELITES = [
   { id: 'amber',  name: 'Amber drone',  hp: 2,   dmg: 1.4, shield: 0,  od: 3, bounty: 10 },
   { id: 'violet', name: 'Violet drone', hp: 3.5, dmg: 1.8, shield: 15, od: 6, bounty: 25 },
 ];
+
+// Hive variants (PER-319): drones of a special kind, each with its own answer. hp/dmg/speed are factors of a plain drone.
+//  aegis: a shield that grows back unless hit, so only focus fire (click it) breaks it.   splitter: slow and tough, bursts into mites;
+//  Ring and chain lasers clean up the mites.   raider: hunts miners from the first second; Recall (R) puts them under the mothership's guns.
+export const VARIANTS = {
+  aegis:    { name: 'Aegis drone', hp: 1.3, dmg: 1,   speed: 1,    shield: 20, regen: 11, delay: 1.4, bounty: 18, od: 4, answer: 'focus fire: click it' },
+  splitter: { name: 'Splitter',    hp: 4,   dmg: 0.8, speed: 0.75, split: 3,  bounty: 18, od: 5, answer: 'kill it far out; Ring clears the mites' },
+  mite:     { name: 'Mite',        hp: 0.45, dmg: 0.8, speed: 1.35, bounty: 0, od: 1 },
+  raider:   { name: 'Raider',      hp: 1.6, dmg: 1.6, speed: 1.4,  bounty: 10, od: 4, answer: 'Recall the miners (R)' },
+};
+// Boss (PER-319), Brood Heart in three phases by core health: 1 spines regrow; 2 (below phases[0]) a shield cycle and guards;
+// 3 (below phases[1]) the last stand: no more shield or regrowth, swarms come at once and faster.
+export const BOSS = {
+  phases: [0.66, 0.25],
+  regrowEvery: 50,                               // seconds between one regrown spine and the next
+  shield: { first: 10, every: 28, up: 4, warn: 2.5, taken: 0.25 }, // core takes this share of damage while the shield is up
+  guards: [1, 2],                                // aegis guards summoned when phase 2 and phase 3 begin
+};
+// How much of each new hive move a sector brings (balance knobs, tuned with whole-run sims in PER-319): aegis/splitter scale their share of a swarm, raid its rate.
+export const HIVE_MIX = { aegis: 0.5, splitter: 0.5, raid: 0.5 };
+// Mortars (artillery spines) stand here, in front of the core.
+export const MORTAR_SPOTS = [{ x: 506, y: 142 }, { x: 506, y: 218 }, { x: 470, y: 180 }];
 
 // Mothership parts, upgraded in the hangar with ore. Level 0 is the start. `cost[i]` buys level i+1.
 export const SHIP_PARTS = {
@@ -150,7 +173,7 @@ export const TRAITS = {
 // Difficulty curve (PER-301, docs/balance.md): by jump (0 = first duel ... 3 = boss), the hive's core health, health of its other ships and damage.
 export const CURVE = {
   coreHp:  [950, 7000, 14000, 38000, 60000],
-  hiveHp:  [1, 2.0, 3.4, 4.0, 5.2],
+  hiveHp:  [1, 2.0, 3.0, 3.5, 4.6],   // PER-319: eased from 3.4/4.0/5.2 to pay for the new hive moves
   hiveDmg: [1, 1.05, 1.15, 1.2, 1.35],
   waveStart: [3, 3, 4, 4, 5],        // size of the first swarm
   waveGrow:  [1.3, 1.25, 1.25, 1.25, 1.28], // each swarm is this much bigger than the last
@@ -269,6 +292,11 @@ export function sectorLevel(node, jump, heat = 0) {
   const eliteX = H('elite', (a, v) => a * v, 1); elite.amber *= eliteX; elite.violet *= eliteX;
   if (node.boss) { elite.amber = 0.16; elite.violet = 0.08; }
   hive.elite = elite;
+  // hive variants (PER-319): each arrives in its own sector so the player learns one answer at a time
+  const va = node.boss ? 0.12 : k >= 1.1 ? 0.08 + 0.05 * (k - 1.1) : 0, vs = node.boss ? 0.1 : k >= 1.7 ? 0.06 + 0.04 * (k - 1.7) : 0;
+  if (va || vs) hive.variants = { aegis: +(va * HIVE_MIX.aegis).toFixed(3), splitter: +(vs * HIVE_MIX.splitter).toFixed(3) };
+  if (node.boss) hive.raid = { first: 40, every: Math.round(36 / HIVE_MIX.raid), n: 2 };
+  else if (k >= 0.7 && HIVE_MIX.raid > 0) hive.raid = { first: Math.round(58 - 5 * k), every: Math.round((52 - 6 * (k - 0.7)) / HIVE_MIX.raid), n: k >= 2.2 ? 2 : 1 };
   hive.garrison = Math.round(C('garrison')); hive.defCap = Math.round(C('defCap'));
   const spines = [...base.spines];
   const extra = [{ x: 556, y: 180 }, { x: 520, y: 96 }, { x: 520, y: 264 }, { x: 500, y: 180 }];
@@ -277,6 +305,7 @@ export function sectorLevel(node, jump, heat = 0) {
   return {
     ...base, id: node.id, name: node.name, subtitle: node.boss ? 'Act boss · the hive heart' : `${isElite ? 'Elite sector' : 'Sector'} ${jump} · ${(TRAITS[node.trait] || {}).label || ''}`,
     seed: node.seed, hive, spines, boss: !!node.boss,
+    mortars: MORTAR_SPOTS.slice(0, node.boss || k >= 1.4 ? 1 : 0),
     coreHp: Math.round(C('coreHp') * (node.coreMul ? 1 + (node.coreMul - 1) * Math.min(1, k) : 1)),
     coreShield: k >= 1 ? 0.5 : 1, armor: Math.round(curveAt(ECON.armor, k)) + H('armor', (a, v) => a + v, 0),
     hiveHp: +(C('hiveHp') * (isElite ? ELITE.hiveHp : 1) * H('hiveHp', (a, v) => a * v, 1)).toFixed(2), hiveDmg: +(C('hiveDmg') * H('hiveDmg', (a, v) => a * v, 1)).toFixed(2), hard, heat,

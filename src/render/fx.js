@@ -89,6 +89,11 @@ export function makeFx() {
       case 'overdrive': flash = 0.25; rings.push({ x: 70, y: 180, r: 4, v: 400, life: 0.8, max: 0.8, c: K.cyan2 }); break;
       case 'bounty': texts.push({ x: e.x, y: e.y - 8, s: '+' + e.n, c: e.tier === 2 ? K.violet3 : K.gold2, life: 1.1, max: 1.1 }); burst(e.x, e.y, 10, e.tier === 2 ? [K.white, K.violet3, K.violet2, K.violet1] : GOLD, 45, 0.5, 1, 1); break;
       case 'formation': rings.push({ x: e.x, y: e.y, r: 20, v: 80, life: 0.35, max: 0.35, c: K.gold2 }); break;
+      case 'phase': flash = 0.3; rings.push({ x: e.x, y: e.y, r: 8, v: 220, life: 1.0, max: 1.0, c: K.hive9 }, { x: e.x, y: e.y, r: 4, v: 130, life: 0.9, max: 0.9, c: K.gold2 }); break;
+      case 'shield': rings.push({ x: e.x, y: e.y, r: 10, v: e.on ? 90 : 60, life: 0.5, max: 0.5, c: e.on ? K.cyan3 : K.hive9 }); break;
+      case 'regrow': burst(e.x, e.y, 14, PINK, 40, 0.6, 1, 1); rings.push({ x: e.x, y: e.y, r: 3, v: 50, life: 0.5, max: 0.5, c: K.hive9 }); break;
+      case 'split': burst(e.x, e.y, 16, [K.acid2, K.acid1, K.acid0], 55, 0.5, 1, 1); break;
+      case 'raid': rings.push({ x: e.x, y: e.y, r: 4, v: 110, life: 0.6, max: 0.6, c: K.fire3 }); break;
       case 'wave': rings.push({ x: e.x, y: e.y, r: 4, v: 90, life: 0.8, max: 0.8, c: K.hive7 }); break;
     }
   }

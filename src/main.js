@@ -1,5 +1,5 @@
 // Game shell: screens, input, HUD, fixed-step loop, and the test hooks (window.__dl).
-import { buildCost, createDuel, step, command, summary, hash, mergeOptions, DT } from './sim/duel.js';
+import { buildCost, createDuel, step, command, summary, hash, mergeOptions, spawnHive, DT } from './sim/duel.js';
 import { TELEGRAPH, UNITS, OVERDRIVE, CARDS, TRAITS, ACT, NODE_TYPES, SHOP, sectorLevel, SHIP_PARTS, AI_WISHES, MARK, FORMATIONS, FORMATION_KEYS, ELITES, OUTPOST, HEAT, MUTATORS, FIELD_UPGRADES } from './sim/data.js';
 import { RANKS, newPilot, migratePilot, rankOf, nextRank, sectorXp, lostXp, addXp, heatAvailable, heatWon, xpFactor } from './sim/pilot.js';
 import { newRun, chooseNode, duelSetup, finishDuel, pickCard, hangarMerge, hangarBuild, hangarMergeOptions, leaveHangar, availableNodes, currentNode, pressure, totalJumps, migrateRun, cleanGhost, ghostFor, hangarUpgrade, partCost, hangarAuto, suggestCard, buyCard, buyCrystal, cardPrice, currentEvent, eventChoose, eventCanPay, answerWish, wishCost, wishAffordable, aiLevel, outpostNet, outpostFlow, setOutpost } from './sim/run.js';
@@ -547,7 +547,8 @@ function hud(force) {
   $('core-bar').style.width = (core ? core.hp / core.maxhp * 100 : 0) + '%';
   const nm = sim.level.name || 'Hive outpost';
   put('obj-name', run ? nm : 'Deepline', 'textContent'); put('mother-n', (mom ? Math.round(mom.hp / mom.maxhp * 100) : 0) + ' %', 'textContent');
-  put('core-label', (m.boss ? `${nm}${m.enraged ? ' · enraged' : ''}` : 'Hive outpost') + (m.spines ? ` · ${m.spines} spine${m.spines > 1 ? 's' : ''} guard the core` : ' · core open'), 'textContent');
+  const bossTag = !m.boss ? '' : m.enraged ? ' · last stand' : m.bossPhase === 2 ? (m.shieldUp > 0 ? ' · phase 2 · SHIELD UP' : ` · phase 2 · shield in ${Math.ceil(m.shieldIn)} s`) : ' · phase 1' + (m.regrowing ? ` · ${m.regrowing} spine${m.regrowing > 1 ? 's' : ''} regrowing` : '');
+  put('core-label', (m.boss ? nm + bossTag : 'Hive outpost') + (m.spines ? ` · ${m.spines} ${m.mortars ? 'guns' : m.spines > 1 ? 'spines' : 'spine'}${m.boss ? '' : ' guard the core'}` : ' · core open'), 'textContent');
   const drones = sim.units.filter(u => u.kind === 'drone' && u.wave).length;
   if (m.waves > ui.waveSeen) {
     ui.waveSeen = m.waves; const am = sim.units.filter(u => u.elite === 1 && u.wave).length, vi = sim.units.filter(u => u.elite === 2 && u.wave).length;
@@ -595,9 +596,18 @@ function syncQueue() {
 }
 function sectorText(m) {
   const L = sim.level;
-  if (L.boss) return m.enraged ? 'The heart is enraged: bigger swarms, faster spawns. Use <b>Overdrive</b> now and finish it.' : 'The hive heart. Break the <b>spines</b>, then the core. At half health it enrages.';
-  return `${(TRAITS[L.trait] || {}).text || ''} Break the <b>spines</b>, then the core.` + (L.hive.elite && (L.hive.elite.amber || L.hive.elite.violet) ? ' <b>Amber</b> and <b>violet</b> drones are elites: tougher, and they pay ore when they fall.' : '');
+  if (L.boss) return m.enraged ? 'Last stand: bigger swarms, faster spawns, no more shield or regrowth. Use <b>Overdrive</b> now and finish it.' : m.bossPhase === 2 ? 'Phase 2: the core raises a <b>shield</b> in cycles (watch the ring and the timer). Click the <b>Aegis guard</b> to focus it; save Overdrive for when the shield is down.' : 'The hive heart. Break the <b>spines</b> and the <b>mortars</b>, then the core. Spines grow back, so press on. Below two thirds it shields; at a quarter it makes its last stand.';
+  return `${(TRAITS[L.trait] || {}).text || ''} Break the <b>spines</b>, then the core.` + (L.hive.elite && (L.hive.elite.amber || L.hive.elite.violet) ? ' <b>Amber</b> and <b>violet</b> drones are elites: tougher, and they pay ore when they fall.' : '')
+    + (L.hive.variants && L.hive.variants.aegis ? ' <b>Grey Aegis</b>: shield regrows, click it to focus.' : '') + (L.hive.variants && L.hive.variants.splitter ? ' <b>Green Splitters</b> burst: use Ring.' : '')
+    + (L.hive.raid ? ' <b>Raiders</b> hunt miners: Recall (R).' : '') + (L.mortars && L.mortars.length ? ' <b>Mortars</b> outrange you: use Spear.' : '');
 }
+// Short toasts for the new hive moves (PER-319): what it is and the answer.
+const HINTS = {
+  raid: (e) => `${e.n > 1 ? e.n + ' raiders' : 'A raider'} hunting your miners: Recall them (R) under the mothership's guns`,
+  phase: (e) => e.n === 2 ? 'Phase 2: the heart raises a shield in cycles. Hit the guard and the drones while it is up' : 'Last stand: no more shield, no more regrowth. Overdrive and finish it',
+  shield: (e) => e.on ? 'Core shield up: shots barely hurt it. Clear the guards and drones' : 'Shield down: hit the core now',
+  regrow: () => 'A spine grew back',
+};
 const fmt = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 let toastT = 0;
 function toast(text, kind = '') { const el = $('toast'); el.textContent = text; el.className = 'show ' + kind; toastT = wall + 2.6; }
@@ -634,7 +644,7 @@ function frame(now) {
       if (bot) for (const c of bot(sim)) { const ok = command(sim, c); if (ok && c.type === 'order') ui.orders++; if (ok && c.type === 'overdrive') ui.overdrives++; }
       step(sim);
     }
-    for (const e of sim.events) { fx.onEvent(e, sim); if (mode === 'play') { sfx.onEvent(e); if (e.type === 'ai') toast('AI: ' + e.text); if (e.type === 'rescue') toast('No miners left: the hangar builds one for free'); } }
+    for (const e of sim.events) { fx.onEvent(e, sim); if (mode === 'play') { sfx.onEvent(e); if (e.type === 'ai') toast('AI: ' + e.text); if (e.type === 'rescue') toast('No miners left: the hangar builds one for free'); if (HINTS[e.type]) toast(HINTS[e.type](e), 'warn'); } }
     sim.events.length = 0;
     { const st = fx.takeStop(); if (st && mode === 'play') freeze = Math.max(freeze, st); }
     fx.update(held ? dt * 0.12 : dt); t1 = performance.now();
@@ -685,7 +695,8 @@ async function boot() {
     perf: () => ({ frames: perf.frames, simMs: +(perf.sim / Math.max(1, perf.frames)).toFixed(2), hudMs: +(perf.hud / Math.max(1, perf.frames)).toFixed(2), drawMs: +(perf.draw / Math.max(1, perf.frames)).toFixed(2), avgMs: +(perf.ms / Math.max(1, perf.frames)).toFixed(2), worstMs: +perf.worst.toFixed(1) }),
     runs: () => JSON.parse(kv.get('deepline.runs') || '[]'),
     objective: () => $('obj-text').textContent, damage: (kind, frac) => { for (const u of sim.units) if (u.kind === kind) u.hp = Math.max(1, kind === 'spine' && frac >= 1 ? 0 : u.hp - u.maxhp * frac); sim.units = sim.units.filter(u => u.hp > 0); },
-    units: () => sim.units.map(u => ({ id: u.id, kind: u.kind, side: u.side, x: Math.round(u.x), y: Math.round(u.y), hp: Math.round(u.hp), maxhp: u.maxhp, elite: u.elite, lock: u.lock })),
+    spawnHive: (vk, n = 1) => { for (let i = 0; i < n; i++) spawnHive(sim, vk); },
+    units: () => sim.units.map(u => ({ id: u.id, kind: u.kind, v: u.v, side: u.side, x: Math.round(u.x), y: Math.round(u.y), hp: Math.round(u.hp), maxhp: u.maxhp, elite: u.elite, lock: u.lock })),
     rdrones: () => sim.rdrones.map(d => ({ x: Math.round(d.x), y: Math.round(d.y), target: d.target, healing: d.healing })),
   };
 }

@@ -74,7 +74,7 @@ export function drawRoutes(mapEl) {
 export function nodeDetail(t, boss, extra, type = 'fight') {
   if (type === 'unknown') return `Unknown signal. It could be a fight, an event, a trade post, a repair dock or an elite guard.${extra}`;
   if (type === 'shop' || type === 'dock' || type === 'event') return `${NODE_TYPES[type].text}${extra}`;
-  if (boss) return `The hive heart: a core and 4 to 5 spines. It enrages at half health.${extra}`;
+  if (boss) return `The hive heart: a core, spines that grow back and mortars. Three phases: shield and guards below two thirds, last stand at a quarter.${extra}`;
   const f = t.field || {}, cards = t.cards || 3;
   const eliteNote = type === 'elite' ? `<b>Elite guard:</b> harder, bigger salvage. After a win: a rare card.<br>` : '';
   return `${eliteNote}${t.text}<br><span class="dl">Rocks</span> ${f.rocks ?? '?'} &nbsp; <span class="dl">Crystal</span> ${f.crystals ?? '?'}<br><span class="dl">After a win</span> ${cards} cards to choose and an outpost.${extra}`;

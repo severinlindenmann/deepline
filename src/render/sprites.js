@@ -11,13 +11,13 @@ export const PAL = {
   o: K.fire1, y: K.fire3, Y: K.fire4,
   e: K.gold1, E: K.gold2, q: K.ore1, Q: K.ore3, d: K.cyan0,
   v: K.violet0, V: K.violet1, u: K.violet2, U: K.violet3,
-  a: K.hive1, b: K.hive3, r: K.hive5, R: K.hive7, p: K.hive9, P: K.hive10, g: K.acid1,
+  a: K.hive1, b: K.hive3, r: K.hive5, R: K.hive7, p: K.hive9, P: K.hive10, g: K.acid1, m: K.acid0, G: K.acid2,
 };
 const DARKER = { v: 'a', V: 'v', u: 'V', U: 'u', 6: '5', 5: '4', 4: '3', 3: '2', 2: '1', P: 'p', p: 'R', R: 'r', r: 'b', W: 'C', E: 'e' };
 // elite colours: amber is the hive drone in gold and orange (violet has its own bigger map, 'brute')
 const AMBER = { b: 'e', r: 'o', R: 'y', p: 'Y', P: 'W', a: '1' };
 // the outline on the shadow side carries the team: cyan for the fleet, dark pink for the hive (PER-315)
-const TEAM = { mother: K.cyan0, fighter: K.cyan0, heavy: K.cyan0, elite: K.cyan0, miner: K.cyan0, drone: K.hive2, brute: K.hive2, harvester: K.hive2 };
+const TEAM = { mother: K.cyan0, fighter: K.cyan0, heavy: K.cyan0, elite: K.cyan0, miner: K.cyan0, drone: K.hive2, brute: K.hive2, harvester: K.hive2, aegis: K.hive2, splitter: K.hive2, raider: K.hive2, mite: K.hive2, mortar: K.hive2 };
 const GLOW = new Set(['o', 'y', 'Y', 'C', 'W', 'g', 'E']);
 
 // top rows from the top edge to just above the centre, then the centre row.
@@ -48,6 +48,12 @@ const MAPS = {
   miner: { top: ['   qQQq', '  1qQQQq2', ' 12333332  Ee', 'W134455553  E', 'WW2344c555'], mid: 'WWW234455c5', skipMirror: 2 }, // squat box, ore pod, two claws
   drone: { top: ['  r   R', ' brR RpR', 'abrRRRRRRp', 'arRRRRRbggp'], mid: 'rRRrRRRRbggPP' },   // beetle: horns, acid eyes, mandibles
   brute: { top: ['   v     U', '  vVu   UuU', ' avVuU UUUUu', 'avVVuuUUUUUuU', 'gavVVuUUUUUuUU', 'ggavVVuuUUUUUuUu'], mid: 'gggavVVuuUUUUUuUUUu' }, // violet elite beetle: bigger, horned
+  // PER-319 hive variants: armoured grey plates (aegis), a green bloated sac (splitter), a slim orange dart (raider), a tiny green mite, a dome with a long barrel (mortar)
+  aegis: { top: ['  4   5', ' 4556 6554', '34555666655p', '3455666rbggp'], mid: '34555666rRRbggPP' },
+  splitter: { top: ['    mGGm', '   mgGGgm', '  mggGGggmp', ' mgggbggbgmp', 'mgggggggggggmbp', 'bmgggbgggbggggmpp'], mid: 'bmgggbgggbggggbgmppP' },
+  raider: { top: ['       y', ' o  RRRyY', 'ooRRRRRYYY'], mid: 'oRRRRRRRRyYYY' },
+  mite: { top: ['  g', ' mgG'], mid: 'mgggG' },
+  mortar: { top: ['  bbrr', ' abrRRp', 'abrRRRRp', 'abrRRRRRp'], mid: 'abrRRRRRpRRRppPPPP' },
   harvester: { top: ['  bbr', ' abrRR', 'abrRRpR', 'abrrgRpp'], mid: 'abrRgRPpb' },
 };
 

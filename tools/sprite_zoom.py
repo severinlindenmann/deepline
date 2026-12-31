@@ -7,7 +7,7 @@ from playwright.sync_api import sync_playwright
 
 JS = """async (scale) => {
   const m = await import('/src/render/sprites.js'); const sh = await import('/src/render/sheet.js'); const fc = (f) => f ? sh.frameCanvas(f, 1) : null; const K = (await import('/src/render/palette.js')).K;
-  const rows = [['fighter','heavy','elite','miner','mother'], ['drone','brute','harvester','spine','core'], ['boss','boss2']];
+  const rows = [['fighter','heavy','elite','miner','mother'], ['drone','brute','harvester','spine','core'], ['aegis','splitter','raider','mite','mortar'], ['boss','boss2']];
   const items = rows.map(r => r.map(k => { try { return [k, fc(k === 'core' ? m.sprite('core','0') : k === 'boss' || k === 'boss2' ? m.sprite(k,'0') : m.sprite(k,'base'))]; } catch (e) { return [k, null]; } }));
   let W = 0, H = 12;
   const rh = items.map(r => Math.max(...r.map(([k, c]) => c ? c.height : 0)) * scale + 24);
