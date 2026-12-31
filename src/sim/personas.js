@@ -3,7 +3,7 @@
 // A persona never adapts: it plays the same plan in every scenario, so a plan that wins above 70 % everywhere is a dominant strategy.
 import { hypot } from './dmath.js';
 import { createDuel, step, command, summary, mergeOptions, buildCost, isFighter, shipOf, craftBlocked } from './duel.js';
-import { UNITS } from './data.js';
+import { UNITS, TIER } from './data.js';
 import { newRun, duelSetup, finishDuel, availableNodes, chooseNode, hangarUpgrade, hangarMerge, hangarBuild, pickCard, leaveHangar,
   answerWish, wishCost, setOutpost, aiLevel, hangarAuto, buyCard, cardPrice, currentEvent, eventChoose, eventCanPay, autoCraft, autoTrade, cardScore, takeRelic, rerollCards, rerollCost, lockCard, relicOf } from './run.js';
 
@@ -123,7 +123,7 @@ function mapPlan(run, m, route) {
   else if (route === 'price') { const f = a.filter(x => x.type === 'fight' && x.trait !== 'nest'); n = (f.length ? f : a).reduce((b, x) => ((x.price || 0) > (b.price || 0) ? x : b)); } // Guild (PER-342): the best price
   else if (route === 'safe') n = ['shop', 'dock', 'event', 'unknown', 'fight'].map(t => a.find(x => x.type === t)).find(Boolean) || a[0];
   else if (Array.isArray(m)) {
-    const f = run.fleet, power = f.fighter + 2 * f.heavy + 4 * f.elite, by = (t) => a.find(x => x.type === t), fights = a.filter(x => x.type === 'fight');
+    const f = run.fleet, power = Object.entries(f).reduce((a, [k, n]) => a + (n || 0) * (TIER[k] || 0) / 2, 0), by = (t) => a.find(x => x.type === t), fights = a.filter(x => x.type === 'fight');
     if (by('shop') && run.ore >= 150) n = by('shop');
     else if (by('dock') && power < 8) n = by('dock');
     else if (by('elite') && power >= 14) n = by('elite');
@@ -166,6 +166,18 @@ export const PERSONAS = {
   partsFirst:   { note: 'Ore into mothership parts first (laser, hull, field), then fighters', d: SMART, h: { parts: ['laser', 'hull', 'field'], build: true, merge: true, cards: 'best', wish: 'no' }, m: ['rich'] },
   aiChip:       { note: 'Buys the AI chip first, says yes to wishes while ore lasts', d: SMART, h: { parts: ['field', 'laser', 'hull'], ai: 2, build: true, merge: true, cards: 'best', wish: 'smart' }, m: ['rich'] },
   relay:        { note: 'Smart, outposts set to Relay', d: SMART, h: { ...SMART_H, relay: true }, m: ['rich'] },
+  // Merge branches (PER-322): smart, but every Mk II is one branch; the evolutions come from the cards and parts it happens to get.
+  lancer:       { note: 'smart, every merge into a Lancer (long range, pierces armour)', branch: 'lancer', d: SMART, h: SMART_H, m: ['rich'] },
+  bulwark:      { note: 'smart, every merge into a Bulwark (tank, draws fire)', branch: 'bulwark', d: SMART, h: SMART_H, m: ['rich'] },
+  swarmer:      { note: 'smart, every merge into a Swarmer (splits into Mk I)', branch: 'swarmer', d: SMART, h: SMART_H, m: ['rich'] },
+  // Evolutions (PER-322): a branch plus the card or part of one recipe from the start, so every Mk III it makes evolves.
+  evoArc:       { note: 'Lancer with Chain lasers: Arc Lancer', branch: 'lancer', gift: { cards: ['chain'] }, d: SMART, h: SMART_H, m: ['rich'] },
+  evoRail:      { note: 'Lancer with the laser turret upgraded: Rail Lancer', branch: 'lancer', gift: { ship: { laser: 1 } }, d: SMART, h: SMART_H, m: ['rich'] },
+  evoWarden:    { note: 'Bulwark with Reinforced hull: Warden', branch: 'bulwark', gift: { cards: ['hull'] }, d: SMART, h: SMART_H, m: ['rich'] },
+  evoBastion:   { note: 'Bulwark with the repair field at level 3: Bastion', branch: 'bulwark', gift: { ship: { field: 2 } }, d: SMART, h: SMART_H, m: ['rich'] },
+  evoBrood:     { note: 'Swarmer with Twin hangar: Brood Swarmer', branch: 'swarmer', gift: { cards: ['twin'] }, d: SMART, h: SMART_H, m: ['rich'] },
+  evoHornet:    { note: 'Swarmer with Heavy plating: Hornet Queen', branch: 'swarmer', gift: { cards: ['plate'] }, d: SMART, h: SMART_H, m: ['rich'] },
+  // Controls: the same branch and gift with evolutions switched off, so the evolutions plan shows what each evolution adds.
   passive:      { note: 'Does nothing', d: { idle: true }, h: { parts: [], build: false, merge: false, cards: 'first' }, m: 'first' },
   // ablations of smart: remove one decision and see what changes (a decision that changes nothing is not a decision)
   'no-parts':     { ablate: 'mothership parts', note: 'smart without mothership parts', d: SMART, h: { ...SMART_H, parts: [] }, m: ['rich'] },
@@ -200,6 +212,8 @@ export const PERSONAS = {
   mixedOnGuild:   { ablate: 'mothership: the Prospector plan on a Guild', d: { ...SMART, mix: true }, h: SMART_H, m: ['rich'], mother: 'guild' },
   slow:           { ablate: 'reaction speed', note: 'smart decides only every 3 s', d: { ...SMART, think: 3 }, h: SMART_H, m: ['rich'] },
 };
+// Controls (PER-322): the same branch and gift as an evolution persona with evolutions switched off, so the evolutions plan shows what each evolution adds.
+for (const k of ['evoArc', 'evoRail', 'evoWarden', 'evoBastion', 'evoBrood', 'evoHornet']) PERSONAS['no' + k.slice(3)] = { ...PERSONAS[k], noEvo: true, note: 'control: ' + PERSONAS[k].note + ', never evolves' };
 
 // ---------- scenarios: different starting situations ----------
 // fix(run) changes a fresh run. Numbers go through the same mods as cards and wishes (mergeMods), nothing is hard-coded in the sim.
@@ -235,6 +249,9 @@ export function playRun(personaId, scenarioId, seed, opts = {}) {
   // and may return true to end that duel (the balance gate's bug detectors, tools/balance); opts.onRun(run) sees the run after every duel and at its end.
   const P = opts.plan ? { ...PERSONAS[personaId], ...opts.plan } : PERSONAS[personaId], S = SCENARIOS[scenarioId];
   const run = newRun(seed, 1, 0, '', opts.mode || S.mode || 'full', opts.mother || P.mother || 'prospector'); S.fix(run);
+  if (P.branch) run.branch = P.branch; // PER-322: the Mk II branch this persona merges into
+  if (P.noEvo) run.noEvo = true; // a control: Mk III never evolve
+  if (P.gift) { run.cards.push(...(P.gift.cards || [])); Object.assign(run.ship, P.gift.ship || {}); } // starts with a recipe's card or part
   if (opts.fix) opts.fix(run);
   const max = opts.max || 600, row = { persona: personaId, scenario: scenarioId, seed, fights: [], ticks: 0, clicks: 0, spent: 0, hangarSpent: 0, fleetPeak: 0 };
   let guard = 0;
@@ -242,7 +259,8 @@ export function playRun(personaId, scenarioId, seed, opts = {}) {
     if (run.phase === 'event') { row.events = (row.events || 0) + 1; eventPlan(run, P.h); continue; }
     if (run.phase === 'map') { mapPlan(run, P.m, P.route); continue; }
     if (run.phase === 'hangar') { const before = run.ore; hangarPlan(run, P.h); row.hangarSpent += Math.max(0, before - run.ore); continue; }
-    const d = duelSetup(run), s = createDuel(d.level, d.seed, d.opts), bot = planBot(P.d);
+    const d = duelSetup(run); if (run.noEvo) d.opts.evo = {};
+    const s = createDuel(d.level, d.seed, d.opts), bot = planBot(P.d);
     if (P.bounty) command(s, { type: 'bounty' });
     row.fleetPeak = Math.max(row.fleetPeak, Object.values(run.fleet).reduce((a, n) => a + n, 0));
     let stopped = false;

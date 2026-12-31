@@ -5,10 +5,10 @@ import { sin, cos, atan2, hypot } from './dmath.js';
 import { autoThink, AUTO_KEYS } from './auto.js';
 import { aiThink } from './ai.js';
 import { setFormation, setStance, stanceTarget, stanceOf, breakOff } from './stance.js';
-import { UNITS, MERGES, AUTO, OVERDRIVE, LEVELS, WORLD, COMBAT, REPAIR, REPAIR_DRONE, RALLY, FORMATIONS, ELITES, VARIANTS, BOSS, AI, ECON, FIELD_UPGRADES, FIELD_STEP, WAVE_MAX, COMBAT_KINDS, TIER, MOTHERSHIPS, PLUNDER, SMELTER, CONVOY, BOUNTY, WRECKS, MINES, CRAFT, HAUL } from './data.js';
+import { mkOf, branchOf, branchFits, pickMerge, branchStep, wardTaken, branchSplit, arcJumps } from './branch.js';
+import { UNITS, MERGES, AUTO, OVERDRIVE, LEVELS, WORLD, COMBAT, REPAIR, REPAIR_DRONE, RALLY, FORMATIONS, ELITES, VARIANTS, BOSS, AI, ECON, FIELD_UPGRADES, FIELD_STEP, WAVE_MAX, COMBAT_KINDS, TIER, MOTHERSHIPS, PLUNDER, SMELTER, CONVOY, BOUNTY, WRECKS, MINES, CRAFT, HAUL, BRANCHES } from './data.js';
 
 export const DT = 1 / 60;
-const MARK_KINDS = ['fighter', 'heavy', 'elite']; // the merge line (Mk I to III): what Armour plating covers
 const FIGHTERS = COMBAT_KINDS; // every own ship that fights (fighter line and the faction roster, PER-339)
 // The mothership of a duel (PER-339). A duel without one (title demo, tests) is a Prospector.
 export const shipOf = (s) => MOTHERSHIPS[s.mother] || MOTHERSHIPS.prospector;
@@ -32,7 +32,7 @@ export function createDuel(level = 1, seed, opts = {}) {
     player: {
       ore: Math.max(0, L.start.ore + (mods.ore || 0) + (L.startOre || 0)), crystal: L.start.crystal + (opts.crystal || 0) + (mods.crystal || 0), queue: [],
       order: { x: L.mother.x + 70, y: L.mother.y, targetId: 0, mode: 'move' },
-      overdrive: Math.min(OVERDRIVE.max, OVERDRIVE.max * (mods.odStart || 0)), odLeft: 0, odTotal: OVERDRIVE.time * (mods.odTime || 1), recall: false, formation: FORMATIONS[opts.formation] ? opts.formation : 'wall', autoMode: '', auto: { build: false, merge: false, attack: false, recall: false, ...(opts.auto || {}) }, autoNext: 0, manualUntil: 0, autoAttacking: false, // recall: miners stay home in the repair field
+      overdrive: Math.min(OVERDRIVE.max, OVERDRIVE.max * (mods.odStart || 0)), odLeft: 0, odTotal: OVERDRIVE.time * (mods.odTime || 1), recall: false, formation: FORMATIONS[opts.formation] ? opts.formation : 'wall', branch: opts.branch || 'swarmer', autoMode: '', auto: { build: false, merge: false, attack: false, recall: false, ...(opts.auto || {}) }, autoNext: 0, manualUntil: 0, autoAttacking: false, // recall: miners stay home in the repair field
       stats: { built: 0, merged: 0, kills: 0, lost: 0, ore: 0, crystal: 0 },
       ...(M && M.alloy ? { alloy: opts.alloy || 0 } : {}),
       ...(M && M.crane ? { scrap: opts.scrap || 0, craneT: WRECKS.crane } : {}), // Scrapper (PER-341): scrap and the crane's clock
@@ -40,6 +40,7 @@ export function createDuel(level = 1, seed, opts = {}) {
     hive: { ore: L.hive.ore, spawnT: 2, waveT: L.hive.firstWave, waveSize: L.hive.waveStart, waves: 0, enraged: false,
       ...(L.hive.raid ? { raidT: L.hive.raid.first } : {}), ...(L.convoy ? { convoyT: L.convoy.first, convoys: 0 } : {}), ...(L.boss ? { phase: 1, shieldIn: BOSS.shield.first, shieldUp: 0, regrow: [], regrowLast: 0 } : {}) },
   };
+  s.evo = { ...(opts.evo || {}) }; // PER-322: what a Mk III becomes in this run (evoMap in branch.js)
   makeField(s);
   if (mods.wrecks || L.wrecks) s.wrecks = []; // PER-341: wrecks only where something makes or holds them, so other duels keep their fingerprint
   if (L.wrecks) oldWrecks(s, L.wrecks);
@@ -56,7 +57,7 @@ export function createDuel(level = 1, seed, opts = {}) {
   for (let i = 0; i < L.start.miners + (mods.miners || 0); i++) add(s, 'miner', 0, L.mother.x + 18, L.mother.y - 10 + i * 20);
   const roster = [];
   for (const k of FIGHTERS) for (let i = 0; i < (k === 'fighter' ? L.start.fighters + (mods.fighters || 0) : 0) + (fleet[k] || 0) + (k === 'merc' ? opts.hired || 0 : 0); i++) roster.push(k); // PER-342: hired squads
-  roster.forEach((k, i) => add(s, k, 0, L.mother.x + 30 + (i % 4) * 9, L.mother.y - 30 + Math.floor(i / 4) * 10 + (i % 4) * 4));
+  roster.forEach((k, i) => add(s, s.evo[k] || k, 0, L.mother.x + 30 + (i % 4) * 9, L.mother.y - 30 + Math.floor(i / 4) * 10 + (i % 4) * 4));
   // ghost fleet (PER-295): another player's saved fleet guards the hive as a rival
   const gh = opts.ghost; if (gh) { let gi = 0; for (const k of ['fighter', 'heavy', 'elite']) for (let i = 0; i < Math.min(12, gh[k] || 0); i++, gi++) { const g = add(s, k, 1, L.core.x - 40 - (gi % 3) * 10, L.core.y - 40 + gi * 8); g.ghost = true; } }
   for (let i = 0; i < L.hive.harvesters; i++) add(s, 'harvester', 1, L.core.x - 24, L.core.y - 30 + i * 30);
@@ -86,8 +87,8 @@ function oldWrecks(s, W) {
 }
 // A ship that dies leaves a wreck (Scrapper); the oldest goes when there are too many.
 function leaveWreck(s, u) {
-  if (!s.wrecks || !s.mods.wrecks || u.kind === 'mother' || u.kind === 'core' || UNITS[u.kind].life || u.arrived || u.v === 'mite') return;
-  s.wrecks.push({ id: s.nextId++, x: u.x, y: u.y, scrap: WRECKS.scrap[u.kind] || WRECKS.base, until: s.t + WRECKS.life, kind: u.kind, side: u.side });
+  if (!s.wrecks || !s.mods.wrecks || u.kind === 'mother' || u.kind === 'core' || UNITS[u.kind].life || u.arrived || u.v === 'mite' || u.temp) return; // temp: split pieces and Brood ships (PER-322)
+  s.wrecks.push({ id: s.nextId++, x: u.x, y: u.y, scrap: WRECKS.scrap[u.kind] || (u.side === 0 && WRECKS.scrap[['', '', 'heavy', 'elite'][mkOf(u.kind)]]) || WRECKS.base, until: s.t + WRECKS.life, kind: u.kind, side: u.side });
   if (s.wrecks.length > WRECKS.max) s.wrecks.shift();
 }
 // Scrap in (crane, Salvager): counted in the stats.
@@ -101,6 +102,8 @@ function add(s, kind, side, x, y) {
   const u = { id: s.nextId++, kind, side, x, y, vx: 0, vy: 0, hp: d.hp, maxhp: d.hp, shield: d.shield || 0,
     cd: s.rng.range(0, 0.4), target: 0, state: 'seek', cargo: 0, cargoKind: 'ore', rockId: 0, mineT: 0,
     face: side === 0 ? 1 : -1, aimT: 0, lock: 0, elite: 0, fx: 0, fy: 0, flash: 0, wave: false, born: s.t, slot: s.rng.next() * Math.PI * 2 };
+  if (UNITS[kind].spawn) u.spawnT = UNITS[kind].spawn.every; // PER-322: Brood Swarmer
+  if (UNITS[kind].ward) s.wards = true; // a Warden is in the duel: hurt() looks for it
   if (side === 1 && s.level.hiveHp && kind !== 'core') u.hp = u.maxhp = Math.round(u.maxhp * s.level.hiveHp * (s.bounty && s.bounty.on ? 1 + BOUNTY.hiveHp : 1));
   if (side === 0 && FIGHTERS.includes(kind) && s.mods.fighterHp) u.hp = u.maxhp = Math.round(u.maxhp * s.mods.fighterHp);
   if (side === 0 && FIGHTERS.includes(kind) && s.mods.shieldStart) u.shield += s.mods.shieldStart; // Ablative shields (PER-323): soaks the first hits, no refill
@@ -130,7 +133,8 @@ function applyCmd(s, c) {
     P.ore -= cost; P.crystal -= d.crystal || 0; P.queue.push({ kind: c.kind, left: bt, total: bt, ...(n > 1 ? { n } : {}) });
     return true;
   }
-  if (c.type === 'merge') return doMerge(s);
+  if (c.type === 'merge') return doMerge(s, c.branch);
+  if (c.type === 'branch') { if (!BRANCHES[c.branch] || P.branch === c.branch) return false; P.branch = c.branch; return true; } // the Mk II two Mk I merge into
   if (c.type === 'smelt') return smelt(s); // Foundry: ore to alloy
   if (c.type === 'craft') return craft(s, c.id); // Scrapper: scrap press, wreck rebuild (PER-341)
   if (c.type === 'order') {
@@ -268,20 +272,23 @@ function craft(s, id) {
   P.stats.crafted = (P.stats.crafted || 0) + 1;
   return true;
 }
-export function mergeOptions(s) {
-  const out = [];
+// branch (PER-322): a Mk I merge counts only for the chosen branch, or for `branch` when the player picks one with this merge.
+export function mergeOptions(s, branch) {
+  const out = [], br = branch || branchOf(s);
   for (const m of MERGES) {
-    const n = s.units.filter(u => u.side === 0 && u.kind === m.from).length, c = mergeCost(s, m);
+    if (!branchFits(m, br)) continue;
+    const n = s.units.filter(u => u.side === 0 && u.kind === m.from && !u.temp).length, c = mergeCost(s, m); // temp: a Brood Swarmer's ship, never merged
     if (n >= (m.n || 2) && s.player.crystal >= c.crystal && s.player.ore >= alloyOre(s, c.alloy)) out.push(m);
   }
   return out;
 }
 
-function doMerge(s) {
-  const opts = mergeOptions(s);
-  if (!opts.length) return false;
-  const m = opts[opts.length - 1]; // the highest merge that is possible
-  const list = s.units.filter(u => u.side === 0 && u.kind === m.from), k = m.n || 2;
+function doMerge(s, branch) {
+  if (branch && !BRANCHES[branch]) return false;
+  const m = pickMerge(mergeOptions(s, branch), branch); // with a branch: that Mk II now; else the highest merge that is possible
+  if (!m) return false;
+  if (branch) s.player.branch = branch;
+  const list = s.units.filter(u => u.side === 0 && u.kind === m.from && !u.temp), k = m.n || 2;
   // the tightest group of k: each ship with its k-1 nearest, the group with the smallest spread wins
   let best = null, bd = 1e9;
   for (const a of list) {
@@ -293,12 +300,14 @@ function doMerge(s) {
   if (pay.alloy) { const o = alloyOre(s, pay.alloy); s.player.ore -= o; s.player.alloy += o / SMELTER.ore - pay.alloy; }
   s.player.crystal -= pay.crystal;
   const [a, b] = best, cx = best.reduce((t, u) => t + u.x, 0) / k, cy = best.reduce((t, u) => t + u.y, 0) / k;
-  const n = add(s, m.to, 0, cx, cy);
+  const to = s.evo[m.to] || m.to, n = add(s, to, 0, cx, cy);
   n.flash = 0.4; s.player.stats.merged++;
-  ev(s, { type: 'merge', x: n.x, y: n.y, kind: m.to, ax: a.x, ay: a.y, bx: b.x, by: b.y });
+  ev(s, { type: 'merge', x: n.x, y: n.y, kind: to, ax: a.x, ay: a.y, bx: b.x, by: b.y });
+  if (to !== m.to) { (s.player.stats.evolved ||= []).push(to); ev(s, { type: 'evolve', x: n.x, y: n.y, kind: to }); }
   return true;
 }
 
+const BR_API = { add: (...a) => add(...a), ev: (...a) => ev(...a), hurt: (...a) => hurt(...a), dist: (a, b) => dist(a, b) };
 const AUTO_API = { apply: (s, c) => applyCmd(s, { ...c, auto: true }), merge: doMerge, options: mergeOptions, isFighter: (u) => FIGHTERS.includes(u.kind), tier: TIER, ship: shipOf, craftBlocked };
 
 // ---------- one fixed step ----------
@@ -346,6 +355,7 @@ export function step(s) {
     }
   }
   if (s.mines) mines(s);
+  branchStep(s, DT, BR_API); // PER-322: aura ships mend, spawn ships build
   // overdrive
   if (P.odLeft > 0) P.odLeft = Math.max(0, P.odLeft - DT);
   else P.overdrive = Math.min(OVERDRIVE.max, P.overdrive + OVERDRIVE.perSecond * (s.mods.odRate || 1) * DT);
@@ -580,7 +590,7 @@ function fire(s, u, target, od) {
   }
   const a = atan2(target.y - u.y, target.x - u.x), sp = 230;
   s.shots.push({ x: u.x, y: u.y, vx: cos(a) * sp, vy: sin(a) * sp, dmg, side: u.side,
-    life: d.range / sp * 1.4, kind: u.kind, chain: (d.chain || 0) + (mine && m.chain ? m.chain : 0) + (mine && fm === 'spear' && m.spearChain ? m.spearChain : 0) });
+    life: d.range / sp * 1.4, kind: u.kind, chain: (d.chain || 0) + (mine && m.chain ? m.chain : 0) + (mine && fm === 'spear' && m.spearChain ? m.spearChain : 0), ...(d.arc ? { arc: d.arc } : {}) });
   ev(s, { type: 'shot', x: u.x, y: u.y, kind: u.kind, side: u.side });
 }
 
@@ -880,10 +890,11 @@ function hurt(s, u, dmg, fromSide, fromKind) {
   if (u.side === 0 && u.kind === 'mother' && s.mods.lastStand && u.hp < u.maxhp / 3) dmg *= s.mods.lastStand; // Last stand (PER-323)
   // armour (PER-339, the counter triangle): flat damage off every hit, at least 1 stays; artillery (pierce) ignores it
   if (u.side === 0 && FIGHTERS.includes(u.kind) && s.mods.taken) dmg *= s.mods.taken; // Overclock: ships take more damage (PER-341)
-  const armor = (UNITS[u.kind].armor || 0) + (u.elite ? ELITES[u.elite].armor || 0 : 0) + (u.side === 0 && s.mods.plating && MARK_KINDS.includes(u.kind) ? s.mods.plating : 0); // Armour plating (PER-341)
+  const armor = (UNITS[u.kind].armor || 0) + (u.elite ? ELITES[u.elite].armor || 0 : 0) + (u.side === 0 && s.mods.plating && mkOf(u.kind) ? s.mods.plating : 0); // Armour plating (PER-341)
   if (armor && !(UNITS[fromKind] && UNITS[fromKind].pierce)) dmg = Math.max(1, dmg - armor);
   // Bulwark dome: soaks what hits the mothership while it holds
   if (u.kind === 'mother' && u.side === 0 && s.player.domeMax) { s.player.domeHit = s.t; if (s.player.dome > 0) { const k = Math.min(s.player.dome, dmg); s.player.dome -= k; dmg -= k; if (s.player.dome <= 0) ev(s, { type: 'dome', on: false, x: u.x, y: u.y }); } }
+  if (u.side === 0 && u.kind !== 'mother' && s.wards) dmg *= wardTaken(s, u, dist); // Warden close by (PER-322)
   if (u.shield > 0) { const k = Math.min(u.shield, dmg); u.shield -= k; dmg -= k; }
   u.hp -= dmg; u.flash = 0.12; if (u.maxshield) u.hitT = s.t;
   if (u.hp <= 0 && !u.dead) {
@@ -912,7 +923,8 @@ function moveShots(s) {
       if (hypot(u.x - sh.x, u.y - sh.y) < UNITS[u.kind].radius + 2 + (u.elite || u.v === 'splitter' ? 1 : 0)) {
         hurt(s, u, sh.dmg, sh.side, sh.kind); sh.life = -1;
         ev(s, { type: 'hit', x: sh.x, y: sh.y, side: sh.side, kind: sh.kind });
-        if (sh.chain) {
+        if (sh.arc) arcJumps(s, u, sh, BR_API); // Arc Lancer: several jumps (PER-322)
+        else if (sh.chain) {
           const n = nearestEnemy(s, u, 50, o => o !== u && !o.dead && o.side !== sh.side);
           if (n) { hurt(s, n, Math.round(sh.dmg * 0.6), sh.side, sh.kind); ev(s, { type: 'chain', x: u.x, y: u.y, tx: n.x, ty: n.y }); }
         }
@@ -934,6 +946,7 @@ function cleanup(s) {
     if (u.side === 1 && u.kind === 'spine' && s.level.boss && s.hive.phase < 3) { // the heart grows a lost spine back, one at a time
       s.hive.regrowLast = Math.max(s.t, s.hive.regrowLast) + BOSS.regrowEvery; s.hive.regrow.push({ x: u.x, y: u.y, t: s.hive.regrowLast });
     }
+    branchSplit(s, u, BR_API); // Swarmer: bursts into Mk I (PER-322)
     if (u.v === 'splitter') { // bursts into mites that fly straight at the fleet
       for (let i = 0; i < VARIANTS.splitter.split; i++) {
         const a = u.slot + i * 2.094, m = add(s, 'drone', 1, u.x + cos(a) * 5, u.y + sin(a) * 5);
@@ -964,7 +977,7 @@ export function summary(s) {
   return {
     phase: s.phase, t: +s.t.toFixed(2), tick: s.tick,
     ore: s.player.ore, outFlow: s.mods.outFlow || 0, outOre: s.player.stats.outpost || 0, crystal: s.player.crystal, queue: s.player.queue.map(q => q.kind),
-    miners: count('miner'), fighters: count('fighter'), heavies: count('heavy'), elites: count('elite'),
+    miners: count('miner'), fighters: count('fighter'), heavies: mine.filter(u => mkOf(u.kind) === 2).length, elites: mine.filter(u => mkOf(u.kind) === 3).length, // every Mk II / Mk III, branches too (PER-322)
     mother: s.mother || 'prospector', alloy: s.player.alloy ?? null, scrap: s.player.scrap ?? null, cache: s.cache ? Math.round(s.player.cache) : null, wrecks: s.wrecks ? s.wrecks.length : null, mines: s.mines ? s.mines.length : 0, flares: s.units.filter(u => u.kind === 'flare').length, convoys: s.units.filter(u => u.kind === 'convoy').length, ships: Object.fromEntries(FIGHTERS.map(k => [k, count(k)])), dome: s.player.domeMax ? Math.round(s.player.dome) : null,
     power: mine.filter(isFighter).reduce((a, u) => a + TIER[u.kind], 0),
     motherHp: mother ? Math.round(mother.hp) : 0, coreHp: core ? Math.round(core.hp) : 0,

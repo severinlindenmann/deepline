@@ -1,5 +1,6 @@
 // Shell core: page helpers, renderer and sound, pilot, screens (setMode), starting a duel, saving.
 // Part of the game shell, split out of main.js (PER-347): shared state is S, functions other parts call are in A (src/shell/state.js).
+import { addCodex } from '../sim/branch.js';
 import { S, A } from './state.js';
 import { createDuel } from '../sim/duel.js';
 import { HEAT, MUTATORS } from '../sim/data.js';
@@ -46,7 +47,7 @@ export function pilotHtml() {
 // A dev run (dev mode) is never saved over the real run.
 // Phones have no keys: the tutorial says Tap instead of Press (PER-302).
 export const TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-export function save() { if (!S.run || S.run.dev) return; try { if (S.run.phase === 'won' || S.run.phase === 'lost') kv.remove(SAVE); else kv.set(SAVE, JSON.stringify(S.run)); } catch (e) { /* private mode */ } }
+export function save() { if (!S.run || S.run.dev) return; if (S.run.found && addCodex(S.pilot, S.run.found).length) savePilot(); /* PER-322: found evolutions go into the pilot's codex */ try { if (S.run.phase === 'won' || S.run.phase === 'lost') kv.remove(SAVE); else kv.set(SAVE, JSON.stringify(S.run)); } catch (e) { /* private mode */ } }
 export function loadSave() { try { const r = JSON.parse(kv.get(SAVE) || 'null'); return migrateRun(r); } catch (e) { return null; } }
 
 // A duel from the title screen demo (plain level 1) or from the run (level object, fleet and cards).

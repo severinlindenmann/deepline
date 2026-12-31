@@ -1,4 +1,5 @@
 // Particles and screen effects (sparks, wreck shards, shake, flashes) fed by the sim events; never changes the sim.
+import { mkOf, evoOf } from '../sim/branch.js';
 import { K } from './palette.js';
 // Effects: particles, explosions, beams, floating numbers, screen shake. They only read the
 // simulation's events and never change the game. Uses its own random numbers (not the sim's).
@@ -60,10 +61,10 @@ export function makeFx() {
       case 'hit':
       case 'shot': {
         const hit = e.type === 'hit';
-        const ramp = e.side ? PINK : e.kind === 'elite' ? GOLD : CYAN;
+        const ramp = e.side ? PINK : mkOf(e.kind) === 3 ? GOLD : CYAN;
         // Shot events originate at the centre. Offset to the facing gun.
         const ship = !hit && sim?.units?.find(u => u.kind === e.kind && u.side === e.side && Math.abs(u.x - e.x) < 2 && Math.abs(u.y - e.y) < 2);
-        const reach = e.kind === 'elite' ? 10 : e.kind === 'heavy' ? 8 : 6;
+        const reach = mkOf(e.kind) === 3 ? 10 : mkOf(e.kind) === 2 ? 8 : 6;
         const x = e.x + (hit ? 0 : (ship?.face || (e.side ? -1 : 1)) * reach);
         const life = hit ? 0.115 : 0.075;
         parts.push({ x, y: e.y, vx: 0, vy: 0, drag: 1, life, max: life, ramp, star: hit ? 5 : 3 });
@@ -74,14 +75,23 @@ export function makeFx() {
       case 'chain': lines.push({ x: e.x, y: e.y, tx: e.tx, ty: e.ty, life: 0.16, max: 0.16, c: K.gold2, w: 1, zig: true }); break;
       case 'launch': burst(e.x, e.y, 8, CYAN, 30, 0.35, 1, 1); break;
       case 'spawn': burst(e.x, e.y, 6, PINK, 25, 0.4, 1, 1); break;
-      case 'merge':
+      case 'merge': {
+        const gold = mkOf(e.kind) === 3;
         lines.push({ x: e.ax, y: e.ay, tx: e.x, ty: e.y, life: 0.25, max: 0.25, c: K.cyan3, w: 1 });
         lines.push({ x: e.bx, y: e.by, tx: e.x, ty: e.y, life: 0.25, max: 0.25, c: K.cyan3, w: 1 });
-        rings.push({ x: e.x, y: e.y, r: 3, v: 105, life: 0.32, max: 0.32, c: e.kind === 'elite' ? K.gold2 : K.cyan2 });
-        flashes.push({ x: e.x, y: e.y, ramp: e.kind === 'elite' ? 'gold' : 'cyan', age: 0, life: 0.5 });
-        burst(e.x, e.y, 26, e.kind === 'elite' ? GOLD : CYAN, 70, 0.6, 1, 1);
-        texts.push({ x: e.x, y: e.y - 12, s: e.kind === 'elite' ? 'x3' : 'x2', c: e.kind === 'elite' ? K.gold2 : K.cyan2, life: 1.0, max: 1.0 });
+        rings.push({ x: e.x, y: e.y, r: 3, v: 105, life: 0.32, max: 0.32, c: gold ? K.gold2 : K.cyan2 });
+        flashes.push({ x: e.x, y: e.y, ramp: gold ? 'gold' : 'cyan', age: 0, life: 0.5 });
+        burst(e.x, e.y, 26, gold ? GOLD : CYAN, 70, 0.6, 1, 1);
+        texts.push({ x: e.x, y: e.y - 12, s: e.spawn ? '+1' : gold ? 'x3' : 'x2', c: gold ? K.gold2 : K.cyan2, life: 1.0, max: 1.0 });
         kick(e.x, e.y, 1.6); flash = Math.max(flash, 0.22); stop = Math.max(stop, 0.03); break;
+      }
+      case 'evolve': { // PER-322: a Mk III became a named ship: a bigger gold ring, its name over it
+        const E = evoOf(e.kind);
+        rings.push({ x: e.x, y: e.y, r: 4, v: 150, life: 0.6, max: 0.6, c: K.gold2 }, { x: e.x, y: e.y, r: 2, v: 90, life: 0.5, max: 0.5, c: K.white });
+        burst(e.x, e.y, 40, GOLD, 90, 0.8, 1, 1); flash = Math.max(flash, 0.3); stop = Math.max(stop, 0.06);
+        if (E) texts.push({ x: e.x, y: e.y - 20, s: E.name, c: K.gold2, life: 1.8, max: 1.8 });
+        break;
+      }
       case 'deposit':
         if (e.side === 0) texts.push({ x: e.x, y: e.y - 8, s: '+' + e.n, c: e.kind === 'crystal' ? K.gold2 : K.fire3, life: 0.9, max: 0.9 });
         break;
@@ -92,7 +102,7 @@ export function makeFx() {
       case 'phase': flash = 0.3; rings.push({ x: e.x, y: e.y, r: 8, v: 220, life: 1.0, max: 1.0, c: K.hive9 }, { x: e.x, y: e.y, r: 4, v: 130, life: 0.9, max: 0.9, c: K.gold2 }); break;
       case 'shield': rings.push({ x: e.x, y: e.y, r: 10, v: e.on ? 90 : 60, life: 0.5, max: 0.5, c: e.on ? K.cyan3 : K.hive9 }); break;
       case 'regrow': burst(e.x, e.y, 14, PINK, 40, 0.6, 1, 1); rings.push({ x: e.x, y: e.y, r: 3, v: 50, life: 0.5, max: 0.5, c: K.hive9 }); break;
-      case 'split': burst(e.x, e.y, 16, [K.acid2, K.acid1, K.acid0], 55, 0.5, 1, 1); break;
+      case 'split': burst(e.x, e.y, 16, e.side === 0 ? CYAN : [K.acid2, K.acid1, K.acid0], 55, 0.5, 1, 1); break;
       case 'raid': rings.push({ x: e.x, y: e.y, r: 4, v: 110, life: 0.6, max: 0.6, c: K.fire3 }); break;
       case 'wave': rings.push({ x: e.x, y: e.y, r: 4, v: 90, life: 0.8, max: 0.8, c: K.hive7 }); break;
       case 'convoy': rings.push({ x: e.x, y: e.y, r: 4, v: 100, life: 0.9, max: 0.9, c: K.gold2 }); break;                              // a hive supply ship appears

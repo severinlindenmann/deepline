@@ -124,6 +124,7 @@ export function makeAudio() {
       if (big || mid) tone('sine', big ? 90 : 140, 35, big ? 0.9 : 0.3, big ? 0.6 : 0.25); },
     launch:   () => tone('triangle', 300, 900, 0.14, 0.12),
     merge:    () => { [523, 659, 784, 1047].forEach((f, i) => tone('square', f, f, 0.09, 0.08, i * 0.06)); },
+    evolve:   () => { [659, 784, 988, 1319, 1568].forEach((f, i) => tone('triangle', f, f, 0.12, 0.07, i * 0.07)); }, // PER-322: a Mk III evolved
     deposit:  (e) => tone('sine', e.kind === 'crystal' ? 1568 : 1046, e.kind === 'crystal' ? 2093 : 1318, 0.09, 0.06),
     mined:    () => tone('triangle', 220, 180, 0.05, 0.03),
     spawn:    () => tone('sine', 160, 260, 0.12, 0.03),

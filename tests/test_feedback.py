@@ -62,8 +62,7 @@ def test_ship_levels_are_shown_as_mk(g):
     g.open('dev=1&at=hangar&fleet=auto&seed=2&hold=1')
     assert g.js('window.__dl.mode()') == 'hangar'
     txt = g.page.inner_text('#hg-fleet')
-    for mk in ('Mk I', 'Mk II', 'Mk III'):
-        assert mk in txt
+    assert 'Mk I' in txt and 'Swarmer' in txt, txt  # PER-322: a Mk II is named by its branch (the default is Swarmer)
     assert 'Mk III' in g.page.inner_text('#fleet-mk')
 
 

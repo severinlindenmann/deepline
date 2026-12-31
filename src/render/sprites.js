@@ -3,6 +3,7 @@
 
 import { K } from './palette.js';
 import { canvas, get, frameCanvas } from './sheet.js';
+import { BRANCH_MAPS } from './branchsprites.js';
 
 export const PAL = {
   k: K.ink,
@@ -18,6 +19,7 @@ const DARKER = { v: 'a', V: 'v', u: 'V', U: 'u', 6: '5', 5: '4', 4: '3', 3: '2',
 const AMBER = { b: 'e', r: 'o', R: 'y', p: 'Y', P: 'W', a: '1' };
 // the outline on the shadow side carries the team: cyan for the fleet, dark pink for the hive (PER-315)
 const TEAM = { mother: K.cyan0, mother_bulwark: K.cyan0, mother_carrier: K.cyan0, mother_mind: K.cyan0, mother_corsair: K.cyan0, mother_foundry: K.cyan0, mother_scrapper: K.cyan0, mother_guild: K.cyan0, hauler: K.cyan0, merc: K.cyan0, crate: K.steel1, salvager: K.cyan0, minelayer: K.cyan0, flare: K.cyan0, wreck: K.steel1, raider: K.cyan0, hook: K.cyan0, swarmling: K.cyan0, dart: K.cyan0, anvil: K.cyan0, longbow: K.cyan0, mender: K.cyan0, fighter: K.cyan0, heavy: K.cyan0, elite: K.cyan0, miner: K.cyan0, drone: K.hive2, brute: K.hive2, harvester: K.hive2, aegis: K.hive2, splitter: K.hive2, hraider: K.hive2, convoy: K.hive2, mite: K.hive2, mortar: K.hive2 };
+for (const k of Object.keys(BRANCH_MAPS)) TEAM[k] = K.cyan0; // PER-322: the fleet's cyan outline
 // PER-325: the pilot's ship paint swaps the cyan team outline of the fleet; the cache key carries it
 let PAINT = '';
 export const setPaint = (color) => { PAINT = color || ''; };
@@ -189,6 +191,7 @@ const MAPS = {
   mite: { top: ['  g', ' mgG'], mid: 'mgggG' },
   mortar: { top: ['  bbrr', ' abrRRp', 'abrRRRRp', 'abrRRRRRp'], mid: 'abrRRRRRpRRRppPPPP' },
   harvester: { top: ['  bbr', ' abrRR', 'abrRRpR', 'abrrgRpp'], mid: 'abrRgRPpb' },
+  ...BRANCH_MAPS, // merge branches and evolutions (PER-322)
 };
 
 function buildRows(m) {

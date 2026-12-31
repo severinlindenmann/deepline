@@ -3,6 +3,7 @@ import { K } from './palette.js';
 // Draws one frame of a duel into a 640x360 pixel buffer, then scales it up by whole numbers.
 import { WORLD, TELEGRAPH, UNITS, BOSS, STANCES, MOTHERSHIPS } from '../sim/data.js';
 import { stanceOf } from '../sim/stance.js';
+import { mkOf } from '../sim/branch.js';
 import { STANCE_ICON } from './stanceicons.js';
 import { sprite, rockSprite, glowDot } from './sprites.js';
 import { blit, blitPixel } from './sheet.js';
@@ -11,10 +12,10 @@ import { turnOf, turned, TURN_FRAMES } from './turn.js';
 import { buildBackground, makeLiveSky } from './background.js';
 import { repairField } from '../sim/duel.js';
 
-const PIPS = { fighter: [1, K.cyan3], heavy: [2, K.cyan2], elite: [3, K.gold2] }; // ship level marks: Mk I, II, III
+const PIPS = { fighter: [1, K.cyan3], heavy: [2, K.cyan2], elite: [3, K.gold2], lancer: [2, K.cyan2], bulwark: [2, K.cyan2], swarmer: [2, K.cyan2], lancer3: [3, K.gold2], bulwark3: [3, K.gold2], swarmer3: [3, K.gold2], arclancer: [3, K.gold2], raillancer: [3, K.gold2], warden: [3, K.gold2], bastion: [3, K.gold2], brood: [3, K.gold2], hornet: [3, K.gold2] }; // ship level marks: Mk I, II, III
 
 // ships that turn to their heading (the mothership, the hive core and the spines stay put)
-const TURNS = new Set(['fighter', 'heavy', 'elite', 'miner', 'drone', 'harvester', 'swarmling', 'dart', 'anvil', 'longbow', 'mender', 'raider', 'hook', 'convoy', 'salvager', 'minelayer', 'flare', 'hauler', 'merc']);
+const TURNS = new Set(['fighter', 'heavy', 'elite', 'miner', 'drone', 'harvester', 'swarmling', 'dart', 'anvil', 'longbow', 'mender', 'raider', 'hook', 'convoy', 'salvager', 'minelayer', 'flare', 'hauler', 'merc', 'lancer', 'bulwark', 'swarmer', 'lancer3', 'bulwark3', 'swarmer3', 'arclancer', 'raillancer', 'warden', 'bastion', 'brood', 'hornet']);
 const TAU = Math.PI * 2, wrap = (a) => { a %= TAU; return a > Math.PI ? a - TAU : a < -Math.PI ? a + TAU : a; };
 
 const UNITR = (u) => (UNITS[u.kind] ? UNITS[u.kind].radius : 5) + (u.elite || 0);
@@ -238,7 +239,7 @@ export function makeRenderer(screen) {
       else if (u.kind === 'spine') light.push([u.x, u.y - 3, K.hive9, 6]);
       else {
         const mg = Math.hypot(dx, dy) || 1, rx = u.x - dx / mg * base.width / 2, ry = u.y - dy / mg * base.width / 2, side = u.side;
-        light.push([rx, ry, side === 0 ? (od && u.kind !== 'miner' ? K.gold2 : K.cyan2) : K.hive7, u.kind === 'elite' ? 7 : 5]);
+        light.push([rx, ry, side === 0 ? (od && u.kind !== 'miner' ? K.gold2 : K.cyan2) : K.hive7, mkOf(u.kind) === 3 ? 7 : 5]);
         if (moving) fx.trail(rx - dx / mg, ry - dy / mg, side, od && u.kind !== 'miner');
       }
       // Bulwark dome (PER-339): a cyan bubble that fades as it is used up and blinks when it breaks
@@ -255,7 +256,10 @@ export function makeRenderer(screen) {
       if (u.kind === 'flare') light.push([u.x, u.y, K.fire3, 10 + Math.sin(t * 20 + u.id) * 3]); // a Flare burns bright: the swarm sees it
       // Mender: a faint gold ring of its repair reach while it mends
       if (u.kind === 'mender' && u.side === 0) { g.strokeStyle = K.gold2; g.globalAlpha = 0.18; g.beginPath(); g.arc(Math.round(u.x), Math.round(u.y), UNITS.mender.healRange, 0, Math.PI * 2); g.stroke(); g.globalAlpha = 1; }
-      if (u.kind === 'elite' && u.shield > 0) {
+      // PER-322: Warden ward (a faint cyan ring of its reach), Bastion aura (a faint gold ring)
+      if (u.side === 0 && UNITS[u.kind].ward) { g.strokeStyle = K.cyan2; g.globalAlpha = 0.14; g.beginPath(); g.arc(Math.round(u.x), Math.round(u.y), UNITS[u.kind].ward.range, 0, Math.PI * 2); g.stroke(); g.globalAlpha = 1; }
+      if (u.side === 0 && UNITS[u.kind].aura) { g.strokeStyle = K.gold2; g.globalAlpha = 0.14; g.beginPath(); g.arc(Math.round(u.x), Math.round(u.y), UNITS[u.kind].aura.range, 0, Math.PI * 2); g.stroke(); g.globalAlpha = 1; }
+      if ((u.kind === 'elite' || (u.side === 0 && mkOf(u.kind) === 3)) && u.shield > 0) {
         g.strokeStyle = K.cyan2; g.globalAlpha = 0.35 + 0.15 * Math.sin(t * 6); g.beginPath(); g.arc(Math.round(u.x), Math.round(u.y), 10, 0, Math.PI * 2); g.stroke(); g.globalAlpha = 1;
       }
       // PER-319: aegis shield (a steel ring that fades as it breaks), mortar reach (a faint ring), the boss shield bubble and its warning
@@ -346,11 +350,11 @@ export function makeRenderer(screen) {
     // shots
     for (const b of s.shots) {
       const v = Math.hypot(b.vx, b.vy) || 1, dx = b.vx / v, dy = b.vy / v;
-      const len = b.kind === 'elite' ? 5 : b.kind === 'heavy' ? 4 : b.kind === 'mortar' ? 5 : b.kind === 'spine' ? 3 : 2;
-      const c = b.side === 0 ? (b.kind === 'elite' ? K.gold2 : K.cyan3) : (b.kind === 'spine' || b.kind === 'mortar' ? K.hive9 : K.hive10);
+      const len = b.kind === 'raillancer' ? 8 : mkOf(b.kind) === 3 ? 5 : mkOf(b.kind) === 2 ? 4 : b.kind === 'mortar' ? 5 : b.kind === 'spine' ? 3 : 2;
+      const c = b.side === 0 ? (mkOf(b.kind) === 3 ? K.gold2 : K.cyan3) : (b.kind === 'spine' || b.kind === 'mortar' ? K.hive9 : K.hive10);
       g.strokeStyle = c; g.lineWidth = 1; g.beginPath();
       g.moveTo(Math.round(b.x) + 0.5, Math.round(b.y) + 0.5); g.lineTo(Math.round(b.x - dx * len) + 0.5, Math.round(b.y - dy * len) + 0.5); g.stroke();
-      light.push([b.x, b.y, b.side === 0 ? (b.kind === 'elite' ? K.gold2 : K.cyan2) : K.hive7, 4]);
+      light.push([b.x, b.y, b.side === 0 ? (mkOf(b.kind) === 3 ? K.gold2 : K.cyan2) : K.hive7, 4]);
     }
     fx.draw(g, light);
 

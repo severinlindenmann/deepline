@@ -5,7 +5,7 @@ STRONG = 'dev=1&at=s2&fleet=strong&hold=1&seed=4'
 
 
 def fighters(g):
-    return [u for u in g.js('window.__dl.units()') if u['side'] == 0 and u['kind'] in ('fighter', 'heavy', 'elite')]
+    return [u for u in g.js('window.__dl.units()') if u['side'] == 0 and u['kind'] not in ('miner', 'mother')]  # every fleet ship (PER-322: branches too)
 
 
 def mother(g):
@@ -136,15 +136,15 @@ def test_repair_drones_come_with_field_level_3_and_mend_far_ships(g):
     g.step(0.1)
     assert g.state()['rdrones'] == 2
     g.click_world(215, 180); g.step(10)                       # the fleet stands outside the repair field, inside the drones' reach
-    g.js("window.__dl.damage('heavy', 0.5)")
-    hp0 = sum(u['hp'] for u in fighters(g) if u['kind'] == 'heavy')
+    g.js("window.__dl.damage('lancer', 0.5)")  # PER-322: the strong preset's Mk II are Lancers
+    hp0 = sum(u['hp'] for u in fighters(g) if u['kind'] == 'lancer')
     healing = False
     for _ in range(40):
         g.step(0.25)
         if any(d['healing'] and d['target'] for d in g.js('window.__dl.rdrones()')): healing = True; break
     assert healing, 'a repair drone flew out and is mending a ship'
     g.step(6)
-    assert sum(u['hp'] for u in fighters(g) if u['kind'] == 'heavy') > hp0
+    assert sum(u['hp'] for u in fighters(g) if u['kind'] == 'lancer') > hp0
     g.shot('repair-drones')
 
 
