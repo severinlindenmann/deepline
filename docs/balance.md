@@ -96,4 +96,4 @@ What the numbers taught (40-seed runs, `tmp` scripts that set one number and pla
 - Mind (autopilot only) fell to 20 % when the map got a fourth trait (every map changed) and recovered to 53 % with two fighters in its kit.
 - Convoy sectors are about as hard as other sectors (smart 33 % on a map of only Convoy sectors, 40 % on the normal map). The autopilot's attack goes for a convoy first.
 - Wrong-faction cross check of PER-338 section 9: not met as written. A persona's build list is the mothership's own, so a pirate persona on the Prospector plays the Prospector's ships and wins more (68 %). The rules matter, the persona does not carry them.
-- The smoke baseline moved on purpose: the new trait shuffles every map (smart 27 to 40 %, within the 35 to 55 band).
+- The smoke and full baselines moved on purpose: the new trait shuffles every map (smart 27 to 40 % in smoke). Full run (40 seeds, every persona): bugs none, 20 targets in band, no game that never ends.
