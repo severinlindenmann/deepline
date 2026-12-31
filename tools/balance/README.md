@@ -13,7 +13,7 @@ sh tools/balance.sh tune --metric winRate --band 0.30,0.40 [--knob coreHp]   # w
 sh tools/balance.sh repro smart 17 standard                         # one run in detail
 sh tools/balance.sh selftest                                    # do the detectors still fire?
 ```
-`sh tools/balance.sh` needs `uv` only; Node comes from the `nodejs-wheel-binaries` package. Options: `--cores N`, `--no-cache`. Results: `tmp/balance/<mode>.json|html`
+`sh tools/balance.sh` needs `uv` only; Node comes from the `nodejs-wheel-binaries` package. Options: `--cores N` (default 4, at most 6; runs niced 15, so the host stays responsive; use extra-power for long sweeps), `--no-cache`. Results: `tmp/balance/<mode>.json|html`
 (not in git); `.balance-cache/` holds the answer for unchanged code, so a second run of the same code is instant.
 
 ## Files
