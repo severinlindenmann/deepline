@@ -65,6 +65,8 @@ export function capText(k) {
 }
 export const cap = (id) => capText(keyOf(id));
 export const hasId = (id) => !!byId[id];
+// " (R)" after a word in a tip, or nothing on a touch screen (body.touch: no keys there). PER-358: never write a key by hand.
+export const capNote = (id) => (typeof document !== 'undefined' && document.body && document.body.classList.contains('touch') ? '' : ` (${cap(id)})`);
 // Does this pressed key (lower-case e.key) trigger action id? Default alternates (Space for Launch, ? for help) stay valid.
 export const is = (id, k) => keyOf(id) === k || (!over[id] && (byId[id].alt || []).includes(k));
 // Rows for the help overlay: [{group, rows:[{caps, text}]}]; numbered runs (formations, cards, upgrades) become one row.

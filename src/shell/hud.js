@@ -7,7 +7,7 @@ import { kv } from '../kv.js';
 import { BOUNTIES } from '../sim/data.js';
 import { bountyState } from '../sim/run.js';
 import { bountyHud, nextText } from '../ui/bounty.js';
-import { cap } from '../ui/keys.js';
+import { cap, capNote } from '../ui/keys.js';
 import { currentObjective, OBJECTIVES, keyText } from '../ui/tutorial.js';
 import { Q, $, put, sfx, TOUCH } from './core.js';
 // ---------- HUD ----------
@@ -21,7 +21,7 @@ function hud(force) {
   put('fleet', `${m.fighters} · ${m.heavies} · ${m.elites}`, 'textContent');
   put('fl-n-fighter', m.fighters, 'textContent'); put('fl-n-heavy', m.heavies, 'textContent'); put('fl-n-elite', m.elites, 'textContent');
   put('miners', m.miners, 'textContent');
-  if (S.ui.minersPrev > m.miners && S.mode === 'play') toast('A miner was lost, so less ore. Build another (B)', 'warn');
+  if (S.ui.minersPrev > m.miners && S.mode === 'play') toast(`A miner was lost, so less ore. Build another${capNote('miner')}`, 'warn');
   S.ui.minersPrev = m.miners;
   const mom = S.sim.units.find(u => u.kind === 'mother'), core = S.sim.units.find(u => u.kind === 'core');
   $('mother-bar').style.width = (mom ? mom.hp / mom.maxhp * 100 : 0) + '%';
@@ -85,11 +85,11 @@ function sectorText(m) {
   if (L.boss) return m.enraged ? 'Last stand: bigger swarms, faster spawns, no more shield or regrowth. Use <b>Overdrive</b> now and finish it.' : m.bossPhase === 2 ? 'Phase 2: the core raises a <b>shield</b> in cycles (watch the ring and the timer). Click the <b>Aegis guard</b> to focus it; save Overdrive for when the shield is down.' : 'The hive heart. Break the <b>spines</b> and the <b>mortars</b>, then the core. Spines grow back, so press on. Below two thirds it shields; at a quarter it makes its last stand.';
   return `${(TRAITS[L.trait] || {}).text || ''} Break the <b>spines</b>, then the core.` + (L.hive.elite && (L.hive.elite.amber || L.hive.elite.violet) ? ' <b>Amber</b> and <b>violet</b> drones are elites: tougher, and they pay ore when they fall.' : '')
     + (L.hive.variants && L.hive.variants.aegis ? ' <b>Grey Aegis</b>: shield regrows, click it to focus.' : '') + (L.hive.variants && L.hive.variants.splitter ? ' <b>Green Splitters</b> burst: use Ring.' : '')
-    + (L.hive.raid ? ' <b>Raiders</b> hunt miners: Recall (R).' : '') + (L.mortars && L.mortars.length ? ' <b>Mortars</b> outrange you: use Spear.' : '');
+    + (L.hive.raid ? ` <b>Raiders</b> hunt miners: Recall${capNote('recall')}.` : '') + (L.mortars && L.mortars.length ? ' <b>Mortars</b> outrange you: use Spear.' : '');
 }
 // Short toasts for the new hive moves (PER-319): what it is and the answer.
 const HINTS = {
-  raid: (e) => `${e.n > 1 ? e.n + ' raiders' : 'A raider'} hunting your miners: Recall them (R) under the mothership's guns`,
+  raid: (e) => `${e.n > 1 ? e.n + ' raiders' : 'A raider'} hunting your miners: Recall them${capNote('recall')} under the mothership's guns`,
   phase: (e) => e.n === 2 ? 'Phase 2: the heart raises a shield in cycles. Hit the guard and the drones while it is up' : 'Last stand: no more shield, no more regrowth. Overdrive and finish it',
   shield: (e) => e.on ? 'Core shield up: shots barely hurt it. Clear the guards and drones' : 'Shield down: hit the core now',
   regrow: () => 'A spine grew back',
