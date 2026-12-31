@@ -15,7 +15,7 @@ def run(f):
     return f, r, time.time() - t
 
 t0 = time.time(); bad = 0
-with cf.ThreadPoolExecutor(max_workers=os.cpu_count()) as ex_:
+with cf.ThreadPoolExecutor(max_workers=int(os.environ.get('DL_WORKERS', 2))) as ex_:
     for f, r, dt in ex_.map(run, files):
         ok = r.returncode == 0
         bad += not ok
