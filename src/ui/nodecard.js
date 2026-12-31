@@ -1,5 +1,6 @@
 // Detail card of a map node (PER-349): name + type tag, one line, then rows. Hover on desktop, tap on touch (main.js). Pure HTML builder.
 import { TRAITS, NODE_TYPES, SHOP, DOCK } from '../sim/data.js';
+import { bountyRewardText } from '../sim/run.js';
 
 const row = (k, v, cls = '') => `<span class="nr"><em>${k}</em><u class="${cls}">${v}</u></span>`;
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
@@ -13,7 +14,8 @@ export function swarmText(trait) {
 }
 
 // n: map node, type: 'fight'|'elite'|'shop'|'dock'|'event'|'unknown'|'boss', tag: label shown beside the name, extra: html line (ghost fleet)
-export function nodeCard(n, type, tag, extra = '') {
+// bounty: the sector's bounty (sim/run.js bountyFor) or null
+export function nodeCard(n, type, tag, extra = '', bounty = null) {
   const t = TRAITS[n.trait] || {}, f = t.field || {};
   const head = `<span class="nh"><strong>${n.name}</strong><i class="ntag">${tag}</i></span>`;
   const go = '<span class="ngo">Tap again to jump</span>';
@@ -27,7 +29,8 @@ export function nodeCard(n, type, tag, extra = '') {
     const elite = type === 'elite', s = swarmText(n.trait);
     line = elite ? `${t.text || ''} Elite guard: harder, bigger salvage.` : t.text || NODE_TYPES.fight.text;
     rows = row('Rocks', `<i class="ic rock"></i>${f.rocks ?? '?'}`) + row('Crystal', `<i class="ic crys"></i>${f.crystals ?? '?'}`)
-      + (t.convoy ? row('Convoy', `${t.convoy.ore} ore, ${t.convoy.escorts} escorts, after ${t.convoy.first} s`, 'bad') : '') + row('First swarm', s.text, s.cls) + row('After a win', `${elite ? 'a rare card, more salvage' : plural(t.cards || 3, 'card')}, outpost`, 'gold');
+      + (t.convoy ? row('Convoy', `${t.convoy.ore} ore, ${t.convoy.escorts} escorts, after ${t.convoy.first} s`, 'bad') : '') + row('First swarm', s.text, s.cls) + row('After a win', `${elite ? 'a rare card, more salvage' : plural(t.cards || 3, 'card')}, outpost`, 'gold')
+      + (bounty ? row('Bounty', `${bounty.text}. Pays ${bountyRewardText(bounty)} (optional)`, 'gold') : '');
   }
   return `${head}<span class="nt">${line}${extra}</span>${rows}${go}`;
 }

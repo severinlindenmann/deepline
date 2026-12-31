@@ -4,6 +4,10 @@ import { S, A } from './state.js';
 import { buildCost, summary, mergeOptions, shipOf } from '../sim/duel.js';
 import { TELEGRAPH, OVERDRIVE, TRAITS, FORMATIONS, SMELTER } from '../sim/data.js';
 import { kv } from '../kv.js';
+import { BOUNTIES } from '../sim/data.js';
+import { bountyState } from '../sim/run.js';
+import { bountyHud, nextText } from '../ui/bounty.js';
+import { cap } from '../ui/keys.js';
 import { currentObjective, OBJECTIVES, touchText } from '../ui/tutorial.js';
 import { Q, $, put, sfx, TOUCH } from './core.js';
 // ---------- HUD ----------
@@ -62,6 +66,8 @@ function hud(force) {
   const html = o ? (TOUCH ? touchText(o.text) : o.text) : tut ? 'Outpost clear.' : sectorText(m);
   if (html !== S.ui.shownObjective) { S.ui.shownObjective = html; $('obj-text').innerHTML = html; $('objective').classList.remove('pop'); void $('objective').offsetWidth; $('objective').classList.add('pop'); }
   put('obj-list', OBJECTIVES.filter(x => S.ui.seen.has(x.id)).map(x => `<li class="${S.ui.done.has(x.id) ? 'done' : x === o ? 'now' : ''}"></li>`).join(''));
+  { const b = S.sim.bounty && BOUNTIES.find(x => x.id === S.sim.bounty.id), nx = S.run && !S.sim.level.boss ? nextText(S.run) : [];
+    put('bty', bountyHud(b, bountyState(S.sim, b), `<kbd>${cap('bounty')}</kbd>`) + (nx.length && S.sim.t < 30 ? `<div class="bty next"><span><b>From the event:</b> ${nx.join(', ')}.</span></div>` : '')); }
   put('clock', fmt(m.t), 'textContent');
   return m;
 }

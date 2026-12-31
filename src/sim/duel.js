@@ -5,7 +5,7 @@ import { sin, cos, atan2, hypot } from './dmath.js';
 import { autoThink, AUTO_KEYS } from './auto.js';
 import { aiThink } from './ai.js';
 import { setFormation, setStance, stanceTarget, stanceOf, breakOff } from './stance.js';
-import { UNITS, MERGES, AUTO, OVERDRIVE, LEVELS, WORLD, COMBAT, REPAIR, REPAIR_DRONE, RALLY, FORMATIONS, ELITES, VARIANTS, BOSS, AI, ECON, FIELD_UPGRADES, FIELD_STEP, WAVE_MAX, COMBAT_KINDS, TIER, MOTHERSHIPS, PLUNDER, SMELTER, CONVOY } from './data.js';
+import { UNITS, MERGES, AUTO, OVERDRIVE, LEVELS, WORLD, COMBAT, REPAIR, REPAIR_DRONE, RALLY, FORMATIONS, ELITES, VARIANTS, BOSS, AI, ECON, FIELD_UPGRADES, FIELD_STEP, WAVE_MAX, COMBAT_KINDS, TIER, MOTHERSHIPS, PLUNDER, SMELTER, CONVOY, BOUNTY } from './data.js';
 
 export const DT = 1 / 60;
 const FIGHTERS = COMBAT_KINDS; // every own ship that fights (fighter line and the faction roster, PER-339)
@@ -26,6 +26,8 @@ export function createDuel(level = 1, seed, opts = {}) {
     level: L, seed: seed ?? L.seed, rng: makeRng(seed ?? L.seed), mods, ...(M ? { mother: opts.mother } : {}),
     t: 0, tick: 0, phase: 'play', nextId: 1,
     units: [], rocks: [], shots: [], events: [], log: [], rdrones: [],
+    tally: { miners: 0, od: 0 }, // counters for sector bounties (PER-321); not part of hash(), so old replays keep their fingerprint
+    ...(opts.bounty ? { bounty: { id: opts.bounty, on: false } } : {}), // the sector's bounty offer: taken with the 'bounty' command
     player: {
       ore: Math.max(0, L.start.ore + (mods.ore || 0) + (L.startOre || 0)), crystal: L.start.crystal + (opts.crystal || 0) + (mods.crystal || 0), queue: [],
       order: { x: L.mother.x + 70, y: L.mother.y, targetId: 0, mode: 'move' },
@@ -78,7 +80,7 @@ function add(s, kind, side, x, y) {
   const u = { id: s.nextId++, kind, side, x, y, vx: 0, vy: 0, hp: d.hp, maxhp: d.hp, shield: d.shield || 0,
     cd: s.rng.range(0, 0.4), target: 0, state: 'seek', cargo: 0, cargoKind: 'ore', rockId: 0, mineT: 0,
     face: side === 0 ? 1 : -1, aimT: 0, lock: 0, elite: 0, fx: 0, fy: 0, flash: 0, wave: false, born: s.t, slot: s.rng.next() * Math.PI * 2 };
-  if (side === 1 && s.level.hiveHp && kind !== 'core') u.hp = u.maxhp = Math.round(u.maxhp * s.level.hiveHp);
+  if (side === 1 && s.level.hiveHp && kind !== 'core') u.hp = u.maxhp = Math.round(u.maxhp * s.level.hiveHp * (s.bounty && s.bounty.on ? 1 + BOUNTY.hiveHp : 1));
   if (side === 0 && FIGHTERS.includes(kind) && s.mods.fighterHp) u.hp = u.maxhp = Math.round(u.maxhp * s.mods.fighterHp);
   s.units.push(u);
   return u;
@@ -143,9 +145,12 @@ function applyCmd(s, c) {
     return true;
   }
   if (c.type === 'field') return buyField(s, c.id);
+  // a sector bounty (PER-321): take the offer in the first seconds; from then on new hive ships are tougher
+  if (c.type === 'bounty') { if (!s.bounty || s.bounty.on || s.t > BOUNTY.takeBy) return false; s.bounty.on = true; ev(s, { type: 'bountyOn' }); return true; }
   if (c.type === 'overdrive') {
     if (P.overdrive < OVERDRIVE.max || P.odLeft > 0) return false;
     P.overdrive = 0; P.odLeft = P.odTotal; ev(s, { type: 'overdrive' });
+    if (s.tally) s.tally.od++;
     return true;
   }
   return false;
@@ -775,6 +780,7 @@ function cleanup(s) {
   for (const u of dead) {
     if (!u.arrived) ev(s, { type: 'explode', x: u.x, y: u.y, kind: u.kind, side: u.side, size: UNITS[u.kind].radius });
     if (u.side === 0 && u.kind !== 'mother') s.player.stats.lost++;
+    if (u.side === 0 && u.kind === 'miner' && s.tally) s.tally.miners++;
     if (u.side === 1 && u.kind === 'spine' && s.level.boss && s.hive.phase < 3) { // the heart grows a lost spine back, one at a time
       s.hive.regrowLast = Math.max(s.t, s.hive.regrowLast) + BOSS.regrowEvery; s.hive.regrow.push({ x: u.x, y: u.y, t: s.hive.regrowLast });
     }
