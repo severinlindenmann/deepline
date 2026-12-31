@@ -19,6 +19,7 @@ const TAU = Math.PI * 2, wrap = (a) => { a %= TAU; return a > Math.PI ? a - TAU 
 
 const UNITR = (u) => (UNITS[u.kind] ? UNITS[u.kind].radius : 5) + (u.elite || 0);
 
+const CALM = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null; // PER-358
 export function makeRenderer(screen) {
   const buf = document.createElement('canvas'); buf.width = WORLD.w; buf.height = WORLD.h;
   const g = buf.getContext('2d', { willReadFrequently: false });
@@ -72,7 +73,9 @@ export function makeRenderer(screen) {
     const light = [];
     byId.clear(); for (const u of s.units) byId.set(u.id, u);
     rockById.clear(); for (const r of s.rocks) rockById.set(r.id, r);
-    const sh = fx.shake, sx = Math.round((Math.random() - 0.5) * sh + fx.kickX), sy = Math.round((Math.random() - 0.5) * sh + fx.kickY);
+    // PER-358: prefers-reduced-motion turns off screen shake, kick and the white flash
+    const calm = !!(CALM && CALM.matches);
+    const sh = calm ? 0 : fx.shake, sx = calm ? 0 : Math.round((Math.random() - 0.5) * sh + fx.kickX), sy = calm ? 0 : Math.round((Math.random() - 0.5) * sh + fx.kickY);
     const hdt = Math.min(0.1, Math.max(0, t - lastT)); lastT = t;
     if (heads.size > 400) heads.clear();
     g.setTransform(1, 0, 0, 1, 0, 0);
@@ -360,7 +363,7 @@ export function makeRenderer(screen) {
     g.globalCompositeOperation = 'source-over';
     g.setTransform(1, 0, 0, 1, 0, 0);
     if (od) { g.fillStyle = 'rgba(94,240,240,0.07)'; g.fillRect(0, 0, WORLD.w, WORLD.h); }
-    if (fx.flash > 0) { g.fillStyle = `rgba(255,240,220,${fx.flash * 0.5})`; g.fillRect(0, 0, WORLD.w, WORLD.h); }
+    if (fx.flash > 0 && !calm) { g.fillStyle = `rgba(255,240,220,${fx.flash * 0.5})`; g.fillRect(0, 0, WORLD.w, WORLD.h); }
     if (opts.dim) { g.fillStyle = `rgba(4,5,11,${opts.dim})`; g.fillRect(0, 0, WORLD.w, WORLD.h); }
 
     if (portrait) follow(s);
