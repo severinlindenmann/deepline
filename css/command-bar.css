@@ -265,3 +265,14 @@
   #g-fighters .cnt, #g-miners .cnt { min-width: 0; overflow: hidden; justify-self: start; }
 }
 @media (min-width: 761px) and (max-width: 1500px) and (min-height: 521px) { #g-fighters .gt, #g-miners .gt { display: none; } }
+
+/* PER-357 (QA B3): tablets (iPad portrait 820, 768): the top row (objective, hull, resources, Map/Inventory/Keys/Pause) did not fit one line and ran off the right edge. It may wrap. */
+@media (min-width: 761px) and (max-width: 1100px) and (min-height: 521px) {
+  #top { flex-wrap: wrap; row-gap: 6px; } #objective { width: 230px; flex: 0 1 auto; min-width: 0; }
+}
+/* PER-357 (QA B4): tablet portrait: the groups of the bottom bar wrap onto a second line instead of running over each other */
+@media (min-width: 761px) and (max-width: 1100px) and (min-height: 521px) {
+  #bottom #actions { flex-wrap: wrap; justify-content: center; row-gap: 4px; }
+  #actions > .grp, #actions > #b-od { flex: 0 0 auto; }
+  #g-fighters, #g-miners { overflow: visible; }
+}

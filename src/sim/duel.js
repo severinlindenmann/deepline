@@ -252,7 +252,7 @@ export function craftBlocked(s, id) {
   if (id === 'rebuild' && !nearWreck(s, R.reach)) return 'wreck';
   return '';
 }
-const nearWreck = (s, reach) => { const m = s.units.find(u => u.kind === 'mother'); let best = null, bd = reach;
+const nearWreck = (s, reach) => { const m = s.units.find(u => u.kind === 'mother'); let best = null, bd = reach; if (!m) return best; // PER-357: no mothership (duel lost), nothing in reach
   for (const w of s.wrecks || []) { const d = hypot(w.x - m.x, w.y - m.y); if (d < bd) { bd = d; best = w; } } return best; };
 function craft(s, id) {
   if (craftBlocked(s, id)) return false;
