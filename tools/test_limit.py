@@ -16,10 +16,10 @@ check.bad = 0
 
 r = lim('smoke', '--', 'sh', '-c', 'echo W=$DL_WORKERS J=$DL_JOBS A=$DL_LIMIT_ACTIVE')
 cores = os.cpu_count() or 4
-check('workers are cores/4 for smoke', f'W={max(1, cores // 4)} ' in r.stdout and 'A=1' in r.stdout, r.stdout + r.stderr)
+check('workers are cores/4 (at most 4) for smoke', f'W={max(1, min(4, cores // 4))} ' in r.stdout and 'A=1' in r.stdout, r.stdout + r.stderr)
 check('peak numbers are printed', 'LIMIT profile=smoke' in r.stderr and 'peak_rss_mb=' in r.stderr, r.stderr)
 r = lim('full', '--', 'sh', '-c', 'echo $DL_WORKERS')
-check('workers are cores/2 for full, never all', int(r.stdout) == max(1, cores // 2) < cores or cores == 1, r.stdout)
+check('workers are cores/2 (at most 4) for full, never all', int(r.stdout) == max(1, min(4, cores // 2)) < cores or cores == 1, r.stdout)
 
 pidf = tempfile.mktemp()
 lim('test', '--', 'sh', '-c', f'sleep 300 & echo $! > {pidf}; exit 0')
@@ -46,7 +46,7 @@ t = time.time(); r = lim('smoke', '--', 'echo', 'second')
 check('second heavy job waits for the slot', time.time() - t > 1.5 and 'second' in r.stdout, f'{time.time() - t:.1f}')
 a.wait()
 r = lim('smoke', '--', 'python3', LIM, 'full', '--', 'sh', '-c', 'echo W=$DL_WORKERS')
-check('nested limiter keeps the outer caps and takes no second slot', f'W={max(1, cores // 4)}' in r.stdout, r.stdout + r.stderr)
+check('nested limiter keeps the outer caps and takes no second slot', f'W={max(1, min(4, cores // 4))}' in r.stdout, r.stdout + r.stderr)
 
 # reap spares young and foreign processes
 r = subprocess.run([sys.executable, REAP, '--dry', '--age', '0'], capture_output=True, text=True)

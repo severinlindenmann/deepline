@@ -2,7 +2,7 @@
 Usage: sh tools/limit.sh <profile> [--timeout S] [--no-slot] -- command ...      (profiles: python3 tools/limit.py --profiles)
 What it does, in this order:
   1. reaps old Deepline leftovers (tools/reap.py)
-  2. takes a host-wide slot (heavy profiles; fcntl locks in the lock dir, so a dead job frees its slot by itself; waiting jobs queue and say who holds it)
+  2. takes the host-wide slot (heavy profiles, 1 by default; fcntl locks in the lock dir, so a dead job frees its slot by itself; waiting jobs queue and say who holds it)
   3. runs the command in its own process group, niced (nice 15, plus taskpolicy: background QoS for full, utility for the rest), with env DL_WORKERS / DL_JOBS / DL_BRAVE_MAX / NODE_OPTIONS
   4. a watchdog samples the process tree: kills a process over its RSS cap, kills the whole group over the total RSS, process-count or wall-clock cap
   5. kills the whole group on exit, Ctrl-C, SIGTERM; prints and records peak procs / RSS / CPU / Brave count.
@@ -10,14 +10,15 @@ No RLIMIT_AS (unreliable on macOS) and no RLIMIT_NPROC (it counts the whole user
 import fcntl, json, os, signal, subprocess, sys, time, pathlib, shutil
 
 LOCKS = pathlib.Path(os.environ.get('DL_LOCKS', '/Volumes/Scratch/Personal/deepline-locks'))
-SLOTS = int(os.environ.get('DL_SLOTS', '2'))
+SLOTS = int(os.environ.get('DL_SLOTS', '1'))  # Management PER-364: one heavy test run at a time on BATTLEBOX across all helpers
+NODE_MAX = 4  # Management PER-364: at most 4 node workers per job
 CORES = os.cpu_count() or 4
 GB = 1 << 30
 # name: workers, Brave shards (the job is stopped above twice that: a test may drive its own browser), slot needed, total RSS cap, per-process RSS cap, max processes, timeout s
 PROFILES = {
-    'test':  dict(workers=max(1, CORES // 4), brave=0, slot=False, total=6 * GB, per=2 * GB, procs=60, timeout=600),
-    'smoke': dict(workers=max(1, CORES // 4), brave=0, slot=True, total=6 * GB, per=4 * GB, procs=60, timeout=2400),
-    'full':  dict(workers=max(1, CORES // 2), brave=0, slot=True, total=10 * GB, per=6 * GB, procs=80, timeout=4 * 3600),
+    'test':  dict(workers=max(1, min(NODE_MAX, CORES // 4)), brave=0, slot=False, total=6 * GB, per=2 * GB, procs=60, timeout=600),
+    'smoke': dict(workers=max(1, min(NODE_MAX, CORES // 4)), brave=0, slot=True, total=6 * GB, per=4 * GB, procs=60, timeout=2400),
+    'full':  dict(workers=max(1, min(NODE_MAX, CORES // 2)), brave=0, slot=True, total=10 * GB, per=6 * GB, procs=80, timeout=4 * 3600),
     'e2e':   dict(workers=2, brave=2, slot=True, total=6 * GB, per=1500 << 20, procs=60, timeout=1800),
     'qa':    dict(workers=2, brave=2, slot=True, total=6 * GB, per=1500 << 20, procs=60, timeout=1800),
     'browser': dict(workers=1, brave=1, slot=True, total=4 * GB, per=1500 << 20, procs=40, timeout=1800),
@@ -59,7 +60,7 @@ def kill_group(pgid, root=None):
             time.sleep(1.0)
 
 
-def take_slot(name, cmd, wait_max=2 * 3600):
+def take_slot(name, cmd, wait_max=5 * 3600):
     LOCKS.mkdir(parents=True, exist_ok=True)
     t0, last = time.time(), 0
     while True:
@@ -72,7 +73,7 @@ def take_slot(name, cmd, wait_max=2 * 3600):
             f.seek(0); f.truncate()
             f.write(json.dumps(dict(pid=os.getpid(), profile=name, cwd=os.getcwd(), cmd=' '.join(cmd)[:120], since=int(time.time())))); f.flush()
             return f
-        if time.time() - t0 > wait_max: sys.exit('limit: no slot after waiting 2 h')
+        if time.time() - t0 > wait_max: sys.exit('limit: no slot after waiting 5 h')
         if time.time() - last > 30:
             last = time.time()
             who = []
