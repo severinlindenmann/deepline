@@ -260,7 +260,8 @@
    The bar and its groups may shrink; the fleet picture and the long labels are clipped instead of running over their neighbours. */
 @media (min-width: 761px) and (min-height: 521px) {
   #bottom #actions { min-width: 0; max-width: 100%; }
-  #actions > .grp, #actions > #b-od { min-width: 0; }
+  #actions > #g-fighters, #actions > #g-miners { min-width: 0; }
+  #actions > #formbox, #actions > #g-auto, #actions > #b-od { flex-shrink: 0; }
   #g-fighters, #g-miners { overflow: hidden; }
   #g-fighters .cnt, #g-miners .cnt { min-width: 0; overflow: hidden; justify-self: start; }
 }
