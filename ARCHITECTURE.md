@@ -34,7 +34,7 @@ The player acts only through `command(state, cmd)`; seed + command log replays a
 
 ## Styles (css/, PER-347)
 Six files, loaded in this order by `index.html`; a later file overrides an earlier one (the look was built in passes), so the order is the cascade:
-`base.css` (variables, fonts, first layout) -> `redesign.css` (PER-299) -> `look.css` (PER-331 art direction) -> `command-bar.css` (PER-317 bar, hangar, map, end screens) -> `overlays.css` (star map, inventory, key caps, pause menu, big map) -> `planets-factions.css` (planet card, mothership choice).
+`base.css` (variables, fonts, first layout) -> `redesign.css` (PER-299) -> `look.css` (PER-331 art direction) -> `command-bar.css` (PER-317 bar, hangar, map, end screens) -> `overlays.css` (star map, inventory, key caps, pause menu, big map) -> `planets-factions.css` (planet card, mothership choice) -> `events-bounties.css`, `cards.css`, `pilotfile.css`, `hall.css` -> `polish.css` (PER-358 fixes from the UX pass, linked last).
 A rule for a new screen goes in the newest file it belongs to, or a new file linked last. `tools/bundle.py` inlines them for the one-file build. Moving or merging rules: prove it with `tools/same_look.py` (computed style of every element on 10 screens x 3 sizes must stay identical).
 
 ## Tests and gates (cheapest first)

@@ -7,8 +7,9 @@ import { kv } from '../kv.js';
 import { BOUNTIES } from '../sim/data.js';
 import { bountyState } from '../sim/run.js';
 import { bountyHud, nextText } from '../ui/bounty.js';
-import { cap } from '../ui/keys.js';
-import { currentObjective, OBJECTIVES, touchText } from '../ui/tutorial.js';
+import { cap, capNote } from '../ui/keys.js';
+import { currentObjective, OBJECTIVES, keyText } from '../ui/tutorial.js';
+import { FIRST_HINTS, seenHints, markHint } from '../ui/firsthints.js';
 import { Q, $, put, sfx, TOUCH } from './core.js';
 // ---------- HUD ----------
 function hud(force) {
@@ -21,7 +22,7 @@ function hud(force) {
   put('fleet', `${m.fighters} · ${m.heavies} · ${m.elites}`, 'textContent');
   put('fl-n-fighter', m.fighters, 'textContent'); put('fl-n-heavy', m.heavies, 'textContent'); put('fl-n-elite', m.elites, 'textContent');
   put('miners', m.miners, 'textContent');
-  if (S.ui.minersPrev > m.miners && S.mode === 'play') toast('A miner was lost, so less ore. Build another (B)', 'warn');
+  if (S.ui.minersPrev > m.miners && S.mode === 'play') toast(`A miner was lost, so less ore. Build another${capNote('miner')}`, 'warn');
   S.ui.minersPrev = m.miners;
   const mom = S.sim.units.find(u => u.kind === 'mother'), core = S.sim.units.find(u => u.kind === 'core');
   $('mother-bar').style.width = (mom ? mom.hp / mom.maxhp * 100 : 0) + '%';
@@ -64,9 +65,10 @@ function hud(force) {
   syncQueue();
   const tut = S.run && S.run.jump === 0 && !Q.get('bot');
   const o = tut || !S.run ? currentObjective(m, S.ui) : null;
-  const html = o ? (TOUCH ? touchText(o.text) : o.text) : tut ? 'Outpost clear.' : sectorText(m);
+  const html = o ? keyText(o.text, TOUCH) : tut ? 'Outpost clear.' : sectorText(m);
   if (html !== S.ui.shownObjective) { S.ui.shownObjective = html; $('obj-text').innerHTML = html; $('objective').classList.remove('pop'); void $('objective').offsetWidth; $('objective').classList.add('pop'); }
   put('obj-list', OBJECTIVES.filter(x => S.ui.seen.has(x.id)).map(x => `<li class="${S.ui.done.has(x.id) ? 'done' : x === o ? 'now' : ''}"></li>`).join(''));
+  if (S.mode === 'play' && S.run && !tut && S.sim.t > 3) firstHint(m.boss ? ['boss'] : S.run.jump >= 1 ? ['stances', 'overlays'] : []); // PER-358
   { const b = S.sim.bounty && BOUNTIES.find(x => x.id === S.sim.bounty.id), nx = S.run && !S.sim.level.boss ? nextText(S.run) : [];
     put('bty', bountyHud(b, bountyState(S.sim, b), `<kbd>${cap('bounty')}</kbd>`) + (nx.length && S.sim.t < 30 ? `<div class="bty next"><span><b>From the event:</b> ${nx.join(', ')}.</span></div>` : '')); }
   put('clock', fmt(m.t), 'textContent');
@@ -85,11 +87,11 @@ function sectorText(m) {
   if (L.boss) return m.enraged ? 'Last stand: bigger swarms, faster spawns, no more shield or regrowth. Use <b>Overdrive</b> now and finish it.' : m.bossPhase === 2 ? 'Phase 2: the core raises a <b>shield</b> in cycles (watch the ring and the timer). Click the <b>Aegis guard</b> to focus it; save Overdrive for when the shield is down.' : 'The hive heart. Break the <b>spines</b> and the <b>mortars</b>, then the core. Spines grow back, so press on. Below two thirds it shields; at a quarter it makes its last stand.';
   return `${(TRAITS[L.trait] || {}).text || ''} Break the <b>spines</b>, then the core.` + (L.hive.elite && (L.hive.elite.amber || L.hive.elite.violet) ? ' <b>Amber</b> and <b>violet</b> drones are elites: tougher, and they pay ore when they fall.' : '')
     + (L.hive.variants && L.hive.variants.aegis ? ' <b>Grey Aegis</b>: shield regrows, click it to focus.' : '') + (L.hive.variants && L.hive.variants.splitter ? ' <b>Green Splitters</b> burst: use Ring.' : '')
-    + (L.hive.raid ? ' <b>Raiders</b> hunt miners: Recall (R).' : '') + (L.mortars && L.mortars.length ? ' <b>Mortars</b> outrange you: use Spear.' : '');
+    + (L.hive.raid ? ` <b>Raiders</b> hunt miners: Recall${capNote('recall')}.` : '') + (L.mortars && L.mortars.length ? ' <b>Mortars</b> outrange you: use Spear.' : '');
 }
 // Short toasts for the new hive moves (PER-319): what it is and the answer.
 const HINTS = {
-  raid: (e) => `${e.n > 1 ? e.n + ' raiders' : 'A raider'} hunting your miners: Recall them (R) under the mothership's guns`,
+  raid: (e) => `${e.n > 1 ? e.n + ' raiders' : 'A raider'} hunting your miners: Recall them${capNote('recall')} under the mothership's guns`,
   phase: (e) => e.n === 2 ? 'Phase 2: the heart raises a shield in cycles. Hit the guard and the drones while it is up' : 'Last stand: no more shield, no more regrowth. Overdrive and finish it',
   shield: (e) => e.on ? 'Core shield up: shots barely hurt it. Clear the guards and drones' : 'Shield down: hit the core now',
   regrow: () => 'A spine grew back',
@@ -98,8 +100,26 @@ const fmt = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(
 S.toastT = 0;
 function toast(text, kind = '') { const el = $('toast'); el.textContent = text; el.className = 'show ' + kind; S.toastT = S.wall + 2.6; }
 
+// First-time hints (PER-358): the first unseen id of the list, one card at a time, never again in this browser.
+// Automated browsers (tests) see none unless the address has hints=1.
+const hintsOff = () => (typeof navigator !== 'undefined' && navigator.webdriver && !Q.get('hints')) || !!Q.get('bot') || Q.get('hints') === '0';
+function firstHint(ids) {
+  if (!ids.length || hintsOff() || !S.ui || S.ui.hintOpen) return;
+  if (S.ui.hintGap && S.ui.hintGap.sim === S.sim && S.sim && S.sim.t < S.ui.hintGap.t) return; // 20 s of play between two hints in one duel
+  const seen = seenHints(kv), id = ids.find(x => !seen.has(x) && FIRST_HINTS[x]);
+  if (!id) return;
+  markHint(kv, id); S.ui.hintOpen = id;
+  let el = $('firsthint');
+  if (!el) { el = document.createElement('div'); el.id = 'firsthint'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
+  el.innerHTML = `<p>${FIRST_HINTS[id](TOUCH)}</p><button type="button" class="fh-ok">Got it</button>`;
+  el.dataset.id = id; el.className = 'show';
+  const close = () => { if (el.dataset.id !== id) return; el.className = ''; S.ui.hintOpen = null; clearTimeout(S.ui.hintT); S.ui.hintGap = { sim: S.sim, t: S.sim ? S.sim.t + 20 : 0 }; };
+  el.querySelector('.fh-ok').onclick = close; S.ui.hintT = setTimeout(close, 15000);
+}
+function closeHint() { const el = $('firsthint'); if (el) el.className = ''; S.ui.hintOpen = null; clearTimeout(S.ui.hintT); }
+
 // run log (telemetry, kept in this browser only): read it with window.__dl.runs()
 function logRun(r) { try { const a = JSON.parse(kv.get('deepline.runs') || '[]'); a.push(r); kv.set('deepline.runs', JSON.stringify(a.slice(-200))); } catch (e) { /* private mode */ } }
 function countCmds(log) { const c = {}; for (const x of log) { const k = x.type + (x.kind ? ':' + x.kind : ''); c[k] = (c[k] || 0) + 1; } return c; }
 
-Object.assign(A, { hud, HINTS, fmt, toast, logRun, countCmds });
+Object.assign(A, { hud, HINTS, fmt, toast, logRun, countCmds, firstHint, closeHint });
