@@ -15,7 +15,7 @@ export const BRANCH_KEYS = ['lancer', 'bulwark', 'swarmer'];
 // Mk III of each branch; an evolution is its Mk III plus what the recipe adds (so tuning a Mk III moves its evolutions with it).
 const LANCER3 = { hp: 120, speed: 56, radius: 8, range: 84, dmg: 17, rate: 0.52, shield: 40, pierce: true };
 const BULWARK3 = { hp: 230, speed: 50, radius: 9, range: 54, dmg: 11, rate: 0.47, shield: 40, armor: 2, taunt: 70 };
-const SWARMER3 = { hp: 160, speed: 60, radius: 8, range: 62, dmg: 16, rate: 0.5, shield: 30, chain: 1, split: { kind: 'fighter', n: 2 } };
+const SWARMER3 = { hp: 160, speed: 60, radius: 8, range: 62, dmg: 16, rate: 0.5, shield: 40, chain: 1, split: { kind: 'fighter', n: 2 } };
 export const BRANCH_UNITS = {
   lancer:   { hp: 56, speed: 54, radius: 6, range: 74, dmg: 11, rate: 0.64, pierce: true },
   bulwark:  { hp: 90, speed: 48, radius: 7, range: 48, dmg: 7,  rate: 0.6,  armor: 1, taunt: 30 },
