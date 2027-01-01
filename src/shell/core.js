@@ -3,8 +3,8 @@
 import { addCodex } from '../sim/branch.js';
 import { S, A } from './state.js';
 import { createDuel } from '../sim/duel.js';
-import { HEAT, MUTATORS } from '../sim/data.js';
-import { newPilot, migratePilot, rankOf, nextRank, heatAvailable, xpFactor } from '../sim/pilot.js';
+import { HEAT, MUTATORS, EASY } from '../sim/data.js';
+import { newPilot, migratePilot, rankOf, nextRank, heatAvailable, easyAvailable, xpFactor } from '../sim/pilot.js';
 import { migrateRun } from '../sim/run.js';
 import { makeAudio } from '../audio.js';
 import { kv } from '../kv.js';
@@ -29,7 +29,7 @@ S.run = null;
 const SAVE = 'deepline.save';
 // Pilot rank across runs (PER-298): xp is kept in its own key, so it survives a lost or won run.
 const PILOT = 'deepline.pilot';
-S.pilot = newPilot(); S.heatSel = 0; S.mutSel = '';
+S.pilot = newPilot(); S.heatSel = 0; S.mutSel = ''; S.easySel = false;
 export function loadPilot() { try { S.pilot = migratePilot(JSON.parse(kv.get(PILOT) || 'null')); } catch (e) { S.pilot = newPilot(); } }
 export function savePilot() { try { kv.set(PILOT, JSON.stringify(S.pilot)); } catch (e) { /* private mode */ } }
 export function pilotHtml() {
@@ -42,6 +42,8 @@ export function pilotHtml() {
   const avail = heatAvailable(S.pilot, HEAT.length); if (S.heatSel > avail) S.heatSel = avail;
   const h = $('hard'); h.hidden = avail < 1; h.classList.toggle('on', S.heatSel > 0);
   h.textContent = S.heatSel > 0 ? `${HEAT[S.heatSel].name}: ${HEAT[S.heatSel].text} Pilot xp x${xpFactor({ heat: S.heatSel, mutator: S.mutSel })}.` : `Harder run: off (${avail} step${avail === 1 ? '' : 's'} open)`;
+  const ez = $('easy'); ez.hidden = !easyAvailable(S.pilot) || S.heatSel > 0; if (ez.hidden) S.easySel = false; // PER-411 D
+  ez.classList.toggle('on', S.easySel); ez.textContent = S.easySel ? `${EASY.name}: ${EASY.text}` : 'Easy: off (a gentler hive, offered after a lost run)';
   const mu = $('mut'); mu.hidden = S.heatSel < 1; if (S.heatSel < 1) S.mutSel = '';
   mu.classList.toggle('on', !!S.mutSel); mu.textContent = S.mutSel ? `Handicap: ${MUTATORS[S.mutSel].name}. ${MUTATORS[S.mutSel].text}` : 'Handicap: none (pick one for more xp)';
 }

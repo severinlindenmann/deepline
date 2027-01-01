@@ -93,5 +93,9 @@ export const TRAITS = {
   convoy: { label: 'Convoy', text: 'A hive supply ship crosses the field with 60 ore and 4 escorts. Kill it, or the hive builds drones from its ore.', field: { rocks: 21, crystals: 3 }, hive: {}, convoy: { first: 80, ore: 60, escorts: 4 } },
   wreckfield: { label: 'Wreckfield', text: 'Wrecks of an old battle: free scrap for a Scrapper. Few rocks, a weak hive, a few drones on guard.', field: { rocks: 17, crystals: 2 }, hive: { waveStart: -1, waveEvery: 4 }, wrecks: 1, garrison: 3 },
   market: { label: 'Market', text: 'A trading stop: every ship sells ore here at 1.5 credits each. Few rocks, a weak hive.', field: { rocks: 17, crystals: 2 }, hive: { waveStart: -1, waveEvery: 4 } },
-  nest:  { label: 'Nest',  text: 'Strong hive. Win it and take 4 cards.',      field: { rocks: 22, crystals: 3 }, hive: { waveStart: 2, waveGrow: 0.08 }, spines: 1, cards: 4 },
+  nest:  { label: 'Nest',  text: 'Strong hive. Win it and take 4 cards and pick a relic.', field: { rocks: 22, crystals: 3 }, hive: { waveStart: 2, waveGrow: 0.08 }, spines: 1, cards: 4, relic: true }, // PER-411 F: a Nest also offers a relic
+  // PER-411 C: sector traits that demand a formation. Raid: raiders hunt the miners early and often; a Ring fleet at home guards them (miners take `ring` x, else `open` x).
+  // Armoured: the core's plating cuts what a fleet deals to it (x `plate`) unless the fleet flies Spear.
+  raid:  { label: 'Raid',  text: 'Raiders hunt your miners from the start. Keep the fleet in Ring at home, or lose miners.', field: { rocks: 21, crystals: 3 }, hive: {}, raidTrait: { first: 30, every: 24, n: 2, ring: 0.4, open: 1.5 } },
+  armored: { label: 'Armoured core', text: 'The core is plated: only a Spear fleet breaks it fast. Other formations deal 25 % less to it.', field: { rocks: 22, crystals: 3 }, hive: {}, plate: 0.75 },
 };

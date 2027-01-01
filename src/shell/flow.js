@@ -3,7 +3,7 @@
 import { S, A } from './state.js';
 import { summary } from '../sim/duel.js';
 import { AUTO_PLANS, AUTO_SWITCH_TEXT, TRAITS, NODE_TYPES, SHOP, OUTPOST, HEAT, CADET, MOTHERSHIPS, MOTHERSHIP_KEYS, COMBAT_KINDS, BRANCH_MARK } from '../sim/data.js';
-import { RANKS, rankOf, sectorXp, lostXp, addXp, heatWon, coresFor } from '../sim/pilot.js';
+import { RANKS, rankOf, sectorXp, lostXp, addXp, heatWon, easyAvailable, coresFor } from '../sim/pilot.js';
 import { bountyFor } from '../sim/run.js';
 import { nextText } from '../ui/bounty.js';
 import { newRun, chooseNode, duelSetup, finishDuel, availableNodes, currentNode, pressure, totalJumps, cleanGhost, ghostFor, buyCrystal, cardPrice, outpostNet, outpostFlow, motherOf } from '../sim/run.js';
@@ -56,6 +56,7 @@ function start(resume, runMode, mother) {
   const rank = rankOf(S.pilot.xp).rank, m = runMode || Q.get('mode') || 'full';
   S.run = resume ? loadSave() : newRun(seed, rank, S.heatSel, S.mutSel, m, mother, S.pilot.lab);
   if (!S.run) S.run = newRun(seed, rank, S.heatSel, S.mutSel, m, mother, S.pilot.lab);
+  if (!resume && S.easySel && !(S.run.heat > 0) && easyAvailable(S.pilot)) S.run.easy = true; // PER-411 D: Easy, picked on the title after a lost run
   if (!resume && (Q.get('play') !== '1' || Q.get('autolock') === '1')) S.run.autoLock = true; // PER-409: a player's run earns the Autopilot card first; tests with play=1 keep it open
   // Cadet help (PER-366): until the first won run, Heat 0 starts gentler (sectorLevel). Tests and bots start with play=1 and keep the
   // normal hive unless they ask for it with cadet=1; cadet=0 turns it off.

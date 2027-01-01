@@ -6,6 +6,7 @@ import { spriteDataUrl } from '../render/sprites.js';
 const RAMPS = {
   convoy: [K.pl1, K.gold1, K.gold2, K.ore3], rich: [K.ash0, K.ore0, K.ore1, K.ore3], quiet: [K.pl1, K.pl3, K.pl4, K.pl6], nest: [K.hive2, K.hive5, K.hive7, K.hive9],
   elite: [K.hive1, K.hive4, K.hive7, K.hive9], shop: [K.ash0, K.ore1, K.ore3, K.gold2], dock: [K.pl1, K.cyan1, K.cyan2, K.cyan3], event: [K.pl1, K.violet1, K.violet2, K.pl6], unknown: [K.pl0 || K.pl1, K.pl1, K.pl3, K.pl4],
+  raid: [K.hive1, K.hive4, K.gold1, K.gold2], armored: [K.pl1, K.pl3, K.ash0, K.ore3],
   boss: [K.hive1, K.hive4, K.hive7, K.hive10], won: [K.rep0, K.rep1, K.cyan1, K.cyan3],
 };
 const BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];

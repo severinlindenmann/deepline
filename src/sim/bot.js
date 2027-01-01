@@ -15,11 +15,13 @@ export function smartBot() {
     else if (m.ore >= 25 && m.queue.length < 2) cmds.push({ type: 'build', kind: 'fighter' });
     if (mergeOptions(s).length) cmds.push({ type: 'merge' });
     const threat = s.units.filter(u => u.side === 1 && u.kind === 'drone' && hypot(u.x - mother.x, u.y - mother.y) < 130).length;
+    const raiders = s.level.raidGuard && s.units.some(u => u.side === 1 && u.v === 'raider'); // PER-411: a Raid sector wants Ring while raiders are about
+    if (raiders && s.player.formation !== 'ring') cmds.push({ type: 'formation', key: 'ring' });
     if (threat >= 3) { cmds.push({ type: 'order', x: mother.x + 40, y: mother.y }); if (attacking || s.player.formation !== 'ring') cmds.push({ type: 'formation', key: 'ring' }); attacking = false;
       if (m.overdrive >= 100 && s.player.odLeft <= 0 && threat >= 4) cmds.push({ type: 'overdrive', mode: 'bulwark' }); // PER-410: a big swarm at home: Bulwark (less damage, repair); at the core: Burst
     }
     else if ((m.power >= (s.level.boss ? 26 : 16) && (attacking || !s.units.some(u => u.side === 1 && u.elite))) || (attacking && m.power >= 8)) { // a careful player brings a bigger fleet to the boss
-      const want = s.player.odLeft > 0 && !s.units.some(u => u.kind === 'spine') ? 'spear' : 'wall'; // PER-318: Wall against spines and drones, Spear for the Overdrive burst at the open core
+      const want = (s.player.odLeft > 0 || s.level.corePlate) && !s.units.some(u => u.kind === 'spine') ? 'spear' : 'wall'; // PER-411: an armoured core wants Spear // PER-318: Wall against spines and drones, Spear for the Overdrive burst at the open core
       if (s.player.formation !== want) cmds.push({ type: 'formation', key: want });
       attacking = true;
       const harv = s.units.find(u => u.kind === 'harvester');
