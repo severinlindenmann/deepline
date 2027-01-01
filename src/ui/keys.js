@@ -12,12 +12,10 @@ export const KEYS = [
   { id: 'rebuild', key: 's', scope: 'duel', group: 'Build', text: 'Scrapper: 3 scrap turn the nearest wreck into a fighter' },
   { id: 'recall', key: 'r', scope: 'duel', group: 'Build', text: 'Miners home or back to work' },
   { id: 'od', key: ' ', scope: 'duel', group: 'Fight', text: 'Overdrive' },
-  { id: 'form1', key: '1', scope: 'duel', group: 'Fight', text: 'Wall formation' },
-  { id: 'form2', key: '2', scope: 'duel', group: 'Fight', text: 'Spear formation' },
-  { id: 'form3', key: '3', scope: 'duel', group: 'Fight', text: 'Ring formation' },
-  { id: 'stance1', key: 'q', scope: 'duel', group: 'Fight', text: 'Aggressive stance: swarm and fight' },
-  { id: 'stance2', key: 'w', scope: 'duel', group: 'Fight', text: 'Protective stance: follow my lead' },
-  { id: 'stance3', key: 'e', scope: 'duel', group: 'Fight', text: 'Defensive stance: hover at the mothership' },
+  { id: 'form1', key: '1', scope: 'duel', group: 'Fight', text: 'Order Attack: wall, hunts what comes near' },
+  { id: 'form2', key: '2', scope: 'duel', group: 'Fight', text: 'Order Focus: spear at the core' },
+  { id: 'form3', key: '3', scope: 'duel', group: 'Fight', text: 'Order Hold: ring at the mothership' },
+  { id: 'form4', key: '4', scope: 'duel', group: 'Fight', text: 'Order Guard: follow my clicks' },
   { id: 'bounty', key: 't', scope: 'duel', group: 'Fight', text: 'Take the sector bounty (first 20 seconds)' },
   { id: 'auto', key: 'a', scope: 'duel', group: 'Fight', text: 'Autopilot on or off' },
   { id: 'pause', key: 'p', scope: 'duel', group: 'Fight', text: 'Pause' },
@@ -77,12 +75,10 @@ export function helpRows() {
     if (k.id.startsWith('upg') && k.id !== 'upg1') continue;
     if (k.id.startsWith('card') && k.id !== 'card1') continue;
     if (k.id.startsWith('form') && k.id !== 'form1') continue;
-    if (k.id.startsWith('stance') && k.id !== 'stance1') continue;
     if (k.id.startsWith('step') && k.id !== 'step1') continue;
     if (k.id === 'node2') continue;
     if (/^ms\d$/.test(k.id) && k.id !== 'ms1') continue;
-    if (k.id === 'stance1') push(k.group, [cap('stance1'), cap('stance2'), cap('stance3')], 'Stance: aggressive, protective, defensive');
-    else if (k.id === 'form1') push(k.group, [cap('form1'), cap('form2'), cap('form3')], 'Formation: wall, spear, ring');
+    if (k.id === 'form1') push(k.group, [cap('form1'), cap('form2'), cap('form3'), cap('form4')], 'Orders: attack, focus, hold, guard');
     else if (k.id === 'step1') push(k.group, [cap('step1'), cap('step2'), cap('step3')], 'Hangar steps: fleet, parts, card');
     else if (k.id === 'card1') push(k.group, [1, 2, 3, 4].map((n) => cap('card' + n)), 'Take a card (card step)');
     else if (k.id === 'upg1') push(k.group, [cap('upg1') + '-' + cap('upg9')], 'Buy an upgrade (inventory open)');

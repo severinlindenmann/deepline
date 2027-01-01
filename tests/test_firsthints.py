@@ -41,6 +41,6 @@ def test_hint_keys_come_from_the_key_list(g):
     if '/dist/' in g.page.url:
         return  # the one-file build has no separate modules to import
     out = g.js("""async () => { const h = await import('./src/ui/firsthints.js'), k = await import('./src/ui/keys.js');
-      k.setBinding('stance1', 'u'); const t = h.FIRST_HINTS.stances(false); k.setBinding('stance1', null); return [t, h.FIRST_HINTS.stances(true)]; }""")
+      k.setBinding('form1', 'u'); const t = h.FIRST_HINTS.stances(false); k.setBinding('form1', null); return [t, h.FIRST_HINTS.stances(true)]; }""")
     assert '<b>U</b>' in out[0], out[0]
-    assert '<b>Q</b>' not in out[1] and 'Tap' in out[1], out[1]
+    assert '<b>1</b>' not in out[1] and 'Tap' in out[1], out[1]

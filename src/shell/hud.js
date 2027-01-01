@@ -2,7 +2,7 @@
 // Part of the game shell, split out of main.js (PER-347): shared state is S, functions other parts call are in A (src/shell/state.js).
 import { S, A } from './state.js';
 import { buildCost, summary, mergeOptions, shipOf, craftBlocked } from '../sim/duel.js';
-import { TELEGRAPH, OVERDRIVE, TRAITS, FORMATIONS, SMELTER, MARK } from '../sim/data.js';
+import { TELEGRAPH, OVERDRIVE, TRAITS, SMELTER, MARK } from '../sim/data.js';
 import { branchOf } from '../sim/branch.js';
 import { branchPickHtml } from '../ui/branches.js';
 import { kv } from '../kv.js';
@@ -71,9 +71,7 @@ function hud(force) {
   const odLeftToFull = Math.ceil((OVERDRIVE.max - m.overdrive) / (OVERDRIVE.perSecond * (S.sim.mods.odRate || 1)));
   put('od-sub', m.odLeft > 0 ? `${m.odLeft.toFixed(0)} s left` : m.overdrive >= 100 ? 'ready: 2x fire' : `full in ${odLeftToFull} s`, 'textContent');
   $('b-od').classList.toggle('run', m.odLeft > 0);
-  for (const b of document.querySelectorAll('[data-form]')) b.classList.toggle('on', b.dataset.form === m.formation);
-  put('fm-text', FORMATIONS[m.formation].text, 'textContent');
-  A.paintStance(m.stance);
+  A.paintOrder(m.formation, m.stance);
   $('b-od').classList.toggle('ready', m.overdrive >= 100 && m.odLeft <= 0);
   $('b-od').classList.toggle('active', m.odLeft > 0);
   $('b-od').classList.toggle('off', m.overdrive < 100 && m.odLeft <= 0);

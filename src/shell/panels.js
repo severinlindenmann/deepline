@@ -2,8 +2,7 @@
 // Part of the game shell, split out of main.js (PER-347): shared state is S, functions other parts call are in A (src/shell/state.js).
 import { S, A } from './state.js';
 import { summary } from '../sim/duel.js';
-import { stanceSvg } from '../render/stanceicons.js';
-import { STANCES } from '../sim/data.js';
+import { ORDER, orderOf } from '../ui/orders.js';
 import { mapHtml, inventoryHtml, versusMapHtml, helpHtml } from '../ui/overlays.js';
 import { cap } from '../ui/keys.js';
 import { $, put, sfx } from './core.js';
@@ -48,13 +47,11 @@ $('b-map').onclick = () => ovToggle('map'); $('b-inv').onclick = () => ovToggle(
 $('ov').addEventListener('pointerdown', (e) => { if (e.target === $('ov')) ovHide(); });
 $('ov-body').addEventListener('click', (e) => { const b = e.target.closest('[data-field]'); if (b && !b.disabled) ovBuy(b.dataset.field); });
 
-// Stance buttons and the name on the bar (PER-346).
-const STANCE_SHORT = { aggressive: 'Attack', protective: 'Follow', defensive: 'Guard' };
-function paintStance(key) {
-  const b = $('b-stance');
-  put('stance-now', STANCES[key].name, 'textContent');
-  if (b.dataset.k !== key) { b.dataset.k = key; $('stance-ico').innerHTML = stanceSvg(key); put('stance-lab', STANCE_SHORT[key], 'textContent'); b.classList.toggle('on', key !== 'aggressive'); }
-  b.title = STANCES[key].name + ': ' + STANCES[key].text + ' Tap to change the stance.';
+// Order buttons and the name on the bar (F11, PER-391; was stances PER-346).
+function paintOrder(formation, stance) {
+  const id = orderOf(formation, stance), o = ORDER[id];
+  for (const b of document.querySelectorAll('[data-order]')) b.classList.toggle('on', b.dataset.order === id);
+  put('stance-now', o.name, 'textContent'); put('fm-text', o.text, 'textContent');
 }
 
-Object.assign(A, { ovRender, fillCaps, touchQ, syncTouch, ovHide, ovToggle, ovBuy, paintStance });
+Object.assign(A, { ovRender, fillCaps, touchQ, syncTouch, ovHide, ovToggle, ovBuy, paintOrder });

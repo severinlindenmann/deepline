@@ -58,5 +58,7 @@ body[data-mode=paused] #firsthint, body:has(#ov:not([hidden])) #firsthint, body[
 #queue .q-it::after { display: none; }
 @media (max-width: 760px), (max-height: 520px) { #queue.hud { padding: 3px 6px; font-size: 11px; } #queue .q-lbl { display: none; } }
 /* F9: the Mk I-III numbers are counts, not buttons: show their names so they are not read as ships without a key */
-#g-fighters .cnt .mk small { display: inline !important; font: 500 10px var(--H); color: var(--dust); margin-left: 1px; }
+#g-fighters .cnt .mk.fighter { border-left: 2px solid var(--edge); padding-left: 8px; } #g-fighters .cnt .mk { cursor: default; }
 #queue .q-it:not(.now) i::after { display: none; }
+/* F11: order labels (Attack, Focus, Hold, Guard) fit the small buttons of a phone */
+@media (max-width: 900px), (max-height: 520px) { #actions .fm b { font-size: 10px !important; letter-spacing: 0 !important; } }
