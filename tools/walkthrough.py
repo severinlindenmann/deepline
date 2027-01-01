@@ -19,7 +19,11 @@ def run(tag, w, h, touch):
             n[0] += 1; pg.wait_for_timeout(700)
             if check:
                 try: check_screen(g, w, h, name)
-                except AssertionError as e: problems.append(f'{tag}: {e}')
+                except AssertionError as e:
+                    if not touch:  # the 30 px size rule is for fingers; on a desktop only "sideways" and "wider" count (PER-327)
+                        e = AssertionError(str([x for x in eval(str(e).split(': ', 1)[1]) if 'too small' not in x]) if 'too small' in str(e) else str(e))
+                        if str(e) == '[]': return pg.screenshot(path=str(out / f'{tag}-{n[0]:02d}-{name}.png'))
+                    problems.append(f'{tag}: {e}')
             pg.screenshot(path=str(out / f'{tag}-{n[0]:02d}-{name}.png'))
         click = (lambda s: pg.tap(s)) if touch else (lambda s: pg.click(s))
         snap('title')
@@ -46,15 +50,17 @@ def run(tag, w, h, touch):
                     click('#b-pause'); snap('pause', False); click('#resume')
             s = g.step(420)
             if s['phase'] != 'won':
-                g.js('window.__dl.finish()'); snap('run-lost'); print(tag, 'lost in duel', jump+1); return
+                g.js('window.__dl.finish()'); snap('run-lost'); print(tag, 'lost in duel', jump+1, '(scripted clicks are weak; boss and end screens follow in dev mode)')
+                g.open('dev=1&at=boss&fleet=strong&hold=1&seed=3'); pg.wait_for_timeout(500); break
             assert g.js('window.__dl.finish()') == 'hangar'
             snap(f'hangar{jump+1}')
             click('[data-screen=hangar] [data-r] >> nth=0'); snap(f'hangar{jump+1}-card-taken')
             if pg.locator('#hg-go').is_visible(): click('#hg-go')
             mode = g.js('window.__dl.mode()'); snap(f'after-hangar{jump+1}-{mode}')
             if mode != 'map': print(tag, 'after hangar', mode); pg.keyboard.press('Escape')
-        click('.node.boss'); snap('boss-card')
-        if g.js('window.__dl.mode()') == 'map': click('.node.boss.peek')
+        if g.js('window.__dl.mode()') == 'map':
+            click('.node.boss'); snap('boss-card')
+            if g.js('window.__dl.mode()') == 'map': click('.node.boss.peek')
         g.step(1); snap('boss-start')
         s = g.step(450); g.js('window.__dl.finish()'); pg.wait_for_timeout(1200); snap('run-end')
         print(tag, 'final', g.js('window.__dl.mode()'), s.get('phase'), 'errors', g.errors or 'none')

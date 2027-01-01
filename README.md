@@ -65,6 +65,9 @@ Balance gate (every change to `src/sim/` ends with it, PER-343): `sh tools/balan
 | Live 1v1 duel | `src/sim/versus.js` two motherships on a mirrored field, no hive (numbers `VERSUS` in data.js; `viewOf` mirrors the game so each player sees their ship on the left). `src/ui/versus.js` lockstep client: turns of 6 ticks, 3 turns input delay, fingerprint every 10 turns. Relay `publish/deepline/duel.py` (api/duel/open, list, join, sync; rooms in memory). Title button Live duel only in the released app. Checks: `tools/duel_two_browsers.py` (two browsers, real server, `--url` for the live app), `tools/versus_sim.py` (balance + replay), e2e `tests/test_versus.py` |
 | `docs/` | `gdd.md` one-page design, `combat.md` fleet rules, `art.md` art rules, `playtest.md` |
 
+## Release checks (PER-327)
+Before a release: `sh tools/check.sh` (lint, node tests with golden trace, balance smoke, whole browser suite), `uv run --with playwright python tools/walkthrough.py <outdir>` (a whole run with real clicks on desktop, phone portrait and landscape; when its scripted fleet loses in duel 3 it jumps to the boss in dev mode so the end screens are still shot), and the two live-duel tests on this Mac: `EXTRA_POWER=off sh tools/e2e.sh -k two_browsers`. Then `tools/release.py`.
+
 ## Rules
 - In `src/sim/` never call `Math.sin/cos/atan2/hypot/pow/exp` (engines may differ in the last digit): use `dmath.js`. A change of rules changes the pinned hash in `tests/test_lockstep.py` on purpose.
 - The simulation never touches the DOM, `Math.random` or the clock. The player changes the game only through `command()`; every command is logged with its tick, so a seed plus the log replays a game (ghosts and lockstep later).
