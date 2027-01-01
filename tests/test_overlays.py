@@ -22,7 +22,7 @@ def test_map_and_inventory_open_pause_and_close_with_the_same_key(g):
     assert g.js('window.__dl.overlay()') == '' and not g.page.is_visible('#ov')
     g.key('i')
     assert g.js('window.__dl.overlay()') == 'inv' and g.page.is_visible('#ov .ov-head h2:text("Inventory")')
-    assert g.page.locator('#ov [data-field]').count() == 5 and g.page.locator('#ov .slot').count() == 3
+    assert g.page.locator('#ov [data-field]').count() == 5 and g.page.locator('#ov .sh-slot').count() == 3
     g.key('g')                                  # the other overlay replaces it
     assert g.js('window.__dl.overlay()') == 'map'
     g.key('Escape')
@@ -89,12 +89,14 @@ def test_same_upgrades_same_game(g):
     assert play() == play()
 
 
-def test_overlays_are_closed_in_the_title_and_the_hangar(g):
+def test_overlays_are_closed_in_the_title_and_only_the_shop_opens_in_the_hangar(g):
     g.open('hold=1')
     g.key('g'); g.key('i')
     assert g.js('window.__dl.overlay()') == ''
     g.open('dev=1&at=hangar&hold=1')
-    g.key('i'); assert g.js('window.__dl.overlay()') == ''
+    g.key('g'); assert g.js('window.__dl.overlay()') == ''
+    g.key('i'); assert g.js('window.__dl.overlay()') == 'inv', 'PER-406: the inventory with its shop opens in the hangar'
+    g.key('Escape'); assert g.js('window.__dl.overlay()') == ''
 
 
 def test_map_in_the_boss_fight_shows_no_next_sector(g):
