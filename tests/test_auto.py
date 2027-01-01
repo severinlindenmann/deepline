@@ -78,3 +78,35 @@ def test_autopilot_setting_follows_the_run_into_the_next_sector(g):
     assert s['phase'] == 'won', s
     g.js('window.__dl.finish()')
     assert all(g.js('window.__dl.run().auto').values())
+
+
+def test_autopilot_is_locked_until_the_card_is_earned(g):   # PER-409
+    g.open('dev=1&at=s1&fleet=auto&autolock=1&hold=1')
+    assert g.state()['autoLock']
+    assert 'locked' in g.page.text_content('#auto-b').lower()
+    g.key('a')
+    assert not any(g.state()['auto'].values()), 'locked: the key does nothing'
+    g.page.click('#b-plan', force=True)
+    assert g.state()['plan'] == 'balanced'
+    assert 'locked' in g.page.text_content('#auto-help').lower() or 'card' in g.page.text_content('#auto-help').lower()
+
+
+def test_plan_buttons_and_explanations(g):                  # PER-409
+    g.open('play=1&hold=1&seed=5')
+    assert not g.state()['autoLock']
+    assert g.page.text_content('#b-plan') == 'Plan: Balanced'
+    g.page.click('#b-plan'); g.step(0.2)
+    assert g.state()['plan'] == 'eco' and g.page.text_content('#b-plan') == 'Plan: Eco'
+    g.page.hover('#g-auto')
+    assert 'Weak spot' in g.page.text_content('#auto-help') and 'miners' in g.page.text_content('#auto-help').lower()
+    assert g.page.is_visible('#auto-help')
+    for _ in range(2): g.page.click('#b-plan')
+    g.step(0.2)
+    assert g.state()['plan'] == 'turtle'
+    for k in ['build', 'merge', 'attack', 'recall']:
+        assert len(g.page.get_attribute(f'[data-auto={k}]', 'title')) > 40, k
+    g.page.click('#b-plan'); g.page.click('#b-plan')   # turtle -> balanced -> eco
+    assert g.state()['plan'] == 'eco'
+    g.key('a')
+    s = g.step(60)
+    assert s['miners'] >= 6, 'Eco keeps six miners'

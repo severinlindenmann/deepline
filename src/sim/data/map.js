@@ -31,7 +31,7 @@ export const NODE_WEIGHTS = { fight: 5, unknown: 2.2, event: 1.6, shop: 1.1, doc
 
 export const ELITE = { k: 0.8, hiveHp: 1.15, salvage: 1.5, spines: 1 };
 
-export const SHOP = { price: { common: 70, rare: 120, legendary: 200 }, partDiscount: 0.75, crystal: 60, crystalMax: 2, cards: 3 };
+export const SHOP = { price: { common: 70, rare: 120, legendary: 200 }, partDiscount: 0.75, crystal: 60, crystalMax: 2, cards: 3, shipSell: 0.5 };
 
 export const DOCK = { fighters: 4, crystal: 1 };
 

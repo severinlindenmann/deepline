@@ -13,7 +13,7 @@ function syncDev() {
   $('dev').hidden = !S.dev;
 }
 function devStart(where, fleet) {
-  S.run = devRun(where, fleet, Number(Q.get('seed') || 1), Q.get('mode') || 'classic'); S.run.rank = Number(Q.get('rank') || 1); A.enter();
+  S.run = devRun(where, fleet, Number(Q.get('seed') || 1), Q.get('mode') || 'classic'); S.run.rank = Number(Q.get('rank') || 1); if (Q.get('autolock') === '1') S.run.autoLock = true; A.enter();
 }
 function devDuel(what) { // only in dev mode: end the duel or add ore at once
   if (!S.dev || S.mode !== 'play' || S.sim.phase !== 'play') return;

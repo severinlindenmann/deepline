@@ -1,10 +1,10 @@
 // In-run overlays (PER-333): the star map (G) and the inventory (I), opened during a duel.
 // Drawing only: reads the run, the duel and the data; the one thing the player changes (a mid-round upgrade) goes
 // through command(sim, {type:'field', id}) in main.js. No emoji: little pixel icons and plain words.
-import { TRAITS, NODE_TYPES, CARDS, AI_WISHES, FIELD_UPGRADES, MARK, OUTPOST, ELITES, VARIANTS, MUTATORS, FIELD_STEP, sectorLevel } from '../sim/data.js';
+import { TRAITS, NODE_TYPES, CARDS, AI_WISHES, MARK, OUTPOST, ELITES, VARIANTS, MUTATORS, COMBAT_KINDS, sectorLevel } from '../sim/data.js';
 import { outpostNet, outpostFlow, pressure, totalJumps } from '../sim/run.js';
-import { moduleSlots } from './modules.js';
-import { fieldCost, fieldBlocked } from '../sim/duel.js';
+import { shopHtml, walletHtml } from './shop.js';
+import { mkOf } from '../sim/branch.js';
 import { spriteDataUrl } from '../render/sprites.js';
 import { planetUrl, cardArt } from './look.js';
 import { cap, capNote, helpRows } from './keys.js';
@@ -104,27 +104,24 @@ export function relics(run) {
   if (MUTATORS[run.mutator]) out.push({ name: MUTATORS[run.mutator].name, text: MUTATORS[run.mutator].text });
   return out;
 }
-export function inventoryHtml(run, sim, m) {
-  const slots = moduleSlots(run);
+// m: the duel summary, or in the hangar what the run carries (hangarCarry). ctx: { hangar, swap, names } for the shop (PER-406).
+export function hangarCarry(run) {
+  const f = run.fleet || {}, mk = (n) => Object.keys(f).filter((k) => COMBAT_KINDS.includes(k) && mkOf(k) === n).reduce((a, k) => a + (f[k] || 0), 0);
+  return { ore: run.ore, crystal: run.crystal, fighters: f.fighter || 0, heavies: mk(2), elites: mk(3), miners: null, power: null, ships: f };
+}
+export function inventoryHtml(run, sim, m, ctx = {}) {
   const NEW = { swarmling: 'Swarmlings', dart: 'Darts', anvil: 'Anvils', longbow: 'Longbows', mender: 'Menders', raider: 'Raiders', hook: 'Hooks' }; // PER-339: the mothership's own ships, when it has any
   const fleet = ['fighter', 'heavy', 'elite'].map((k) => `<div class="mk ${k}"><img src="${spriteDataUrl(k, 3)}" alt=""><b>${m[k === 'fighter' ? 'fighters' : k === 'heavy' ? 'heavies' : 'elites']}</b><span>${MARK[k]}</span></div>`).join('') +
     Object.keys(NEW).filter((k) => m.ships && m.ships[k] > 0).map((k) => `<div class="mk ${k}"><img src="${spriteDataUrl(k, 3)}" alt=""><b>${m.ships[k]}</b><span>${NEW[k]}</span></div>`).join('') +
-    `<div class="mk"><img src="${spriteDataUrl('miner', 3)}" alt=""><b>${m.miners}</b><span>miners</span></div>`;
+    (m.miners !== null && m.miners !== undefined ? `<div class="mk"><img src="${spriteDataUrl('miner', 3)}" alt=""><b>${m.miners}</b><span>miners</span></div>` : '');
   const cards = run.cards.length ? run.cards.map((id) => { const c = CARDS.find((x) => x.id === id); return `<div class="ic ${c.rarity}" title="${esc(c.text)}">${cardArt(id)}<b>${esc(c.name)}</b><small>${esc(c.text)}</small></div>`; }).join('') : '<p class="note">No cards yet. You pick one after every sector.</p>';
   const rel = relics(run);
-  const mods = slots.map((s, i) => `<div class="slot ${s.id ? '' : 'empty'}"><small>Slot ${i + 1}</small><b>${esc(s.name)}</b><span>${esc(s.text)}</span></div>`).join('');
-  const ups = FIELD_UPGRADES.map((u, i) => {
-    const why = fieldBlocked(sim, u.id), cost = fieldCost(sim, u.id), poor = !why && m.ore < cost;
-    return `<button class="up ${why ? 'done' : poor ? 'poor' : ''}" data-field="${u.id}" ${why ? 'disabled' : ''}><kbd>${cap('upg' + (i + 1))}</kbd><b>${esc(u.name)}</b><span>${esc(u.text)}</span>` +
-      `<i>${why === 'bought' ? 'Fitted' : why ? esc(why) : `${cost} ore${poor ? ` (${cost - m.ore} short)` : ''}`}</i></button>`;
-  }).join('');
-  return `<div class="ov-head"><h2>Inventory</h2><span class="sub">The duel is paused</span></div>` +
-    `<div class="ov-res"><div><b style="color:var(--ore)">${m.ore}</b><span>ore</span></div><div><b style="color:var(--gold)">${m.crystal}</b><span>crystal</span></div><div><b>${m.power}</b><span>fleet power</span></div></div>` +
-    `<div class="ov-grid inv"><section class="ov-sec"><h3>Fleet</h3><div class="fleet4">${fleet}</div>` +
-    `<h3>Modules</h3><div class="slots">${mods}</div></section>` +
+  const wallet = walletHtml({ ore: m.ore, crystal: m.crystal, credits: run.credits !== undefined ? run.credits || 0 : null, alloy: run.alloy !== undefined && (ctx.hangar ? true : m.alloy !== null) ? (ctx.hangar ? run.alloy || 0 : m.alloy) : null, power: m.power ?? null });
+  return `<div class="ov-head"><h2>Inventory</h2><span class="sub">${ctx.hangar ? 'Shop open: swap, sell and buy here' : 'The duel is paused'}</span></div>` + wallet +
+    shopHtml(run, { hangar: !!ctx.hangar, sim, m, swap: ctx.swap, names: ctx.names }) +
+    `<div class="ov-grid inv"><section class="ov-sec"><h3>Fleet</h3><div class="fleet4">${fleet}</div></section>` +
     `<section class="ov-sec"><h3>Cards and relics</h3><div class="cards">${cards}</div>` +
-    (rel.length ? `<ul class="rel">${rel.map((r) => `<li><b>${esc(r.name)}</b> ${esc(r.text)}</li>`).join('')}</ul>` : '<p class="note">No relics yet. Your AI chip offers them as wishes in the hangar.</p>') + `</section>` +
-    `<section class="ov-sec wide"><h3>Upgrade now <small>fitted once each, every one makes the next cost ${FIELD_STEP} more</small></h3><div class="ups">${ups}</div></section></div>`;
+    (rel.length ? `<ul class="rel">${rel.map((r) => `<li><b>${esc(r.name)}</b> ${esc(r.text)}</li>`).join('')}</ul>` : '<p class="note">No relics yet. Your AI chip offers them as wishes in the hangar.</p>') + `</section></div>`;
 }
 
 // The key list (PER-345): built from the one key list, so it always matches the caps on the buttons.

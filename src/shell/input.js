@@ -18,6 +18,8 @@ function act(c) {
   if (c.type === 'merge' && !c.branch && S.run && !S.run.branchAsked && (mergeOptions(S.sim).slice(-1)[0] || {}).branch) { askBranch(); return false; } // PER-410 E: the first Mk I merge of a run asks once (a pick in the hangar counts)
   if (c.type === 'overdrive' && !c.mode && S.sim.player.overdrive >= 100 && S.sim.player.odLeft <= 0 && c.ask) { askOverdrive(); return false; } // PER-410 A: from the button
   const ok = command(S.sim, c);
+  if (!ok && (c.type === 'auto' || c.type === 'autoplan') && S.sim.autoLock) A.toast('Autopilot is locked: take the Autopilot core card after a sector to earn it');
+  if (ok && c.type === 'autoplan') A.toast('Autopilot plan: ' + S.sim.player.plan);
   if (ok && (c.type === 'order' || c.type === 'retreat')) S.ui.orders++;
   if (ok && c.type === 'overdrive') S.ui.overdrives++;
   if (ok && c.type === 'auto') A.toast(Object.values(S.sim.player.auto).every(Boolean) ? 'Autopilot ON' : Object.values(S.sim.player.auto).some(Boolean) ? 'Autopilot ON for: ' + Object.keys(S.sim.player.auto).filter(k => S.sim.player.auto[k]).join(', ') : 'Autopilot OFF');
@@ -91,6 +93,8 @@ addEventListener('keydown', (e) => {
   if ((S.mode === 'runwon' || S.mode === 'runlost') && is('retry', k)) { const b = $(S.mode === 'runwon' ? 'won-harder' : 'lost-retry'); if (b && !b.hidden) { b.click(); return; } }
   if (S.mode === 'ships') { const n = [1, 2, 3, 4, 5, 6, 7, 8].find((i) => is('ms' + i, k)); if (n) document.querySelector(`[data-ms="${MOTHERSHIP_KEYS[n - 1]}"]`).click(); else if (is('launch', k)) { e.preventDefault(); A.start(false, S.shipMode, A.lastMother()); } else if (k === 'escape') setMode('title'); return; }
   if ((S.mode === 'runwon' || S.mode === 'runlost') && is('again', k)) { A.again(); return; }
+  if (S.mode === 'hangar' && (is('inv', k) || (S.ui.ov === 'inv' && is('close', k)))) { A.ovToggle('inv'); return; } // PER-406: the shop in the hangar
+  if (S.mode === 'hangar' && S.ui.ov) return;   // the shop is open: hangar keys wait until it closes
   if (S.mode === 'hangar') {
     const step = +document.querySelector('.hangar').dataset.step;
     const cardN = [1, 2, 3, 4].find((n) => is('card' + n, k)), stepN = [1, 2, 3].find((n) => is('step' + n, k));

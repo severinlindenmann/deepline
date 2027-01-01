@@ -21,7 +21,7 @@ Later UI tickets (PER-315, PER-317) build on it.
 - **Pixel art only for the world** (ships, rocks, planets, card art). Type and panels are smooth.
 - **Fonts:** Chakra Petch SemiBold for headings and numbers, Barlow Medium/SemiBold for text (OFL, in `assets/fonts/`,
   inlined by `tools/bundle.py`). No upper-case letter spacing.
-- **Palette:** ink #0b0a14, plum #1b1530, plum edge #3a2a52, dust #8a74a0, parchment #d9c8a0, cream #fff3d0, steel #8d9bb4,
+- **Palette:** ink #0b0a14, plum #1b1530, plum edge #3a2a52, dust #a08cb8, parchment #d9c8a0, cream #fff3d0, steel #8d9bb4,
   ore #ffb347. Accents: gold #ffd84a (best action, chosen) and hive pink #ff5a8a (hive, danger). Cyan #5ef0f0 means your ships.
 - **Plate:** one panel shape everywhere: 2 px edge, 45 degree cuts top-left and bottom-right, flat 6 px drop shadow.
 - **Buttons:** one gold filled primary button per screen. Other actions are dark chips with the words written out

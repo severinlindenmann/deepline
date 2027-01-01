@@ -18,6 +18,7 @@
 <link rel="stylesheet" href="css/branches.css">
 <link rel="stylesheet" href="css/modules.css">
 <link rel="stylesheet" href="css/polish.css">
+<link rel="stylesheet" href="css/shop.css">
 </head>
 <body data-mode="title">
 <div id="stage"><canvas id="screen"></canvas></div>
@@ -39,7 +40,7 @@
 <div id="ov" hidden><div class="ov-card" role="dialog" aria-modal="true"><button id="ov-x" class="ov-x">Close <kbd data-kbd="close"></kbd></button><div id="ov-body"></div></div></div>
 <div id="toast"></div>
 <div id="turn">Turn the phone sideways for a bigger view</div>
-<div id="sound-top"><button class="b-sound b-music">Music <kbd data-kbd="music"></kbd></button> <button class="b-sound b-snd">Sound <kbd data-kbd="sound"></kbd></button> <button class="b-sound" id="b-help-top">Keys <kbd data-kbd="help"></kbd></button> <span class="pick" id="pick-music"><span class="pl">Music</span><button data-mstyle="classic">A</button><button data-mstyle="synthwave">B</button><button data-mstyle="ambient">C</button></span> <span class="pick" id="pick-sfx"><span class="pl">Sound</span><button data-sstyle="classic">A</button><button data-sstyle="soft">B</button></span></div>
+<div id="sound-top"><button class="b-sound b-music">Music <kbd data-kbd="music"></kbd></button> <button class="b-sound b-snd">Sound <kbd data-kbd="sound"></kbd></button> <button class="b-sound" id="b-help-top">Keys <kbd data-kbd="help"></kbd></button></div>
 <div class="panel" id="dev" hidden>
   <div class="lbl" style="color:var(--ore)">Dev mode</div>
   <select id="dev-where"></select><select id="dev-fleet"></select>
@@ -67,7 +68,7 @@
       <button class="fm" data-order="guard" title="Guard: follows your clicks and fights only near them or the mothership."><svg viewBox="-1 -1 14 18" width="22" height="28" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M1 2h10v2H1zM1 4h2v6H1zM9 4h2v6H9zM3 10h2v2H3zM7 10h2v2H7zM5 12h2v2H5z"/></svg><b>Guard</b><kbd data-kbd="form4"></kbd></button></div><div id="fm-text"></div></div>
     <div class="grp" id="g-auto"><div class="gt">Autopilot <b id="auto-state" class="auto-state">OFF</b></div>
       <button class="act" id="b-auto"><b id="auto-b">Auto OFF</b><small id="auto-s">tap to turn on</small><kbd data-kbd="auto"></kbd></button>
-      <div id="autobox"><button data-auto="build" title="Builds miners and fighters by itself when you have ore">Build</button><button data-auto="merge" title="Merges two ships of a kind by itself">Merge</button><button data-auto="attack" title="Sends every new ship at the hive by itself (risky: ships arrive one by one)">Attack</button><button data-auto="recall" title="Brings miners home by itself when a swarm comes">Recall</button></div></div>
+      <div id="autobox"><button data-auto="build" title="Builds miners and fighters by itself when you have ore">Build</button><button data-auto="merge" title="Merges two ships of a kind by itself">Merge</button><button data-auto="attack" title="Sends every new ship at the hive by itself (risky: ships arrive one by one)">Attack</button><button data-auto="recall" title="Brings miners home by itself when a swarm comes">Recall</button><button id="b-plan" title="The plan the autopilot follows">Plan</button></div><div id="auto-help"></div></div>
   </div>
 </div>
 
@@ -114,6 +115,8 @@
     <div class="pm-sec">
       <div class="pm-line"><label for="pm-sfx">Sound</label><input type="range" id="pm-sfx" min="0" max="100" step="5"><output id="pm-sfx-n"></output><button class="pm-b" id="pm-snd">Sound on <kbd data-kbd="sound"></kbd></button></div>
       <div class="pm-line"><label for="pm-mus">Music</label><input type="range" id="pm-mus" min="0" max="100" step="5"><output id="pm-mus-n"></output><button class="pm-b" id="pm-music">Music on <kbd data-kbd="music"></kbd></button></div>
+      <div class="pm-line"><label>Music style</label><span class="pm-seg" id="pm-mstyle"><button data-mstyle="classic">A</button><button data-mstyle="synthwave">B</button><button data-mstyle="ambient">C</button></span></div>
+      <div class="pm-line"><label>Sound style</label><span class="pm-seg" id="pm-sstyle"><button data-sstyle="classic">A</button><button data-sstyle="soft">B</button></span></div>
       <div class="pm-line" id="pm-speed-line"><label>Speed <kbd data-kbd="speed"></kbd></label><span class="pm-seg" id="pm-speed"><button data-speed="0.5">0.5x</button><button data-speed="1">1x</button><button data-speed="2">2x</button><button data-speed="3">3x</button></span></div>
       <div class="pm-line pm-two" id="pm-auto-line"><button class="pm-b" id="pm-auto">Autopilot off <kbd data-kbd="auto"></kbd></button><span id="pm-keys-line"><button class="pm-b" id="pm-keys">All keys <kbd data-kbd="help"></kbd></button></span></div>
     </div>
@@ -141,7 +144,7 @@
 </div>
 <div class="screen" data-screen="hangar" hidden>
   <div class="panel card-main wide hangar">
-    <div class="hg-head"><div><div class="sub" id="hg-sub">Sector clear</div><h2>Hangar</h2><div id="hg-bounty" hidden></div></div><div class="stats" id="hg-stats"></div></div>
+    <div class="hg-head"><div><div class="sub" id="hg-sub">Sector clear</div><h2>Hangar</h2><div id="hg-bounty" hidden></div></div><div class="stats" id="hg-stats"></div><button class="hg-shop" id="hg-shop" title="Swap, sell and buy in one place"><b>Shop</b><small>swap · sell · buy</small><kbd data-kbd="inv"></kbd></button></div>
     <div class="hg-steps" id="hg-steps"><button data-hgstep="1"><i>1</i>Fleet</button><button data-hgstep="2"><i>2</i>Parts</button><button data-hgstep="3"><i>3</i>Card</button></div>
     <div class="hg-grid">
       <section class="sec"><div class="sec-t"><i>1</i>Your fighters</div>

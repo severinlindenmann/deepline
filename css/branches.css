@@ -45,6 +45,12 @@
   .hg-codex { display: none; } /* the codex is in the desktop hangar; upright phones have no room */
   #hg-fleet { flex-wrap: nowrap; } #hg-fleet > * { flex: 1 1 0; min-width: 0; overflow: hidden; } #hg-fleet > * > span { display: none; } /* one row, as before branches: icon and count, the name is the tooltip */
 }
+
+/* Fighter roles (PER-407): one colour per role on the picker and the hangar cards */
+.hg-branch .hb { position: relative; }
+.hg-branch .hb .role { position: absolute; top: 2px; right: 2px; text-decoration: none; font-size: 9px !important; padding: 0 3px !important; font: 700 10px var(--H, sans-serif); letter-spacing: .14em; text-transform: uppercase; padding: 1px 6px; border: 1px solid currentColor; }
+.role-lancer { color: #ffd166; } .role-bulwark { color: #5ad1ff; } .role-swarmer { color: #ff8fb0; }
+.branch-pick .br[data-branch="lancer"] { border-bottom-color: #ffd166; } .branch-pick .br[data-branch="bulwark"] { border-bottom-color: #5ad1ff; } .branch-pick .br[data-branch="swarmer"] { border-bottom-color: #ff8fb0; }
 /* PER-410: the two once-asked picks (Overdrive Burst or Bulwark; first merge branch), floating above the bottom bar */
 #od-ask, #branch-ask { position: fixed; left: 50%; bottom: 150px; transform: translateX(-50%); display: flex; flex-wrap: wrap; gap: 6px; align-items: stretch; justify-content: center; max-width: min(94vw, 720px); padding: 8px 10px; background: var(--plum, #1a1430); outline: 2px solid var(--gold, #e8c060); z-index: 6; pointer-events: auto; }
 #od-ask[hidden], #branch-ask[hidden] { display: none; }

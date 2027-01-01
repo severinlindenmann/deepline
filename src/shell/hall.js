@@ -23,7 +23,7 @@ function startDaily() {
   const day = today(), R = dailyRules(day), counts = dailyCounts(taken(), day);
   if (counts) kv.set('deepline.daily', JSON.stringify({ day }));
   S.run = newRun(R.seed, R.rank, R.heat, R.mutator, R.mode, R.mother, R.lab);
-  S.run.daily = { day, counts };
+  S.run.daily = { day, counts }; S.run.autoLock = true; // PER-409
   A.toast(counts ? 'Daily run: the same sectors for every pilot today. This try counts.' : 'Daily run as practice: your try of today is used.');
   A.meetGhost(); save(); dailyLabel(); A.enter();
 }
