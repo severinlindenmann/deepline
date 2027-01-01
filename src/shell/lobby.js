@@ -1,7 +1,7 @@
 // Live 1v1 duel shell (PER-309): lobby -> versus -> vsend; the lockstep itself is src/ui/versus.js.
 // Part of the game shell, split out of main.js (PER-347): shared state is S, functions other parts call are in A (src/shell/state.js).
 import { S, A } from './state.js';
-import { UNITS, OVERDRIVE, FORMATIONS, STANCES } from '../sim/data.js';
+import { UNITS, OVERDRIVE, } from '../sim/data.js';
 import { rankOf } from '../sim/pilot.js';
 import { makeFx } from '../render/fx.js';
 import { duelApi, makeLockstep } from '../ui/versus.js';
@@ -46,8 +46,6 @@ function vsAct(c) {
   if (fail) { sfx.play('nope'); A.nudge(c.type === 'build' ? (c.kind === 'miner' ? 'b-miner' : 'b-fighter') : c.type === 'merge' ? 'b-merge' : 'b-od'); return false; }
   S.vs.cmd(c);
   if (c.type === 'auto') A.toast(Object.values(m.auto).every(Boolean) ? 'Autopilot OFF' : 'Autopilot ON');
-  if (c.type === 'formation') A.toast(`${FORMATIONS[c.key].name}: ${FORMATIONS[c.key].text}`);
-  if (c.type === 'stance') A.toast(`${STANCES[c.key].name}: ${STANCES[c.key].text}`);
   return true;
 }
 function vsHud() {
@@ -76,9 +74,7 @@ function vsHud() {
   $('od-ring').style.setProperty('--p', Math.round(odPct));
   put('od-sub', m.odLeft > 0 ? `${m.odLeft.toFixed(0)} s left` : m.overdrive >= 100 ? 'ready: 2x fire' : 'charging, or kills', 'textContent');
   $('b-od').classList.toggle('ready', m.overdrive >= 100 && m.odLeft <= 0); $('b-od').classList.toggle('active', m.odLeft > 0); $('b-od').classList.toggle('off', m.overdrive < 100 && m.odLeft <= 0);
-  for (const b of document.querySelectorAll('[data-form]')) b.classList.toggle('on', b.dataset.form === m.formation);
-  put('fm-text', FORMATIONS[m.formation].text, 'textContent');
-  A.paintStance(m.stance);
+  A.paintOrder(m.formation, m.stance);
   const box = $('queue'), kinds = m.queue.join(',');
   if (box.dataset.k !== kinds) { box.dataset.k = kinds; box.innerHTML = m.queue.map(k => `<i class="${k}"></i>`).join(''); }
   const html = m.power < 4 ? `Build fighters and merge them. Autopilot${capNote('auto')} builds, merges and attacks for you.` : `Click the rival mothership to send the fleet. Recall${capNote('recall')} pulls your miners home when ships come.`;

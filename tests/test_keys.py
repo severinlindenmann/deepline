@@ -33,7 +33,7 @@ def check_caps(g, label, must=()):
     return seen
 
 
-DUEL_BUTTONS = ['fighter', 'miner', 'merge', 'recall', 'od', 'form1', 'form2', 'form3', 'auto', 'starmap', 'inv', 'help']
+DUEL_BUTTONS = ['fighter', 'miner', 'merge', 'recall', 'od', 'form1', 'form2', 'form3', 'form4', 'auto', 'starmap', 'inv', 'help']
 
 
 def test_key_list_has_no_clashes(g):

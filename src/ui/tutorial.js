@@ -10,7 +10,7 @@ export const OBJECTIVES = [
     done: (m) => m.fighters + m.heavies * 2 + m.elites * 4 >= 4 },
   { id: 'send', text: 'Click in space to send the fleet. Click an enemy to focus it. Hunt the hive <b>harvesters</b> to slow the hive.',
     show: (m) => m.fighters + m.heavies * 2 + m.elites * 4 >= 4, done: (m, ui) => ui.orders >= 1 },
-  { id: 'swarm', text: 'A swarm is coming for your mothership. {stance3} (Defensive stance) to keep the fleet at home, or meet it out there.',
+  { id: 'swarm', text: 'A swarm is coming for your mothership. {form3} (order Hold) to keep the fleet at home, or meet it out there.',
     show: (m) => m.waves >= 1, done: (m, ui) => ui.waveClearedAt > 0 },
   { id: 'crystal', text: 'Gold crystal lets two Mk II of one kind merge into a <b>Mk III</b> with a shield. With the matching card or part it evolves into a named ship.',
     show: (m) => m.crystal >= 1, done: (m) => m.elites >= 1 },
@@ -31,7 +31,7 @@ export function currentObjective(m, ui) {
 
 // Key hints come from the one key list (PER-345, PER-358): {id} becomes "Press <b>F</b>" with the real binding, or
 // on a phone, which has no keys, "Tap <b>Fighter</b>" with the button name (PER-302).
-const BUTTON = { fighter: 'Fighter', merge: 'Merge', recall: 'Recall miners', od: 'Overdrive', stance3: 'Defensive' };
+const BUTTON = { fighter: 'Fighter', merge: 'Merge', recall: 'Recall miners', od: 'Overdrive', form3: 'Hold' };
 export function keyText(t, touch = false) {
   return t.replace(/\{(\w+)\}/g, (all, id) => BUTTON[id] ? (touch ? `Tap <b>${BUTTON[id]}</b>` : `Press <b>${cap(id)}</b>`) : all);
 }

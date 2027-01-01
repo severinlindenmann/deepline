@@ -3,12 +3,13 @@
 import { S, A } from './state.js';
 import { buildCost, command, shipOf, mergeOptions } from '../sim/duel.js';
 import { stanceOf } from '../sim/stance.js';
-import { BRANCHES, UNITS, FORMATIONS, FORMATION_KEYS, STANCES, STANCE_KEYS, HEAT, MUTATORS, FIELD_UPGRADES, MOTHERSHIP_KEYS } from '../sim/data.js';
+import { BRANCHES, UNITS, HEAT, MUTATORS, FIELD_UPGRADES, MOTHERSHIP_KEYS } from '../sim/data.js';
 import { heatAvailable } from '../sim/pilot.js';
 import { chooseNode, availableNodes } from '../sim/run.js';
 import { devPresets } from '../ui/dev.js';
 import { spriteDataUrl } from '../render/sprites.js';
 import { is, cap } from '../ui/keys.js';
+import { ORDERS, ORDER, orderOf, orderCmds } from '../ui/orders.js';
 import { $, put, screen, R, sfx, pilotHtml, save, setMode } from './core.js';
 // ---------- input ----------
 function act(c) {
@@ -18,14 +19,22 @@ function act(c) {
   if (ok && (c.type === 'order' || c.type === 'retreat')) S.ui.orders++;
   if (ok && c.type === 'overdrive') S.ui.overdrives++;
   if (ok && c.type === 'auto') A.toast(Object.values(S.sim.player.auto).every(Boolean) ? 'Autopilot ON' : Object.values(S.sim.player.auto).some(Boolean) ? 'Autopilot ON for: ' + Object.keys(S.sim.player.auto).filter(k => S.sim.player.auto[k]).join(', ') : 'Autopilot OFF');
-  if (ok && c.type === 'formation' && !c.auto) A.toast(`${FORMATIONS[c.key].name}: ${FORMATIONS[c.key].text}`);
-  if (ok && c.type === 'stance' && !c.auto) A.toast(`${STANCES[c.key].name}: ${STANCES[c.key].text}`);
   if (ok && c.type === 'bounty') A.toast('Bounty taken: the hive is tougher from now on. Keep the goal and win');
   if (ok && c.type === 'retreat') A.toast(S.sim.player.recall ? 'Miners recalled to the repair field' : 'Miners back to work');
   if (!ok) sfx.play('nope');
   if (!ok) nudge(c.type === 'build' ? (c.kind === 'miner' ? 'b-miner' : c.kind === mainKind() ? 'b-fighter' : 'b-' + c.kind) : c.type === 'merge' ? 'b-merge' : c.type === 'overdrive' ? 'b-od' : c.type === 'craft' ? 'b-rebuild' : null);
   return ok;
 }
+// An order (F11) is one or two sim commands; one toast says what it does. Nothing changes when the fleet is in that order already.
+function giveOrder(id) {
+  const cur = S.mode === 'versus' ? S.vs.summary() : S.mode === 'play' && S.sim ? summaryLite() : null;
+  if (!cur || orderOf(cur.formation, cur.stance) === id) return false;
+  let ok = false;
+  for (const c of orderCmds(id)) ok = act(c) || ok;
+  if (ok) A.toast(`${ORDER[id].name}: ${ORDER[id].text}`);
+  return ok;
+}
+const summaryLite = () => ({ formation: S.sim.player.formation, stance: stanceOf(S.sim.player) });
 // The fighter button builds the mothership's main ship; the roster row has its other ships (PER-339). The live duel stays Prospector.
 const mainKind = () => (S.mode === 'versus' || !S.sim ? 'fighter' : shipOf(S.sim).main);
 const rosterKinds = () => (S.mode === 'versus' || !S.sim ? [] : shipOf(S.sim).ships.filter(k => k !== shipOf(S.sim).main));
@@ -79,9 +88,8 @@ addEventListener('keydown', (e) => {
   if (is('close', k) || is('pause', k)) { e.preventDefault(); A.pauseToggle(); return; }
   if (A.pmOpen()) return;   // the pause menu is modal: nothing else reaches the game
   if (S.dev && ['k', 'l', 'o', 'u'].includes(k)) { A.devDuel({ k: 'win', l: 'lose', o: 'ore', u: 'od' }[k]); return; }
-  const f = [1, 2, 3].find((n) => is('form' + n, k)), st = [1, 2, 3].find((n) => is('stance' + n, k));
-  if (f) act({ type: 'formation', key: FORMATION_KEYS[f - 1] });
-  else if (st) act({ type: 'stance', key: STANCE_KEYS[st - 1] });
+  const f = [1, 2, 3, 4].find((n) => is('form' + n, k));
+  if (f) giveOrder(ORDERS[f - 1].id);
   else if (is('fighter', k)) act({ type: 'build', kind: mainKind() });
   else if ([1, 2, 3, 4].some((n) => is('ship' + n, k))) { const kk = rosterKinds()[[1, 2, 3, 4].find((n) => is('ship' + n, k)) - 1]; if (kk) act({ type: 'build', kind: kk }); }
   else if (is('rebuild', k) && S.mode === 'play' && S.sim && S.sim.player.scrap !== undefined) act({ type: 'craft', id: 'rebuild' });
@@ -115,8 +123,7 @@ $('b-branch').onclick = (e) => {
 $('b-recall').onclick = () => act({ type: 'retreat' });
 $('b-od').onclick = () => act({ type: 'overdrive' });
 $('b-auto').onclick = () => { if (act({ type: 'auto', key: 'all' })) sfx.play('card'); };
-for (const b of document.querySelectorAll('[data-form]')) b.onclick = () => act({ type: 'formation', key: b.dataset.form });
-$('b-stance').onclick = () => { const cur = S.mode === 'versus' ? S.vs.summary().stance : S.sim.player && stanceOf(S.sim.player); act({ type: 'stance', key: STANCE_KEYS[(STANCE_KEYS.indexOf(cur) + 1) % 3] }); };
+for (const b of document.querySelectorAll('[data-order]')) b.onclick = () => giveOrder(b.dataset.order);
 $('hard').onclick = () => { const a = heatAvailable(S.pilot, HEAT.length); S.heatSel = S.heatSel >= a ? 0 : S.heatSel + 1; pilotHtml(); };
 $('mut').onclick = () => { const ids = ['', ...Object.keys(MUTATORS)]; S.mutSel = ids[(ids.indexOf(S.mutSel) + 1) % ids.length]; pilotHtml(); };
 $('won-harder').onclick = () => { S.heatSel = Math.min(HEAT.length - 1, (S.run.heat || 0) + 1); S.mutSel = ''; A.again(); };
