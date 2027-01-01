@@ -12,7 +12,7 @@ def end_run(g, won=False):
 
 def test_daily_first_try_counts_and_share_card(g):
     g.open(f'hold=1&today={DAY}')
-    assert g.page.inner_text('#daily').strip() == 'Daily run'
+    assert g.page.inner_text('#daily').split('\n')[0].strip() in ('Daily run', 'Daily run D'), g.page.inner_text('#daily')
     g.page.click('#daily')
     seed, mother = g.js(f"(async () => {{ const H = await import('/src/sim/hall.js'); return [H.dailySeed('{DAY}'), H.dailyMother('{DAY}')]; }})()")
     run = g.js('window.__dl.run()')
@@ -48,7 +48,7 @@ def test_next_day_counts_again_and_normal_runs_go_in_the_history(g):
     g.open(f'hold=1&today={DAY}')
     g.js(f"localStorage.setItem('deepline.daily', JSON.stringify({{ day: '{DAY}' }}))")
     g.open('hold=1&today=2031-01-03')
-    assert g.page.inner_text('#daily').strip() == 'Daily run'
+    assert g.page.inner_text('#daily').split('\n')[0].strip() in ('Daily run', 'Daily run D'), g.page.inner_text('#daily')
     g.page.click('#quick')
     g.page.locator('[data-ms="prospector"]').click()
     end_run(g)

@@ -38,6 +38,19 @@ export const KEYS = [
   { id: 'launch', key: 'enter', scope: 'title', group: 'Menu', text: 'Launch', alt: [' '] },
   ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({ id: 'ms' + n, key: String(n), scope: 'ships', group: 'Menu', text: 'Choose mothership ' + n, help: n === 1 })),
   { id: 'again', key: 'enter', scope: 'end', group: 'Menu', text: 'New run' },
+  // PER-366 / PER-391: every button on the menus has a key
+  { id: 'quick', key: 'q', scope: 'title', group: 'Menu', text: 'Quick run (3 sectors)' },
+  { id: 'daily', key: 'd', scope: 'title', group: 'Menu', text: 'Daily run' },
+  { id: 'cont', key: 'c', scope: 'title', group: 'Menu', text: 'Continue the saved run' },
+  { id: 'vsgo', key: 'l', scope: 'title', group: 'Menu', text: 'Live duel' },
+  { id: 'pfile', key: 'p', scope: 'title', group: 'Menu', text: 'Pilot file' },
+  { id: 'hall', key: 'f', scope: 'title', group: 'Menu', text: 'Hall of fleets' },
+  { id: 'back', key: 'escape', scope: 'menu', group: 'Menu', text: 'Back' },
+  { id: 'retry', key: 'r', scope: 'end', group: 'Menu', text: 'Retry the sector, or again harder' },
+  { id: 'restart', key: 'r', scope: 'pause', group: 'Menu', text: 'Restart the sector (pause menu)' },
+  { id: 'tomenu', key: 'm', scope: 'pause', group: 'Menu', text: 'Back to the menu (pause menu)' },
+  { id: 'yes', key: 'enter', scope: 'pause', group: 'Menu', text: 'Yes (pause menu)' },
+  { id: 'speed', key: 's', scope: 'pause', group: 'Menu', text: 'Next game speed (pause menu)' },
   { id: 'sound', key: 'n', scope: 'all', group: 'Sound', text: 'Sound on or off' },
   { id: 'music', key: 'j', scope: 'all', group: 'Sound', text: 'Music on or off' },
   { id: 'mstyle', key: 'y', scope: 'all', group: 'Sound', text: 'Next music style' },
@@ -78,6 +91,7 @@ export function helpRows() {
     if (k.id.startsWith('step') && k.id !== 'step1') continue;
     if (k.id === 'node2') continue;
     if (/^ms\d$/.test(k.id) && k.id !== 'ms1') continue;
+    if (['quick', 'daily', 'cont', 'vsgo', 'pfile', 'hall', 'back', 'retry', 'restart', 'tomenu', 'yes', 'speed'].includes(k.id)) continue;   // menu keys: shown on their own buttons, not in the in-duel key list
     if (k.id === 'form1') push(k.group, [cap('form1'), cap('form2'), cap('form3'), cap('form4')], 'Orders: attack, focus, hold, guard');
     else if (k.id === 'step1') push(k.group, [cap('step1'), cap('step2'), cap('step3')], 'Hangar steps: fleet, parts, card');
     else if (k.id === 'card1') push(k.group, [1, 2, 3, 4].map((n) => cap('card' + n)), 'Take a card (card step)');

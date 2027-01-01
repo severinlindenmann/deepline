@@ -11,6 +11,7 @@ import { kv } from '../kv.js';
 import { smartBot, passiveBot, rushBot, idleBot, boostBot } from '../sim/bot.js';
 import { makeRenderer } from '../render/renderer.js';
 import { makeFx } from '../render/fx.js';
+import { cap } from '../ui/keys.js';
 export const Q = new URLSearchParams(location.search);
 export const $ = (id) => document.getElementById(id);
 // Change the page only when the text really changed (rewriting the HUD 12 times a second made it flicker).
@@ -37,7 +38,7 @@ export function pilotHtml() {
   put('pilot-xp', nx ? `${S.pilot.xp} / ${nx.xp} xp` : `${S.pilot.xp} xp · top rank`, 'textContent');
   $('pilot-bar').style.width = (nx ? (S.pilot.xp - r.xp) / (nx.xp - r.xp) * 100 : 100) + '%';
   put('pilot-next', nx ? `Next: ${nx.name} unlocks ${nx.unlock.charAt(0).toLowerCase() + nx.unlock.slice(1)}` : 'You have unlocked everything. Rank never makes the ship stronger, only gives more ways to play.', 'textContent');
-  put('pf-open', S.pilot.cores ? `Pilot file: ${S.pilot.cores} data cores to spend` : 'Pilot file: ranks, lab, codex', 'textContent');
+  put('pf-open', (S.pilot.cores ? `Pilot file: ${S.pilot.cores} data cores to spend` : 'Pilot file: ranks, lab, codex') + ` <kbd data-kbd="pfile">${cap('pfile')}</kbd>`);
   const avail = heatAvailable(S.pilot, HEAT.length); if (S.heatSel > avail) S.heatSel = avail;
   const h = $('hard'); h.hidden = avail < 1; h.classList.toggle('on', S.heatSel > 0);
   h.textContent = S.heatSel > 0 ? `${HEAT[S.heatSel].name}: ${HEAT[S.heatSel].text} Pilot xp x${xpFactor({ heat: S.heatSel, mutator: S.mutSel })}.` : `Harder run: off (${avail} step${avail === 1 ? '' : 's'} open)`;

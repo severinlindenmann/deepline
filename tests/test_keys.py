@@ -40,7 +40,7 @@ def test_key_list_has_no_clashes(g):
     g.open('hold=1')
     rows = g.js('window.__dl.keyRows()')
     # two actions on one key may only live on screens that never show together
-    groups = {'duel': {'duel', 'ov', 'all'}, 'hangar': {'hangar', 'all'}, 'map': {'map', 'all'}, 'title': {'title', 'all'}, 'end': {'end', 'all'}}
+    groups = {'duel': {'duel', 'ov', 'all'}, 'hangar': {'hangar', 'all'}, 'map': {'map', 'all'}, 'title': {'title', 'all'}, 'end': {'end', 'all'}, 'pause': {'pause', 'all'}, 'menu': {'menu', 'all'}}
     for screen, scopes in groups.items():
         used = {}
         for r in rows:

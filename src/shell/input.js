@@ -63,6 +63,12 @@ addEventListener('keydown', (e) => {
   if (is('sstyle', k)) { sfx.unlock(); A.toast('Sound style: ' + sfx.nextSfxStyle()); A.syncSound(); return; }
   if (k === '`' || (e.shiftKey && k === 'd')) { A.devToggle(); return; }
   if (S.mode === 'title' && is('launch', k)) { e.preventDefault(); A.start(false); return; }
+  if (S.mode === 'title') { // PER-366: every title button has a key; a hidden one (no save, no relay) does nothing
+    const id = [['quick', 'quick'], ['daily', 'daily'], ['cont', 'continue'], ['vsgo', 'vs-go'], ['pfile', 'pf-open'], ['hall', 'hall-open']].find(([key]) => is(key, k));
+    if (id) { const b = $(id[1]); if (b && !b.hidden && b.offsetWidth) { e.preventDefault(); b.click(); } return; }
+  }
+  if (is('back', k) && ['hall', 'pilotfile'].includes(S.mode)) { const b = $(S.mode === 'hall' ? 'hall-back' : 'pf-back'); if (b) b.click(); return; }
+  if ((S.mode === 'runwon' || S.mode === 'runlost') && is('retry', k)) { const b = $(S.mode === 'runwon' ? 'won-harder' : 'lost-retry'); if (b && !b.hidden) { b.click(); return; } }
   if (S.mode === 'ships') { const n = [1, 2, 3, 4, 5, 6, 7, 8].find((i) => is('ms' + i, k)); if (n) document.querySelector(`[data-ms="${MOTHERSHIP_KEYS[n - 1]}"]`).click(); else if (is('launch', k)) { e.preventDefault(); A.start(false, S.shipMode, A.lastMother()); } else if (k === 'escape') setMode('title'); return; }
   if ((S.mode === 'runwon' || S.mode === 'runlost') && is('again', k)) { A.again(); return; }
   if (S.mode === 'hangar') {
@@ -86,7 +92,7 @@ addEventListener('keydown', (e) => {
     if (S.mode === 'play') return;
   }
   if (is('close', k) || is('pause', k)) { e.preventDefault(); A.pauseToggle(); return; }
-  if (A.pmOpen()) return;   // the pause menu is modal: nothing else reaches the game
+  if (A.pmOpen()) { A.pauseKey(k, e); return; }   // the pause menu is modal: only its own keys work
   if (S.dev && ['k', 'l', 'o', 'u'].includes(k)) { A.devDuel({ k: 'win', l: 'lose', o: 'ore', u: 'od' }[k]); return; }
   const f = [1, 2, 3, 4].find((n) => is('form' + n, k));
   if (f) giveOrder(ORDERS[f - 1].id);

@@ -64,7 +64,7 @@ function hud(force) {
   if ($('b-branch') && S.ui.branchKey !== key) {
     S.ui.branchKey = key; $('b-branch').innerHTML = branchPickHtml(br, can);
     const mb = $('b-merge').getBoundingClientRect(), ab = $('actions').getBoundingClientRect(), z = parseFloat(getComputedStyle(document.body).zoom) || 1; // float above the Merge button (the bar clips what is outside it)
-    $('b-branch').style.setProperty('--bx', Math.round(mb.left / z) + 'px'); $('b-branch').style.setProperty('--by', Math.round(ab.top / z - 40) + 'px');
+    $('b-branch').style.setProperty('--bx', Math.round(mb.left / z) + 'px'); $('b-branch').style.setProperty('--by', Math.round(ab.top / z - 40) + 'px'); messageLane();
   }
   const odPct = m.odLeft > 0 ? m.odLeft / m.odTotal * 100 : m.overdrive;
   $('od-ring').style.setProperty('--p', Math.round(odPct));
@@ -127,13 +127,37 @@ function messageLane() {
   for (const id of ['objective', 'corebox', 'res', 'ovbtns']) { const e = $(id); if (e && e.offsetWidth) hudB = Math.max(hudB, e.getBoundingClientRect().bottom); }
   const h = $('firsthint'), hintUp = !!h && h.classList.contains('show');
   document.body.style.setProperty('--lane-hud', Math.round(hudB) + 'px');
-  const bar = $('bottom'), qb = $('queue'), barTop = Math.min(bar && bar.offsetWidth ? bar.getBoundingClientRect().top : innerHeight, qb && !qb.hidden && qb.offsetWidth ? qb.getBoundingClientRect().top : innerHeight), up = Math.round(innerHeight - barTop);
-  document.body.style.setProperty('--bar-h', Math.round(innerHeight - (bar && bar.offsetWidth ? bar.getBoundingClientRect().top : innerHeight)) + 'px');
+  // Over the command bar sit the Mk II branch picker and the build queue strip; messages go above all of them (PER-366: on a phone
+  // the branch picker covered a swarm toast). The queue strip climbs over the branch picker where the two would meet.
+  const top = (e) => (e && e.offsetWidth && !e.hidden ? e.getBoundingClientRect().top : innerHeight);
+  const bar = $('bottom'), qb = $('queue'), br = $('b-branch'), brOn = !!br && !!br.firstChild && br.offsetWidth > 0, barT = top(bar);
+  let qBase = barT;
+  if (brOn && qb && !qb.hidden && qb.offsetWidth) { const a = qb.getBoundingClientRect(), b = br.getBoundingClientRect(); if (a.left < b.right && b.left < a.right) qBase = Math.min(qBase, b.top); }
+  document.body.style.setProperty('--bar-h', Math.round(innerHeight - qBase) + 'px');
+  const barTop = Math.min(barT, top(qb), brOn ? br.getBoundingClientRect().top : innerHeight), up = Math.round(innerHeight - barTop);
   document.body.style.setProperty('--lane-bar', up + 'px');
   document.body.style.setProperty('--lane-bar-toast', Math.round(up + (hintUp ? 8 + h.offsetHeight : 0)) + 'px');
   document.body.style.setProperty('--lane-toast', Math.round(hintUp ? hudB + 8 + h.offsetHeight : hudB) + 'px');
+  // In a duel, hint then toast go down from under the top panels; one that would run into the stack over the bar (a tall objective
+  // panel on a small window, a phone held sideways) goes up from above that stack instead.
+  const t = $('toast');
+  for (const e of [h, t]) if (e) { e.style.top = ''; e.style.bottom = ''; }
+  if (S.mode !== 'play' && S.mode !== 'paused') return;   // the map and other screens keep the css places
+  if (h) h.classList.remove('yield');
+  let y = hudB + 8, low = Math.round(innerHeight - barTop) + 8, hintBottom = 0, floor = barTop;   // floor: the top of what sits low
+  if (hintUp) {
+    const hh = h.offsetHeight;
+    if (y + hh <= barTop - 8) { h.style.top = Math.round(y) + 'px'; h.style.bottom = 'auto'; hintBottom = y + hh; y += hh + 8; }
+    else { h.style.top = 'auto'; h.style.bottom = low + 'px'; low += hh + 8; floor = innerHeight - low + 8; }   // low: the toast stacks above it
+  }
+  if (t && t.textContent) {
+    const th = t.offsetHeight;
+    if (y + th <= floor - 8) { t.style.top = Math.round(y) + 'px'; t.style.bottom = 'auto'; }
+    else if (innerHeight - low - th >= Math.max(hudB, hintBottom) + 8) { t.style.top = 'auto'; t.style.bottom = low + 'px'; }
+    else { t.style.top = Math.round(hudB + 8) + 'px'; t.style.bottom = 'auto'; if (hintUp) h.classList.add('yield'); }   // no room for both: the hint steps aside while the short toast shows
+  }
 }
-function toast(text, kind = '') { const el = $('toast'); messageLane(); el.textContent = text; el.className = 'show ' + kind; S.toastT = S.wall + 2.6; }
+function toast(text, kind = '') { const el = $('toast'); el.textContent = text; el.className = 'show ' + kind; messageLane(); S.toastT = S.wall + 2.6; }
 
 // First-time hints (PER-358): the first unseen id of the list, one card at a time, never again in this browser.
 // Automated browsers (tests) see none unless the address has hints=1.
