@@ -360,7 +360,7 @@ export function duelSetup(run) {
   const nx = run.next || {}, level = sectorLevel(nx.k ? { ...n, k: (n.k ?? run.jump) + nx.k } : n, run.jump + 1, run.heat || 0, !!run.cadet && !(run.heat > 0));
   if (nx.hiveHp) level.hiveHp = +Math.max(0.3, level.hiveHp * (1 + nx.hiveHp)).toFixed(2);
   const M = motherOf(run);
-  return { level, seed: n.seed, opts: { mother: run.mother || 'prospector', ...(M.alloy ? { alloy: run.alloy || 0 } : {}), ...(M.crane ? { scrap: run.scrap || 0 } : {}), hired: run.hired || 0, auto: { ...(run.auto || {}) }, formation: run.formation || 'wall', branch: runBranch(run), evo: evoMap(run.cards, run.ship), fleet: { ...run.fleet }, crystal: run.crystal, ghost: ghostFor(run, n), bounty: (bountyFor(run, n) || {}).id || '', mods: { ...mergeMods(run.cards, run.modules || [], [...(M.ai ? [{ ai: M.ai }] : []), ...run.wishMods, ...(MUTATORS[run.mutator] ? [MUTATORS[run.mutator].mods] : []), ...(M.mods ? [M.mods] : []), ...(nx.mods || []), ...(run.crafted || []).map(id => CRAFT[id].mods)], run.relics || []), outFlow: outpostFlow(run), ...((run.ai || {}).sulk > 0 && (run.ship.ai || 0) >= 1 ? { aiSlow: M.sulk || AI.sulk } : {}) } } };
+  return { level, seed: n.seed, opts: { mother: run.mother || 'prospector', ...(M.alloy ? { alloy: run.alloy || 0 } : {}), ...(M.crane ? { scrap: run.scrap || 0 } : {}), hired: run.hired || 0, auto: { ...(run.auto || {}) }, plan: run.plan || 'balanced', autoLock: autoLocked(run), formation: run.formation || 'wall', branch: runBranch(run), evo: evoMap(run.cards, run.ship), fleet: { ...run.fleet }, crystal: run.crystal, ghost: ghostFor(run, n), bounty: (bountyFor(run, n) || {}).id || '', mods: { ...mergeMods(run.cards, run.modules || [], [...(M.ai ? [{ ai: M.ai }] : []), ...run.wishMods, ...(MUTATORS[run.mutator] ? [MUTATORS[run.mutator].mods] : []), ...(M.mods ? [M.mods] : []), ...(nx.mods || []), ...(run.crafted || []).map(id => CRAFT[id].mods)], run.relics || []), outFlow: outpostFlow(run), ...((run.ai || {}).sulk > 0 && (run.ship.ai || 0) >= 1 ? { aiSlow: M.sulk || AI.sulk } : {}) } } };
 }
 
 // Take the result of a finished duel into the run (call once, when the duel phase is won or lost).
@@ -377,14 +377,14 @@ export function finishDuel(run, s) {
   const fleet = emptyFleet();
   for (const u of s.units) if (u.side === 0 && isFighter(u) && !UNITS[u.kind].hired && !u.temp) fleet[u.kind]++; // temp: split pieces and Matron ships, this fight only (PER-322)
   run.salvage = (MUTATORS[run.mutator] || {}).noSalvage ? 0 : Math.round((SALVAGE.base + SALVAGE.perJump * (n.k ?? run.jump)) * (n.type === 'elite' ? ELITE.salvage : 1) * (runMods(run).salvageMult || 1));
-  run.auto = { ...s.player.auto }; run.formation = s.player.formation; run.branch = s.player.branch || run.branch;
+  run.auto = { ...s.player.auto }; run.plan = s.player.plan; run.formation = s.player.formation; run.branch = s.player.branch || run.branch;
   found(run, s.player.stats.evolved || []);
   run.fleet = fleet; run.crystal = s.player.crystal; run.ore = s.player.ore + run.salvage; if (s.player.alloy !== undefined) run.alloy = s.player.alloy; if (s.player.scrap !== undefined) run.scrap = s.player.scrap;
   run.outposts = run.outposts || [];
   if (!n.boss) run.outposts.push({ id: n.id, name: n.name, trait: n.trait, col: n.col, type: 'drill' });
   run.jump++;
   if (n.boss) { run.phase = 'won'; return run; }
-  enterHangar(run, pickOffer(run, n.trait === 'nest' ? TRAITS.nest.cards : 3, n.type === 'elite'), n.type === 'elite' ? 'Elite guard destroyed: the first card is rare or better, and a relic waits.' : '');
+  enterHangar(run, withAutopilot(run, pickOffer(run, n.trait === 'nest' ? TRAITS.nest.cards : 3, n.type === 'elite')), n.type === 'elite' ? 'Elite guard destroyed: the first card is rare or better, and a relic waits.' : '');
   run.offerElite = n.type === 'elite';
   if (b) run.bountyNote = payBounty(run, b, bs);
   if (n.type === 'elite') run.relicOffer = pickRelics(run);
@@ -403,7 +403,7 @@ function payBounty(run, b, bs) {
 // A card can be offered while you hold it below the top level and your pilot rank has it.
 // An option is in the pool when your pilot rank has it and, for a lab item (`lab: cores`), the pilot bought it (run.lab; no run.lab = everything open).
 export const isOpen = (run, kind, it) => (it.rank || 1) <= (run.rank || 1) && (!it.lab || !run.lab || run.lab.includes(kind + ':' + it.id));
-export const canTake = (run, c) => cardLevel(run.cards, c.id) < CARD_MAX_LEVEL && isOpen(run, 'card', c);
+export const canTake = (run, c) => !c.special && cardLevel(run.cards, c.id) < CARD_MAX_LEVEL && isOpen(run, 'card', c);
 export function pickOffer(run, count, elite = false, salt = 0, skip = []) {
   const r = makeRng(run.seed * 31 + run.jump * 977 + salt * 7919);
   let left = CARDS.filter(c => canTake(run, c) && !skip.includes(c.id));
@@ -422,6 +422,9 @@ export function pickOffer(run, count, elite = false, salt = 0, skip = []) {
   return out;
 }
 
+// Autopilot card (PER-409): a run started by a player (run.autoLock) earns the autopilot as an extra card in the first three offers until it is taken.
+export const autoLocked = (run) => !!run.autoLock && !(run.cards || []).includes('autopilot');
+function withAutopilot(run, offer) { return autoLocked(run) && run.jump <= 5 && offer.length ? (offer.length < 4 ? [...offer, 'autopilot'] : [...offer.slice(0, 3), 'autopilot']) : offer; }
 export function pickCard(run, i) {
   if (run.phase !== 'hangar' || run.offerPicked || !run.offer[i]) return false;
   run.cards.push(run.offer[i]); run.offerPicked = true;
@@ -438,7 +441,8 @@ export function rerollCards(run) {
   if (!canReroll(run)) return false;
   run.ore -= rerollCost(run); run.rerolls = (run.rerolls || 0) + 1;
   const keep = run.locked;
-  run.offer = pickOffer(run, run.offer.length, !!run.offerElite, run.rerolls, run.offer);
+  const ap = run.offer.includes('autopilot');
+  run.offer = pickOffer(run, run.offer.length - (ap ? 1 : 0), !!run.offerElite, run.rerolls, run.offer); if (ap) run.offer.push('autopilot');
   run.locked = keep;
   return true;
 }

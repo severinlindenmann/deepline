@@ -107,3 +107,21 @@ body:has(#toast.show) #firsthint.yield { visibility: hidden !important; }   /* P
   #map .node .pl { width: 26px !important; height: 26px !important; } #map .mcol.now .node .pl { width: 38px !important; height: 38px !important; }
 }
 @media (max-width: 760px) and (min-height: 521px) { #map #map-you img { width: 30px; } #map > .mcol:nth-of-type(1) .lbl { font-size: 9px; } }
+/* Autopilot plan and explanations (PER-409): the plan is one cycle button in the switch grid; the words show above the group while you point at it */
+#g-auto { position: relative; }
+#b-plan { all: unset; cursor: pointer; grid-column: 1 / -1; text-align: center; font: 600 11px var(--H); color: var(--cyan); border-top: 1px solid var(--line2); padding-top: 2px; }
+#b-plan:hover { color: #7dffb0; }
+#auto-help { display: none; position: fixed; right: 12px; bottom: 84px; width: 340px; z-index: 30; font: 400 12px/1.35 var(--B); color: var(--dust); background: var(--plum); outline: 2px solid var(--edge); padding: 8px 10px; pointer-events: none; }
+#auto-help i { display: block; color: var(--dim); font-style: normal; margin-top: 3px; }
+#auto-help u { display: block; text-decoration: none; margin-top: 6px; font-size: 11px; color: var(--dust); } #auto-help u span { color: #7dffb0; font-weight: 600; }
+#auto-help.show { display: block; }
+#g-auto.locked #autobox, #g-auto.locked #b-plan { opacity: .35; pointer-events: none; }
+#b-auto.locked { opacity: .7; }
+body.vs #b-plan, body.vs #auto-help { display: none; }
+@media (max-width: 760px) { #b-plan { display: none; } }
+/* four cards (the Autopilot core or a Nest) still fit an upright phone hangar without scrolling (PER-409) */
+@media (max-width: 760px) and (orientation: portrait) {
+  .hangar #rewards.four { gap: 4px; }
+  .hangar #rewards.four .card { padding-top: 2px !important; padding-bottom: 2px !important; }
+  .hangar #rewards.four .card .art { height: 36px !important; }
+}

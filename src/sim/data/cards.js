@@ -10,8 +10,11 @@ export const CARD_FAMILIES = {
   shield:    { name: 'Shield',    text: 'ships and mothership last longer' },
   ore:       { name: 'Ore',       text: 'more ore and crystal' },
   overdrive: { name: 'Overdrive', text: 'more and stronger Overdrive' },
+  auto:      { name: 'Autopilot', text: 'the game plays the repeating parts' },
 };
 export const CARDS = [
+  // Autopilot (PER-409): not in the normal pool; it comes as an extra card after the first sectors (`special`) and switches the autopilot on for the rest of the run.
+  { id: 'autopilot', fam: 'auto', special: 1, rarity: 'rare', bot: 1, name: 'Autopilot core', text: 'Unlocks the autopilot: pick a plan and it builds, merges, attacks and recalls for you.', mods: { autopilot: 1 }, up: {}, upText: 'nothing more: you hold it once' },
   // Laser
   { id: 'chain',   fam: 'laser', rarity: 'rare',      bot: 9, name: 'Chain lasers',     text: 'Every laser hit jumps to one more enemy.',    mods: { chain: 1 }, up: { dmg: 1.1 }, upText: 'fighters also hit 10 % harder' },
   { id: 'plate',   fam: 'laser', rarity: 'rare',      bot: 8, name: 'Heavy rounds',     text: 'All your fighters hit 25 % harder.',          mods: { dmg: 1.25 }, up: { dmg: 1.12 }, upText: '12 % harder again' },

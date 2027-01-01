@@ -3,7 +3,7 @@
 import json, pathlib, subprocess, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-GOLDEN = '57d73f4c'  # PER-407 fighter roles (Sniper stays back, Bulwark in front, Drones roam); before: PER-359 balance round (Overdrive, module prices, Heat 9-10, overtime); digest of 115 state hashes of 4 whole-run duels + 1 autopilot duel; change only when the rules change on purpose
+GOLDEN = '2b69c8b8'  # PER-409 autopilot rework (plans; a hurt mothership is defended first); before: 57d73f4c PER-407 fighter roles (Sniper stays back, Bulwark in front, Drones roam); before: PER-359 balance round (Overdrive, module prices, Heat 9-10, overtime); digest of 115 state hashes of 4 whole-run duels + 1 autopilot duel; change only when the rules change on purpose
 
 
 def test_same_hash_in_two_browsers(g):
