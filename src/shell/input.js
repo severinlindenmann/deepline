@@ -38,10 +38,10 @@ $('branch-ask').onclick = (e) => {
   S.run.branchAsked = true; $('branch-ask').hidden = true;
   act({ type: 'merge', branch: b.dataset.branch });
 };
-// PER-410 A: a full Overdrive is a choice: Burst (2x fire, faster) or Bulwark (half damage taken, repair).
+// PER-410 A: a full Overdrive is a choice: Burst (2x fire, faster) or Bulwark (40 % less damage taken, repair).
 function askOverdrive() {
   const box = $('od-ask'); if (!box.hidden) return;
-  box.innerHTML = '<b>Overdrive</b><button data-od="burst"><b>Burst <kbd>Space</kbd></b><span>2x fire rate, faster ships</span></button><button data-od="bulwark"><b>Bulwark <kbd>E</kbd></b><span>half damage taken, ships repair</span></button>';
+  box.innerHTML = '<b>Overdrive</b><button data-od="burst"><b>Burst <kbd>Space</kbd></b><span>2x fire rate, faster ships</span></button><button data-od="bulwark"><b>Bulwark <kbd>E</kbd></b><span>40 % less damage taken, ships repair</span></button>';
   box.hidden = false;
 }
 $('od-ask').onclick = (e) => { const b = e.target.closest('[data-od]'); if (!b) return; $('od-ask').hidden = true; act({ type: 'overdrive', mode: b.dataset.od }); };

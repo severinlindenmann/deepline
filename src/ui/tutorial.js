@@ -14,7 +14,7 @@ export const OBJECTIVES = [
     show: (m) => m.waves >= 1, done: (m, ui) => ui.waveClearedAt > 0 },
   { id: 'crystal', text: 'Gold crystal lets two Mk II of one kind merge into a <b>Mk III</b> with a shield. With the matching card or part it evolves into a named ship.',
     show: (m) => m.crystal >= 1, done: (m) => m.elites >= 1 },
-  { id: 'overdrive', text: 'Overdrive is full. Pick one. {od} for Burst (faster ships, double fire for 6 seconds), or {odb} for Bulwark (half damage taken, ships repair).',
+  { id: 'overdrive', text: 'Overdrive is full. Pick one. {od} for Burst (faster ships, double fire for 6 seconds), or {odb} for Bulwark (40 % less damage taken, ships repair).',
     show: (m) => m.overdrive >= 100, done: (m, ui) => ui.overdrives >= 1 },
   { id: 'core', text: 'Break the two spines, then destroy the hive <b>core</b>.',
     show: (m) => m.heavies + m.elites >= 1, done: (m) => m.phase === 'won' },

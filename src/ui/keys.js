@@ -12,7 +12,7 @@ export const KEYS = [
   { id: 'rebuild', key: 's', scope: 'duel', group: 'Build', text: 'Scrapper: 3 scrap turn the nearest wreck into a fighter' },
   { id: 'recall', key: 'r', scope: 'duel', group: 'Build', text: 'Miners home or back to work' },
   { id: 'od', key: ' ', scope: 'duel', group: 'Fight', text: 'Overdrive Burst: faster ships, double fire' },
-  { id: 'odb', key: 'e', scope: 'duel', group: 'Fight', text: 'Overdrive Bulwark: half damage taken, ships repair' },
+  { id: 'odb', key: 'e', scope: 'duel', group: 'Fight', text: 'Overdrive Bulwark: 40 % less damage taken, ships repair' },
   { id: 'form1', key: '1', scope: 'duel', group: 'Fight', text: 'Order Attack: wall, hunts what comes near' },
   { id: 'form2', key: '2', scope: 'duel', group: 'Fight', text: 'Order Focus: spear at the core' },
   { id: 'form3', key: '3', scope: 'duel', group: 'Fight', text: 'Order Hold: ring at the mothership' },

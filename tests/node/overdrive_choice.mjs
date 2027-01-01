@@ -1,4 +1,4 @@
-// Overdrive choice (PER-410 A): when full, Burst (2x fire, faster) or Bulwark (half damage taken, ships repair); Burst leaves the state as it was.
+// Overdrive choice (PER-410 A): when full, Burst (2x fire, faster) or Bulwark (40 % less damage taken, ships repair); Burst leaves the state as it was.
 import { createDuel, command, step, summary } from '../../src/sim/duel.js';
 import { LEVELS, OVERDRIVE } from '../../src/sim/data.js';
 const must = (c, m) => { if (!c) throw new Error(m); };
