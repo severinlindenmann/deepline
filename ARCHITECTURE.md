@@ -25,6 +25,7 @@ The player acts only through `command(state, cmd)`; seed + command log replays a
 | change how the fleet fights or what a click does (stances) | `STANCES` in `data.js`, `src/sim/stance.js` (shared by duel.js and versus.js) |
 | change what a bot or persona does | `src/sim/bot.js`, `src/sim/personas.js` |
 | change drawing, effects, light | `src/render/*` (header line of each file says what it is) |
+| the inventory shop (swap, sell, buy; PER-406) | `src/ui/shop.js` (HTML), `shopAct` in `src/shell/panels.js` (clicks), `css/shop.css` |
 | change a screen, button, HUD, CSS | markup in `index.html` (about 25 KB plus the inline logo line), styles in `css/*.css` (see Styles below), `src/shell/hud.js` (HUD), `src/shell/flow.js` and `events.js` (screens), `src/ui/*` |
 | change sound | `src/audio.js` |
 | change keys or touch | `src/shell/input.js` (bindings in `src/ui/keys.js`) |
@@ -34,7 +35,7 @@ The player acts only through `command(state, cmd)`; seed + command log replays a
 
 ## Styles (css/, PER-347)
 Six files, loaded in this order by `index.html`; a later file overrides an earlier one (the look was built in passes), so the order is the cascade:
-`base.css` (variables, fonts, first layout) -> `redesign.css` (PER-299) -> `look.css` (PER-331 art direction) -> `command-bar.css` (PER-317 bar, hangar, map, end screens) -> `overlays.css` (star map, inventory, key caps, pause menu, big map) -> `planets-factions.css` (planet card, mothership choice) -> `events-bounties.css`, `cards.css`, `pilotfile.css`, `hall.css`, `branches.css` (PER-322 merge branches, codex) -> `polish.css` (PER-358 fixes from the UX pass, linked last).
+`base.css` (variables, fonts, first layout) -> `redesign.css` (PER-299) -> `look.css` (PER-331 art direction) -> `command-bar.css` (PER-317 bar, hangar, map, end screens) -> `overlays.css` (star map, inventory, key caps, pause menu, big map) -> `planets-factions.css` (planet card, mothership choice) -> `events-bounties.css`, `cards.css`, `pilotfile.css`, `hall.css`, `branches.css` (PER-322 merge branches, codex) -> `polish.css` (PER-358 fixes from the UX pass) -> `shop.css` (PER-406 the shop in the inventory, linked last).
 A rule for a new screen goes in the newest file it belongs to, or a new file linked last. `tools/bundle.py` inlines them for the one-file build. Moving or merging rules: prove it with `tools/same_look.py` (computed style of every element on 10 screens x 3 sizes must stay identical).
 
 ## Tests and gates (cheapest first)
