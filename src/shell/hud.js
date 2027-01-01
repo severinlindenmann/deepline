@@ -13,6 +13,7 @@ import { cap, capNote } from '../ui/keys.js';
 import { currentObjective, OBJECTIVES, keyText } from '../ui/tutorial.js';
 import { FIRST_HINTS, seenHints, markHint } from '../ui/firsthints.js';
 import { Q, $, put, sfx, TOUCH } from './core.js';
+import { spriteDataUrl } from '../render/sprites.js';
 // ---------- HUD ----------
 function hud(force) {
   if (!force && S.wall - S.ui.lastHud < 0.08) return; // summary() is not free: only build it when the HUD is redrawn (about 12 times a second)
@@ -88,13 +89,22 @@ function hud(force) {
   put('clock', fmt(m.t), 'textContent');
   return m;
 }
-// build queue: keep the same boxes and only move their fill
+// build queue (F9, PER-391): a strip over the command bar names every ship being built, the first with its progress and seconds left.
+// Keeps the same boxes and only moves the fill while the kinds stay the same.
 function syncQueue() {
-  const box = $('queue'), q = S.sim.player.queue;
+  const box = $('queue'), q = S.mode === 'play' ? S.sim.player.queue : [];
   const kinds = q.map(x => x.kind).join(',');
-  if (box.dataset.k !== kinds) { box.dataset.k = kinds; box.innerHTML = q.map(x => `<i class="${x.kind}"></i>`).join(''); }
-  const first = box.firstElementChild;
-  if (first && q[0]) first.style.setProperty('--p', Math.round((1 - q[0].left / q[0].total) * 100) + '%');
+  if (box.dataset.k !== kinds) {
+    box.dataset.k = kinds; box.hidden = !q.length;
+    box.innerHTML = q.length ? '<span class="q-lbl">Building</span>' + q.map((x, i) => `<span class="q-it ${x.kind}${i ? '' : ' now'}" title="${A.NAMES[x.kind] || x.kind}"><img src="${spriteDataUrl(x.kind, 2)}" alt=""><b>${A.NAMES[x.kind] || x.kind}</b>${i ? '' : '<small></small>'}<i></i></span>`).join('') : '';
+    messageLane();
+  }
+  const first = box.querySelector('.q-it'), q0 = q[0];
+  if (first && q0) {
+    first.style.setProperty('--p', Math.round((1 - q0.left / q0.total) * 100) + '%');
+    const sec = Math.max(0, Math.ceil(q0.left)) + ' s', sm = first.querySelector('small');
+    if (sm.textContent !== sec) sm.textContent = sec;
+  }
 }
 function sectorText(m) {
   const L = S.sim.level;
@@ -119,7 +129,8 @@ function messageLane() {
   for (const id of ['objective', 'corebox', 'res', 'ovbtns']) { const e = $(id); if (e && e.offsetWidth) hudB = Math.max(hudB, e.getBoundingClientRect().bottom); }
   const h = $('firsthint'), hintUp = !!h && h.classList.contains('show');
   document.body.style.setProperty('--lane-hud', Math.round(hudB) + 'px');
-  const bar = $('bottom'), barTop = bar && bar.offsetWidth ? bar.getBoundingClientRect().top : innerHeight, up = Math.round(innerHeight - barTop);
+  const bar = $('bottom'), qb = $('queue'), barTop = Math.min(bar && bar.offsetWidth ? bar.getBoundingClientRect().top : innerHeight, qb && !qb.hidden && qb.offsetWidth ? qb.getBoundingClientRect().top : innerHeight), up = Math.round(innerHeight - barTop);
+  document.body.style.setProperty('--bar-h', Math.round(innerHeight - (bar && bar.offsetWidth ? bar.getBoundingClientRect().top : innerHeight)) + 'px');
   document.body.style.setProperty('--lane-bar', up + 'px');
   document.body.style.setProperty('--lane-bar-toast', Math.round(up + (hintUp ? 8 + h.offsetHeight : 0)) + 'px');
   document.body.style.setProperty('--lane-toast', Math.round(hintUp ? hudB + 8 + h.offsetHeight : hudB) + 'px');
@@ -148,4 +159,4 @@ function closeHint() { const el = $('firsthint'); if (el) el.className = ''; S.u
 function logRun(r) { try { const a = JSON.parse(kv.get('deepline.runs') || '[]'); a.push(r); kv.set('deepline.runs', JSON.stringify(a.slice(-200))); } catch (e) { /* private mode */ } }
 function countCmds(log) { const c = {}; for (const x of log) { const k = x.type + (x.kind ? ':' + x.kind : ''); c[k] = (c[k] || 0) + 1; } return c; }
 
-Object.assign(A, { hud, HINTS, fmt, toast, logRun, countCmds, firstHint, closeHint });
+Object.assign(A, { messageLane, hud, HINTS, fmt, toast, logRun, countCmds, firstHint, closeHint });

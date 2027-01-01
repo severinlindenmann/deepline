@@ -44,3 +44,19 @@ body:not([data-mode=play]):not([data-mode=paused]) #firsthint { top: auto; botto
 }
 /* F5: a hint or toast never sits on top of the pause menu or an overlay (map, inventory, keys) */
 body[data-mode=paused] #firsthint, body:has(#ov:not([hidden])) #firsthint, body[data-mode=paused] #toast, body:has(#ov:not([hidden])) #toast { visibility: hidden !important; }
+
+/* F9 (PER-391): build queue strip over the command bar (the old 4 px strip was hidden on desktop) */
+#queue.hud { position: fixed; z-index: 6; left: 50%; bottom: calc(var(--bar-h, 96px) + 6px); transform: translateX(-50%) translateZ(0); display: flex; align-items: center; gap: 6px; margin: 0; min-height: 0;
+  padding: 4px 8px; background: var(--plum); outline: 2px solid var(--edge); outline-offset: -2px; font: 600 12px var(--H); color: var(--parch); pointer-events: none; white-space: nowrap; }
+#queue.hud[hidden] { display: none !important; }
+#queue .q-lbl { color: var(--dust); text-transform: uppercase; letter-spacing: .1em; font-size: 11px; margin-right: 2px; }
+#queue .q-it { position: relative; display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px 5px; background: rgba(255,243,208,.05); width: auto; height: auto; overflow: visible; }
+#queue .q-it img { height: 14px; image-rendering: pixelated; } #queue .q-it b { font-weight: 600; } #queue .q-it:not(.now) b { display: none; } #queue .q-it small { color: var(--gold); font-size: 12px; }
+#queue .q-it i { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--edge); width: auto; }
+#queue .q-it.now i::after { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--p, 0%); background: #5ef0f0; }
+#queue .q-it.miner.now i::after { background: var(--ore); }
+#queue .q-it::after { display: none; }
+@media (max-width: 760px), (max-height: 520px) { #queue.hud { padding: 3px 6px; font-size: 11px; } #queue .q-lbl { display: none; } }
+/* F9: the Mk I-III numbers are counts, not buttons: show their names so they are not read as ships without a key */
+#g-fighters .cnt .mk small { display: inline !important; font: 500 10px var(--H); color: var(--dust); margin-left: 1px; }
+#queue .q-it:not(.now) i::after { display: none; }

@@ -78,7 +78,7 @@ async function boot() {
     const el = $(id); if (el) el.src = spriteDataUrl(k, id === 'logo-ship' ? 4 : 2);
   }
   R.warm(['mother', 'mother_bulwark', 'mother_carrier', 'mother_mind', 'mother_corsair', 'mother_foundry', 'raider', 'hook', 'convoy', 'hraider', 'fighter', 'heavy', 'elite', 'swarmling', 'dart', 'anvil', 'longbow', 'mender', 'drone', 'harvester', 'miner', 'brute', 'spine']);
-  R.resize(); addEventListener('resize', () => { R.resize(); if (S.mode === 'map') drawRoutes($('map')); });
+  R.resize(); addEventListener('resize', () => { R.resize(); if (S.mode === 'map') drawRoutes($('map')); if (A.messageLane) A.messageLane(); });
   newGame(Number(Q.get('seed') || 3), 'smart'); // title screen: the AI plays behind the menu
   setMode('title');
   const sv = loadSave(); $('continue').hidden = !sv;

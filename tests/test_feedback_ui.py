@@ -43,3 +43,18 @@ def test_toast_and_hint_do_not_overlap_each_other_or_the_hud(g):
         g.key('n'); g.page.wait_for_timeout(350)
         assert g.js("document.getElementById('toast').classList.contains('show')"), 'a toast is up'
         assert g.js(OVERLAP) == [], (w, h, g.js(OVERLAP))
+
+
+def test_build_queue_strip_names_the_ships_being_built(g):
+    """F9: every ship in the build queue shows over the bar, the first with seconds left; gone when the queue is empty."""
+    g.open('dev=1&at=s2&fleet=strong&hold=1'); g.step(2)
+    assert g.js("document.getElementById('queue').hidden"), 'no strip while nothing is built'
+    g.js('window.__dl.setOre(500)')
+    for _ in range(3): g.key('f')
+    g.key('b'); g.step(0.2); g.page.wait_for_timeout(150)
+    info = g.js("""() => { const q = document.getElementById('queue'), b = q.getBoundingClientRect(), bar = document.getElementById('actions').getBoundingClientRect();
+      return { hidden: q.hidden, n: q.querySelectorAll('.q-it').length, now: (q.querySelector('.q-it.now small') || {}).textContent || '', above: b.bottom <= bar.top + 1, inside: b.left >= 0 && b.right <= innerWidth }; }""")
+    assert not info['hidden'] and info['n'] == len(g.state()['queue']) >= 4 and info['now'].endswith(' s') and info['above'] and info['inside'], info
+    g.shot('build-queue')
+    g.step(60); g.page.wait_for_timeout(150)
+    assert g.js("document.getElementById('queue').hidden"), 'strip hides when the queue is empty'
