@@ -15,6 +15,8 @@ import { $, put, screen, R, sfx, pilotHtml, save, setMode } from './core.js';
 function act(c) {
   if (S.mode === 'versus') return A.vsAct(c);
   if (S.mode !== 'play') return false;
+  if (c.type === 'merge' && !c.branch && S.run && !S.run.branchAsked && mergeOptions(S.sim).some(m => m.branch)) { askBranch(); return false; } // PER-410 E: the first merge of a run asks once
+  if (c.type === 'overdrive' && !c.mode && S.sim.player.overdrive >= 100 && S.sim.player.odLeft <= 0 && c.ask) { askOverdrive(); return false; } // PER-410 A: from the button
   const ok = command(S.sim, c);
   if (ok && (c.type === 'order' || c.type === 'retreat')) S.ui.orders++;
   if (ok && c.type === 'overdrive') S.ui.overdrives++;
@@ -25,6 +27,24 @@ function act(c) {
   if (!ok) nudge(c.type === 'build' ? (c.kind === 'miner' ? 'b-miner' : c.kind === mainKind() ? 'b-fighter' : 'b-' + c.kind) : c.type === 'merge' ? 'b-merge' : c.type === 'overdrive' ? 'b-od' : c.type === 'craft' ? 'b-rebuild' : null);
   return ok;
 }
+// PER-410 E: the first Merge of a run shows the three branches with their text; the pick merges and is kept for every later merge (M).
+function askBranch() {
+  const box = $('branch-ask'); if (!box.hidden) return;
+  box.innerHTML = '<b>Pick your Mk II branch (asked once per run)</b>' + Object.keys(BRANCHES).map(k => `<button data-branch="${k}"><img src="${spriteDataUrl(k, 3)}" alt=""><span><b>${BRANCHES[k].name}</b> ${BRANCHES[k].text}</span></button>`).join('') + '<small>M keeps using your last pick.</small>';
+  box.hidden = false;
+}
+$('branch-ask').onclick = (e) => {
+  const b = e.target.closest('[data-branch]'); if (!b) return;
+  S.run.branchAsked = true; $('branch-ask').hidden = true;
+  act({ type: 'merge', branch: b.dataset.branch });
+};
+// PER-410 A: a full Overdrive is a choice: Burst (2x fire, faster) or Bulwark (half damage taken, repair).
+function askOverdrive() {
+  const box = $('od-ask'); if (!box.hidden) return;
+  box.innerHTML = '<b>Overdrive</b><button data-od="burst"><b>Burst <kbd>Space</kbd></b><span>2x fire rate, faster ships</span></button><button data-od="bulwark"><b>Bulwark <kbd>E</kbd></b><span>half damage taken, ships repair</span></button>';
+  box.hidden = false;
+}
+$('od-ask').onclick = (e) => { const b = e.target.closest('[data-od]'); if (!b) return; $('od-ask').hidden = true; act({ type: 'overdrive', mode: b.dataset.od }); };
 // An order (F11) is one or two sim commands; one toast says what it does. Nothing changes when the fleet is in that order already.
 function giveOrder(id) {
   const cur = S.mode === 'versus' ? S.vs.summary() : S.mode === 'play' && S.sim ? summaryLite() : null;
@@ -103,7 +123,8 @@ addEventListener('keydown', (e) => {
   else if (is('merge', k)) act({ type: 'merge' });
   else if (is('recall', k)) act({ type: 'retreat' });
   else if (is('auto', k)) act({ type: 'auto', key: 'all' });
-  else if (is('od', k)) { e.preventDefault(); act({ type: 'overdrive' }); }
+  else if (is('od', k)) { e.preventDefault(); $('od-ask').hidden = true; act({ type: 'overdrive' }); }
+  else if (is('odb', k)) act({ type: 'overdrive', mode: 'bulwark' });
   else if (is('bounty', k)) act({ type: 'bounty' });
 });
 screen.addEventListener('pointerdown', (e) => {
@@ -122,12 +143,13 @@ $('b-rebuild').onclick = () => act({ type: 'craft', id: 'rebuild' }); // Scrappe
 // PER-322: a branch button merges two Mk I into that Mk II now, or (nothing to merge) makes it the branch of the next merges
 $('b-branch').onclick = (e) => {
   const b = e.target.closest('[data-branch]'); if (!b || S.mode !== 'play') return;
+  S.run.branchAsked = true;
   const k = b.dataset.branch, now = mergeOptions(S.sim, k).some(m => m.branch === k);
   if (now) act({ type: 'merge', branch: k });
   else if (act({ type: 'branch', branch: k }) || S.sim.player.branch === k) A.toast(`Next merges: ${BRANCHES[k].name}. ${BRANCHES[k].text}`);
 };
 $('b-recall').onclick = () => act({ type: 'retreat' });
-$('b-od').onclick = () => act({ type: 'overdrive' });
+$('b-od').onclick = () => act({ type: 'overdrive', ask: true });
 $('b-auto').onclick = () => { if (act({ type: 'auto', key: 'all' })) sfx.play('card'); };
 for (const b of document.querySelectorAll('[data-order]')) b.onclick = () => giveOrder(b.dataset.order);
 $('hard').onclick = () => { const a = heatAvailable(S.pilot, HEAT.length); S.heatSel = S.heatSel >= a ? 0 : S.heatSel + 1; pilotHtml(); };

@@ -48,6 +48,8 @@
 </div>
 <div id="devtag">DEV · K win · L lose · O ore · U overdrive</div>
 <div class="hud branch-pick" id="b-branch"></div>
+<div class="hud" id="branch-ask" hidden></div>
+<div class="hud" id="od-ask" hidden></div>
 <div class="hud" id="queue" role="status" aria-label="Build queue" hidden></div>
 <div class="hud" id="bottom">
   <div class="panel" id="actions">
@@ -57,7 +59,7 @@
     <div class="grp" id="g-miners"><div class="gt">Miners</div>
       <div class="cnt"><span class="mk"><img id="i-miner" alt=""><b id="miners">2</b><small>mining</small></span></div>
       <div class="chips2"><button class="act" id="b-miner"><b>Miner</b><small id="miner-cost">30 ore</small><kbd data-kbd="miner"></kbd></button><button class="act" id="b-recall"><b id="recall-what">Recall miners</b><small id="recall-sub">home, repair field</small><kbd data-kbd="recall"></kbd></button></div></div>
-    <button class="act grp" id="b-od" title="Overdrive: your ships fly faster and fire twice as fast for 6 seconds. Use it when enemies are near."><span class="ring" id="od-ring"><span></span></span><b>Overdrive</b><small id="od-sub">charging</small><kbd data-kbd="od"></kbd></button>
+    <button class="act grp" id="b-od" title="Overdrive: when full, pick Burst (faster ships, double fire for 6 seconds) or Bulwark (half damage taken and ships repair for 6 seconds)."><span class="ring" id="od-ring"><span></span></span><b>Overdrive</b><small id="od-sub">charging</small><kbd data-kbd="od"></kbd></button>
     <div class="grp" id="formbox"><div class="gt">Orders <b id="stance-now"></b></div><div class="row">
       <button class="fm" data-order="attack" data-form="wall" title="Attack: line abreast, hunts what comes near. Best against spines."><svg viewBox="-1 -1 14 18" width="22" height="28" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M5 1h2v2H5zM5 5h2v2H5zM5 9h2v2H5zM5 13h2v2H5z"/></svg><b>Attack</b><kbd data-kbd="form1"></kbd></button>
       <button class="fm" data-order="focus" data-form="spear" title="Focus: arrow head that drives at the core. Best with Overdrive and against mortars."><svg viewBox="-1 -1 14 18" width="22" height="28" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M1 1h2v2H1zM4 4h2v2H4zM7 7h2v2H7zM4 10h2v2H4zM1 13h2v2H1z"/></svg><b>Focus</b><kbd data-kbd="form2"></kbd></button>

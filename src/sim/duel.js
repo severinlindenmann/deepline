@@ -176,7 +176,7 @@ function applyCmd(s, c) {
   if (c.type === 'bounty') { if (!s.bounty || s.bounty.on || s.t > BOUNTY.takeBy) return false; s.bounty.on = true; ev(s, { type: 'bountyOn' }); return true; }
   if (c.type === 'overdrive') {
     if (P.overdrive < OVERDRIVE.max || P.odLeft > 0) return false;
-    P.overdrive = 0; P.odLeft = P.odTotal; ev(s, { type: 'overdrive' });
+    P.overdrive = 0; P.odLeft = P.odTotal; if (c.mode === 'bulwark') P.odMode = 'bulwark'; else delete P.odMode; ev(s, { type: 'overdrive', mode: c.mode === 'bulwark' ? 'bulwark' : 'burst' }); // PER-410: Burst leaves no trace (hash stays the same)
     if (s.tally) s.tally.od++;
     return true;
   }
@@ -361,7 +361,9 @@ export function step(s) {
   // overdrive
   if (P.odLeft > 0) P.odLeft = Math.max(0, P.odLeft - DT);
   else P.overdrive = Math.min(OVERDRIVE.max, P.overdrive + OVERDRIVE.perSecond * (s.mods.odRate || 1) * DT);
-  const od = P.odLeft > 0;
+  const bul = P.odLeft > 0 && P.odMode === 'bulwark'; // PER-410: Bulwark choice
+  const od = P.odLeft > 0 && !bul;
+  if (bul) for (const u of s.units) if (u.side === 0 && !u.dead && FIGHTERS.includes(u.kind) && u.hp < u.maxhp) u.hp = Math.min(u.maxhp, u.hp + u.maxhp * OVERDRIVE.bulwark.heal * DT);
   if (od && s.mods.odHeal) for (const u of s.units) if (u.side === 0 && !u.dead && FIGHTERS.includes(u.kind) && u.hp < u.maxhp) u.hp = Math.min(u.maxhp, u.hp + s.mods.odHeal * DT); // Nano burst (PER-323)
 
   // hive brain
@@ -919,6 +921,7 @@ function separate(s) {
 
 function hurt(s, u, dmg, fromSide, fromKind) {
   if (u.kind === 'mother' && u.side === 0 && s.player.cloakLeft > 0) return; // Cloak (PER-324): nothing hurts it
+  if (u.side === 0 && s.player.odLeft > 0 && s.player.odMode === 'bulwark' && (FIGHTERS.includes(u.kind) || u.kind === 'mother' || u.kind === 'miner')) dmg *= OVERDRIVE.bulwark.taken; // PER-410
   if (u.kind === 'core' && s.level.coreShield && s.units.some(o => o.kind === 'spine' || o.kind === 'mortar')) dmg *= s.level.coreShield; // spines guard the core
   if (u.kind === 'core' && s.hive.shieldUp > 0) dmg *= BOSS.shield.taken; // boss shield cycle (phase 2)
   if (u.kind === 'core' && s.hive.rage > 1) dmg *= s.hive.rage; // overtime (PER-359): the enraged core cracks as fast as its swarms grow
@@ -1023,7 +1026,7 @@ export function summary(s) {
     bossPhase: s.hive.phase || 0, shieldUp: +(s.hive.shieldUp || 0).toFixed(1), shieldIn: +(s.hive.shieldIn || 0).toFixed(1), regrowing: (s.hive.regrow || []).length,
     harvesters: s.units.filter(u => u.kind === 'harvester').length, enraged: s.hive.enraged, boss: !!s.level.boss,
     drones: s.units.filter(u => u.kind === 'drone').length,
-    overdrive: Math.round(s.player.overdrive), odLeft: +s.player.odLeft.toFixed(2), odTotal: +s.player.odTotal.toFixed(2), formation: s.player.formation, stance: stanceOf(s.player), rdrones: s.rdrones.length, eliteAlive: s.units.filter(u => u.elite).length,
+    overdrive: Math.round(s.player.overdrive), odMode: s.player.odMode || 'burst', odLeft: +s.player.odLeft.toFixed(2), odTotal: +s.player.odTotal.toFixed(2), formation: s.player.formation, stance: stanceOf(s.player), rdrones: s.rdrones.length, eliteAlive: s.units.filter(u => u.elite).length,
     auto: { ...s.player.auto }, order: { ...s.player.order }, recall: s.player.recall, waves: s.hive.waves, nextWave: +s.hive.waveT.toFixed(1), nextWaveSize: Math.round(s.hive.waveSize),
     field: Object.keys(s.player.field || {}), stats: { ...s.player.stats }, ai: { level: s.mods.ai || 0, hint: s.player.hint && s.player.hint.until > s.t ? s.player.hint.text : '', acts: s.player.aiActs || 0, defending: !!s.player.aiDefending },
   };

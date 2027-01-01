@@ -69,8 +69,10 @@ function hud(force) {
   const odPct = m.odLeft > 0 ? m.odLeft / m.odTotal * 100 : m.overdrive;
   $('od-ring').style.setProperty('--p', Math.round(odPct));
   const odLeftToFull = Math.ceil((OVERDRIVE.max - m.overdrive) / (OVERDRIVE.perSecond * (S.sim.mods.odRate || 1)));
-  put('od-sub', m.odLeft > 0 ? `${m.odLeft.toFixed(0)} s left` : m.overdrive >= 100 ? 'ready: 2x fire' : `full in ${odLeftToFull} s`, 'textContent');
+  put('od-sub', m.odLeft > 0 ? `${m.odMode === 'bulwark' ? 'Bulwark ' : ''}${m.odLeft.toFixed(0)} s left` : m.overdrive >= 100 ? 'ready: Burst or Bulwark' : `full in ${odLeftToFull} s`, 'textContent');
   $('b-od').classList.toggle('run', m.odLeft > 0);
+  if (m.overdrive < 100 || m.odLeft > 0) $('od-ask').hidden = true; // PER-410: the pick closes when Overdrive is not ready
+  if (S.run && S.run.branchAsked) $('branch-ask').hidden = true;
   A.paintOrder(m.formation, m.stance);
   $('b-od').classList.toggle('ready', m.overdrive >= 100 && m.odLeft <= 0);
   $('b-od').classList.toggle('active', m.odLeft > 0);
