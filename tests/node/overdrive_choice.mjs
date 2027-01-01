@@ -1,5 +1,5 @@
 // Overdrive choice (PER-410 A): when full, Burst (2x fire, faster) or Bulwark (half damage taken, ships repair); Burst leaves the state as it was.
-import { createDuel, command, step, hash, summary } from '../../src/sim/duel.js';
+import { createDuel, command, step, summary } from '../../src/sim/duel.js';
 import { LEVELS, OVERDRIVE } from '../../src/sim/data.js';
 const must = (c, m) => { if (!c) throw new Error(m); };
 const mk = () => { const s = createDuel(LEVELS[1], 5, { fleet: { fighter: 4 } }); s.player.overdrive = OVERDRIVE.max; return s; };

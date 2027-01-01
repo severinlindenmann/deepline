@@ -1,5 +1,5 @@
 // Card, set, relic, reroll and lock markup for the hangar and the map (PER-323). HTML strings only; the shell wires the clicks.
-import { CARD_FAMILIES, CARD_SETS, RELICS } from '../sim/data.js';
+import { CARD_FAMILIES, CARD_SETS, RELICS, MODULES, MODULE_SLOTS } from '../sim/data.js';
 import { cardOf, cardLevel, familyCount, activeSets, rerollCost, canReroll } from '../sim/run.js';
 import { cardArt } from './look.js';
 import { cap } from './keys.js';
@@ -41,6 +41,16 @@ export function relicOffer(run) {
   return `<div class="relics"><span class="lbl">Relic from the elite guard: take one, or leave both</span>`
     + ro.map((id, i) => { const r = relicOf(id); return `<button class="relic" data-relic="${i}"><b>${r.name}</b><span class="plus">${r.text}</span><span class="minus">${r.cost}</span></button>`; }).join('')
     + `<button class="act relic-skip" data-relic="-1"><b>Leave both</b></button></div>`;
+}
+
+// PER-410 B: a module find (elite sector, event): pick 1 of 2, fitted free; with all slots full it takes the place of the last fitted one.
+export function moduleOffer(run) {
+  const mo = run.moduleOffer || [];
+  if (!mo.length) return '';
+  const full = (run.modules || []).length >= MODULE_SLOTS, last = full ? (MODULES[run.modules[run.modules.length - 1]] || {}).name : '';
+  return `<div class="relics modfind"><span class="lbl">Module find: take one, fitted free${full ? ` (replaces ${last})` : ''}, or leave both</span>`
+    + mo.map((id, i) => { const m = MODULES[id]; return `<button class="relic" data-modfind="${i}"><b>${m.name}</b><span class="plus">${m.text}</span></button>`; }).join('')
+    + `<button class="act relic-skip" data-modfind="-1"><b>Leave both</b></button></div>`;
 }
 
 // Your cards (one chip per card, II for level 2), the set bonuses that are on, and your relics.

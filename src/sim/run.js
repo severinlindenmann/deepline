@@ -1,7 +1,7 @@
 // One run (an act): galaxy map, 3 duels, hangar and a card after each, then the boss. Pure: plain data in, plain data out,
 // so it can be saved as JSON after each sector. Randomness only from seeded generators, never Math.random.
 import { makeRng } from './rng.js';
-import { UNITS, MERGES, CARDS, CARD_SETS, CARD_MAX_LEVEL, REROLL, RELICS, RELIC_OFFER, TRAITS, MUTATORS, HEAT, ACT, MAPS, NODE_WEIGHTS, UNKNOWN_ODDS, WRECKFIELDS, ELITE, SHOP, DOCK, EVENTS, BOUNTIES, BOUNTY, SECTOR_NAMES, BOSS_NAME, MODULES, MODULE_SLOTS, SALVAGE, sectorLevel, AI, AI_WISHES, OUTPOST, MOTHERSHIPS, COMBAT_KINDS, SMELTER, CRAFT, MARKET, BRANCHES } from './data.js';
+import { UNITS, MERGES, CARDS, CARD_SETS, CARD_MAX_LEVEL, REROLL, RELICS, RELIC_OFFER, TRAITS, MUTATORS, HEAT, ACT, MAPS, NODE_WEIGHTS, UNKNOWN_ODDS, WRECKFIELDS, ELITE, SHOP, DOCK, EVENTS, BOUNTIES, BOUNTY, SECTOR_NAMES, BOSS_NAME, MODULES, MODULE_SLOTS, MODULE_KEYS, MODULE_BUY, MODULE_OFFER, SALVAGE, sectorLevel, AI, AI_WISHES, OUTPOST, MOTHERSHIPS, COMBAT_KINDS, SMELTER, CRAFT, MARKET, BRANCHES } from './data.js';
 import { isFighter } from './duel.js';
 import { evoMap, evolveFleet, found, mkOf, branchFits } from './branch.js';
 
@@ -184,7 +184,7 @@ export const runMods = (run) => mergeMods(run.cards || [], {}, [], run.relics ||
 // Mothership modules in the hangar (PER-324): what fitting one costs (null = it cannot be fitted).
 // Foundry (PER-340): a module is paid in alloy (SMELTER.part x the ore price); alloy in stock is used first, the Smelter makes up the rest from ore.
 const PART_ID = { laser: 'laser', hull: 'hull', ai: 'ai', field: 'field' };
-const oreCost = (run, id) => { const P = MODULES[id]; return P ? Math.round(P.cost * (run.shop ? SHOP.partDiscount : 1)) : null; };
+const oreCost = (run, id) => { const P = MODULES[id]; return P ? Math.round(P.cost * MODULE_BUY * (run.shop ? SHOP.partDiscount : 1)) : null; };
 export const alloyShort = (run, need) => Math.max(0, need - (run.alloy || 0));
 // Why a module cannot be fitted on this mothership ('' = it can): the Carrier has no gun, the Corsair no repair field, the Mind its chip already.
 export function moduleBlocked(run, id) {
@@ -297,7 +297,9 @@ export function eventChoose(run, i) {
   for (const [k, n] of Object.entries(shipFx(run, fx))) run.fleet[k] = (run.fleet[k] || 0) + n;
   if (fx.cardLose) for (let n = 0; n < fx.cardLose; n++) { const id = run.cards.pop(); if (id) got.push(`lost ${cardName(id)}`); }
   if (fx.card) { const id = freeCard(run, fx.card, r); got.push(id ? `new card: ${cardName(id)}` : 'no card left to take'); }
-  if (fx.module) { (run.modules ||= []).push(fx.module); syncShip(run); got.push(`module fitted: ${MODULES[fx.module].name}`); }
+  if (fx.module && !moduleBlocked(run, fx.module) && (run.modules || []).length < MODULE_SLOTS) { (run.modules ||= []).push(fx.module); syncShip(run); got.push(`module fitted: ${MODULES[fx.module].name}`); }
+  else if (fx.module) got.push('no free module slot: the find is left behind');
+  if (fx.moduleOffer) { run.moduleOffer = pickModules(run); got.push('two modules found: pick one in the next hangar'); } // PER-410 B
   if (fx.relic) { const id = freeRelic(run, r); got.push(id ? `new relic: ${relicOf(id).name}` : 'no relic left to take'); }
   evolveFleet(run); // a new card, part or Mk III can complete a recipe (PER-322)
   if (fx.next) addNext(run, fx.next);
@@ -387,7 +389,7 @@ export function finishDuel(run, s) {
   enterHangar(run, pickOffer(run, n.trait === 'nest' ? TRAITS.nest.cards : 3, n.type === 'elite'), n.type === 'elite' ? 'Elite guard destroyed: the first card is rare or better, and a relic waits.' : '');
   run.offerElite = n.type === 'elite';
   if (b) run.bountyNote = payBounty(run, b, bs);
-  if (n.type === 'elite') run.relicOffer = pickRelics(run);
+  if (n.type === 'elite') { run.relicOffer = pickRelics(run); run.moduleOffer = pickModules(run); } // PER-410 B: an elite win finds a module too
   run.offerPicked = false;
   return run;
 }
@@ -447,6 +449,24 @@ export function lockCard(run, i) {
   const id = run.offer[i];
   if (run.phase !== 'hangar' || run.shop || !id) return false;
   run.locked = run.locked === id ? '' : id; return true;
+}
+// PER-410 B: modules as finds. An elite sector or an event offers MODULE_OFFER modules you do not hold; take one free (or none) in a hangar.
+export function pickModules(run) {
+  const r = makeRng(run.seed * 59 + run.jump * 197), left = MODULE_KEYS.filter(id => !moduleBlocked(run, id)), out = [];
+  while (out.length < MODULE_OFFER && left.some(x => !out.includes(x))) out.push(r.pick(left.filter(x => !out.includes(x))));
+  return out;
+}
+// `swap`: when every slot is full, the module `swap` is taken out for it. i === -1 leaves the offer.
+export function takeModule(run, i, swap = '') {
+  if (i === -1 && run.phase === 'hangar' && (run.moduleOffer || []).length) { run.moduleOffer = []; return true; }
+  const id = (run.moduleOffer || [])[i];
+  if (run.phase !== 'hangar' || !id || moduleBlocked(run, id)) return false;
+  if (!run.modules) run.modules = [];
+  if (run.modules.length >= MODULE_SLOTS && !(swap && run.modules.includes(swap))) return false;
+  if (run.modules.length >= MODULE_SLOTS) run.modules = run.modules.filter(x => x !== swap);
+  run.modules.push(id); run.moduleOffer = []; syncShip(run);
+  if (id === 'ai') grantWishes(run);
+  evolveFleet(run); return true;
 }
 // Relics: an elite sector offers RELIC_OFFER relics you do not hold; take one (or none) while you are in its hangar.
 export function pickRelics(run) {
@@ -562,7 +582,7 @@ export function hangarCraft(run, id) {
 }
 export function leaveHangar(run) {
   if (run.phase !== 'hangar' || !run.offerPicked || run.wish) return false;
-  run.phase = 'map'; run.shop = false; run.hangarNote = ''; run.relicOffer = []; return true;
+  run.phase = 'map'; run.shop = false; run.hangarNote = ''; run.relicOffer = []; run.moduleOffer = []; return true;
 }
 
 // Autopilot for the hangar (one click): upgrade parts, merge, build. The card stays the player's choice.
@@ -604,6 +624,7 @@ export function runBotChoose(run, opts = {}) {
     }
     while (hangarMerge(run)); while (hangarBuild(run));
     if ((run.relicOffer || []).length) takeRelic(run, 0);
+    if ((run.moduleOffer || []).length) { for (let k = 0; k < run.moduleOffer.length && (run.moduleOffer || []).length; k++) if (takeModule(run, k)) break; }
     pickCard(run, bestOffer(run)); while (hangarMerge(run)); leaveHangar(run); return true;
   }
   return false;

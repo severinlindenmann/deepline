@@ -4,6 +4,9 @@
 //  fx: what the duel does with it (flak, cloak, tractor and refine are new behaviour, see MODULE_FX).
 
 export const MODULE_SLOTS = 3;
+// PER-410 B: modules are finds now (an elite sector or an event offers 2, pick 1, fitted free); buying one with ore costs this much more.
+export const MODULE_BUY = 1.4;
+export const MODULE_OFFER = 2;
 
 export const MODULES = {
   laser:   { name: 'Heavy laser',      text: 'Mothership laser hits 80 % harder and reaches further.', cost: 40, mods: { motherDmg: 1.8, motherRange: 24 }, ship: { laser: 2 }, kind: 'gun' },
