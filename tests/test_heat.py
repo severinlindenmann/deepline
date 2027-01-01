@@ -90,6 +90,7 @@ def test_a_new_pilot_gets_cadet_help_until_the_first_win(g):
     g.page.click('[data-ms=prospector]')
     r = g.js('window.__dl.run()')
     assert r.get('cadet') is True, r
+    assert 'Cadet help' in g.page.inner_text('#net-line'), 'the map tells the new pilot'
     lv = g.js("import('/src/sim/run.js').then(R => { const run = window.__dl.run(); R.chooseNode(run, R.availableNodes(run)[0].id); return R.duelSetup(run).level; })")
     assert lv['cadet'] == 1 and lv['startOre'] == 20, lv
     g.js("localStorage.removeItem('deepline.save')")
