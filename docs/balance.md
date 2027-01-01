@@ -158,3 +158,17 @@ What the numbers taught:
 - The persona's route first took the highest price, which led into Nests: it must skip Nests (S1 64 -> 84 %).
 - Selling at a price of at least 1 only, and buying ships at 0.8, is worth about 10 %; the swing 0.5 to 2.0 matters little for the plan because spare ore at the hangar is small.
 - Mercenary squads (3 x hp 22, dmg 4) change little: a plan with no squads wins about the same. They are a safety net for a lost sector, not a strategy.
+
+## Cadet help for new pilots (PER-366, 1 Jan 2027)
+Severin wants the first games easy and the game harder only when you dive deeper. Three persona playtests by screenshot (a beginner who never played strategy, a phone player, a strategy veteran) and the bots agreed: a new pilot lost sector 1 (beginner 0 of 3, phone 0 of 2; phone bot wins sector 1 only 70 %, 8 % of runs).
+`CADET` (sectors.js): until the pilot's first won run, at Heat 0 and not in the daily run, the first sector has gentler swarms (growth -0.12, one drone smaller, 20 s later, 6 s more between), 20 ore more, core 80 % and hive damage 85 %. Half of it at tier 1, nothing from tier 2 on, never on the boss. The run keeps `run.cadet`; a toast says so when the run starts. Tests and bots that start with `play=1` keep the normal hive (`cadet=1` turns it on, `cadet=0` off).
+Plan `cadet` (1280 runs, 40 seeds; whole runs won, sector 1 won):
+| Player | Normal | Cadet | Sector 1 normal -> cadet |
+|---|---|---|---|
+| smart | 50 % | 68 % | 98 -> 100 % |
+| autopilot + Overdrive | 40 % | 70 % | 73 -> 98 % |
+| autopilot alone | 13 % | 33 % | 50 -> 95 % |
+| phone tapper | 8 % | 13 % (quick run 33 -> 55 %) | 70 -> 98 % |
+| careful turtle | 33 % | 70 % | 53 -> 100 % |
+| passive, rush, spam | 0 % | 0 % | unchanged: doing nothing still loses |
+The boss and the later sectors are the same, so the first win still has to be earned; after it the normal Heat 0 and the Heat ladder apply.

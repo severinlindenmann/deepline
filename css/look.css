@@ -96,7 +96,7 @@
   /* ---------- screens ---------- */
   .screen { padding: 24px; }
   .card-main { padding: 30px 34px 28px; }
-  #sound-top { display: flex; gap: 6px; } .b-sound { padding: 6px 10px; font: 500 13px var(--B); color: var(--parch); border: 0; background: var(--plum); border-radius: 3px; min-height: 30px; }
+  #sound-top { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; max-width: calc(100vw - 20px); } #sound-top .pick { flex: none; } /* PER-366: WebKit on Linux (wider fallback metrics) pushed the last picks past a 1366 px screen */ .b-sound { padding: 6px 10px; font: 500 13px var(--B); color: var(--parch); border: 0; background: var(--plum); border-radius: 3px; min-height: 30px; }
   .b-sound::before { background: var(--dust); } .b-sound.muted { color: var(--dust); }
   /* title: no plate, the ship and one button */
   [data-screen=title] .card-main.title { background: none; outline: 0; filter: none; clip-path: none; } [data-screen=title] .card-main.title::after { display: none; }

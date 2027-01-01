@@ -241,6 +241,8 @@ export const SCENARIOS = {
   heat8:    { note: 'Heat 8: the hive rules of the Heat ladder up to 8', fix: (r) => { r.hard = true; r.heat = 8; } },
   heat9:    { note: 'Heat 9: the hive rules of the Heat ladder up to 9', fix: (r) => { r.hard = true; r.heat = 9; } },
   heat10:   { note: 'Heat 10: the hive rules of the Heat ladder up to 10', fix: (r) => { r.hard = true; r.heat = 10; } },
+  cadet:     { note: 'New pilot with Cadet help (PER-366): the first sectors are gentler until the first win', fix: (r) => { r.cadet = true; } },
+  cadetQuick: { note: 'Quick run of a new pilot with Cadet help (the phone start)', mode: 'quick', fix: (r) => { r.cadet = true; } },
   fresh:     { note: 'First run of a new pilot: nothing bought in the lab (PER-325), the pool must still be fair', fix: (r) => { r.lab = []; } },
   scarce:    { note: 'Scarce start: 30 ore less in every duel', fix: (r) => { r.wishMods.push({ ore: -30 }); } },
   nestRoad:  { note: 'Every sector is a Nest (strong hive, 4 cards)', fix: (r) => { for (const col of r.map) for (const n of col) if (!n.boss) n.trait = 'nest'; } },

@@ -6,6 +6,7 @@
   "fightRatePP": 12
  },
  "plans": {
+  "cadet": [{ "personas": ["smart", "phone", "boost", "idle", "careful", "passive", "rush", "spam"], "scenarios": ["standard", "cadet", "quick", "cadetQuick"], "seeds": "1-40" }],
   "smoke": [
    {
     "personas": [
