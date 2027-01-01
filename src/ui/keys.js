@@ -8,7 +8,7 @@ export const KEYS = [
   { id: 'fighter', key: 'f', scope: 'duel', group: 'Build', text: 'Build a fighter' },
   { id: 'miner', key: 'b', scope: 'duel', group: 'Build', text: 'Build a miner' },
   { id: 'merge', key: 'm', scope: 'duel', group: 'Build', text: 'Merge two ships of a kind' },
-  ...[['z', 1], ['c', 2], ['v', 3], ['d', 4]].map(([key, n]) => ({ id: 'ship' + n, key, scope: 'duel', group: 'Build', text: 'Build ship ' + n + ' of your mothership (the row under Fighter)', help: n === 1 })),
+  ...[['z', 1], ['c', 2], ['v', 3], ['d', 4]].map(([key, n]) => ({ id: 'ship' + n, key, scope: 'duel', group: 'Build', text: 'Build mothership ship ' + n, help: n === 1 })),
   { id: 'rebuild', key: 's', scope: 'duel', group: 'Build', text: 'Scrapper: 3 scrap turn the nearest wreck into a fighter' },
   { id: 'recall', key: 'r', scope: 'duel', group: 'Build', text: 'Miners home or back to work' },
   { id: 'od', key: ' ', scope: 'duel', group: 'Fight', text: 'Overdrive' },
@@ -80,11 +80,13 @@ export function helpRows() {
     if (k.id.startsWith('stance') && k.id !== 'stance1') continue;
     if (k.id.startsWith('step') && k.id !== 'step1') continue;
     if (k.id === 'node2') continue;
+    if (/^ms\d$/.test(k.id) && k.id !== 'ms1') continue;
     if (k.id === 'stance1') push(k.group, [cap('stance1'), cap('stance2'), cap('stance3')], 'Stance: aggressive, protective, defensive');
     else if (k.id === 'form1') push(k.group, [cap('form1'), cap('form2'), cap('form3')], 'Formation: wall, spear, ring');
     else if (k.id === 'step1') push(k.group, [cap('step1'), cap('step2'), cap('step3')], 'Hangar steps: fleet, parts, card');
     else if (k.id === 'card1') push(k.group, [1, 2, 3, 4].map((n) => cap('card' + n)), 'Take a card (card step)');
     else if (k.id === 'upg1') push(k.group, [cap('upg1') + '-' + cap('upg9')], 'Buy an upgrade (inventory open)');
+    else if (k.id === 'ms1') push(k.group, [cap('ms1') + '-' + cap('ms8')], 'Choose a mothership')
     else if (k.id === 'node1') push(k.group, [cap('node1'), cap('node2')], 'Choose a sector on the map');
     else push(k.group, [cap(k.id), ...(over[k.id] ? [] : (k.alt || []).map(capText))], k.text);
   }
