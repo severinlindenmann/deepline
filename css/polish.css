@@ -32,3 +32,15 @@ body:not([data-mode=play]):not([data-mode=paused]) #firsthint { top: auto; botto
 @media (max-width: 420px) { #actions .fm.st { padding-left: 2px; padding-right: 2px; } #actions .fm.st b { font-size: 10px; letter-spacing: 0; } }
 /* PER-359: after the card pick (step 3 of the old three-step hangar) the fleet, merge and module column vanished, so left-over ore could not be spent; the one-screen hangar always shows it */
 .hangar[data-step] .hg-grid { display: contents; }
+
+/* F5 (PER-391): message lane, see messageLane() in src/shell/hud.js: hint under the HUD, toast under the hint */
+@media (min-width: 761px) and (min-height: 521px) {
+  #firsthint { top: calc(var(--lane-hud, 142px) + 8px); }
+  #toast { top: calc(var(--lane-toast, 104px) + 8px); }
+}
+@media (max-width: 760px), (max-height: 520px) {   /* phones: the lane is above the command bar, hint first, toast above it */
+  #firsthint { top: auto !important; bottom: calc(var(--lane-bar, 150px) + 8px); }
+  #toast { top: auto !important; bottom: calc(var(--lane-bar-toast, 150px) + 8px); }
+}
+/* F5: a hint or toast never sits on top of the pause menu or an overlay (map, inventory, keys) */
+body[data-mode=paused] #firsthint, body:has(#ov:not([hidden])) #firsthint, body[data-mode=paused] #toast, body:has(#ov:not([hidden])) #toast { visibility: hidden !important; }

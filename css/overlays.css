@@ -120,3 +120,18 @@
     #map .node b, #map .mcol.now .node b { font-size: 11px !important; line-height: 1.05; } #map .node .tag, #map .mcol.now .node .tag { display: none !important; } #map .node kbd { display: none; }
     #map-note { display: none; }
   }
+
+/* F1 (PER-391): cleaner pause menu: one row per setting, autopilot and keys side by side */
+  .pm { width: min(500px, 100%); } .pm-sec { gap: 4px; margin-top: 12px; }
+  .pm-line { grid-template-columns: 64px 1fr 40px auto; min-height: 34px; }
+  .pm-line:has(.pm-seg) { grid-template-columns: 64px 1fr; }
+  .pm-line.pm-two, .pm-line.pm-two:has(#pm-auto) { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; } .pm-two .pm-b, .pm-two span { display: block; width: 100%; } .pm-two #pm-keys { width: 100%; }
+  .pm-b { min-height: 34px; } .pm-seg button { min-height: 34px; }
+
+/* F4 (PER-391): the key list fits a small screen without scrolling: 4 columns, tight rows */
+  .ov-grid.keys { grid-template-columns: repeat(4, 1fr); gap: 8px; } .ov-grid.keys .ov-sec { padding: 6px 10px; } .ov-grid.keys h3 { margin: 0 0 4px; }
+  .ov-grid.keys .keylist { gap: 3px; } .ov-grid.keys .keylist li { grid-template-columns: 78px 1fr; gap: 6px; font-size: 13px; line-height: 1.2; }
+  .ov-grid.keys .keylist kbd { font-size: 12px !important; line-height: 20px !important; min-width: 22px !important; }
+  @media (max-width: 1000px) { .ov-grid.keys { grid-template-columns: repeat(3, 1fr); } }
+  @media (max-width: 760px) { .ov-grid.keys { grid-template-columns: 1fr 1fr; } }
+  .ov-grid.keys .keylist li { grid-template-columns: 96px 1fr; } .ov-grid.keys .keylist .caps { gap: 3px; flex-wrap: nowrap; }

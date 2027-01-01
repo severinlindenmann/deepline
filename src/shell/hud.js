@@ -112,7 +112,19 @@ const HINTS = {
 };
 const fmt = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 S.toastT = 0;
-function toast(text, kind = '') { const el = $('toast'); el.textContent = text; el.className = 'show ' + kind; S.toastT = S.wall + 2.6; }
+// F5 (PER-391): one message lane under the HUD: the first-time hint sits below the HUD panels, a toast below the hint, so no two meet
+// (phones keep their own bottom positions in css).
+function messageLane() {
+  let hudB = 0;
+  for (const id of ['objective', 'corebox', 'res', 'ovbtns']) { const e = $(id); if (e && e.offsetWidth) hudB = Math.max(hudB, e.getBoundingClientRect().bottom); }
+  const h = $('firsthint'), hintUp = !!h && h.classList.contains('show');
+  document.body.style.setProperty('--lane-hud', Math.round(hudB) + 'px');
+  const bar = $('bottom'), barTop = bar && bar.offsetWidth ? bar.getBoundingClientRect().top : innerHeight, up = Math.round(innerHeight - barTop);
+  document.body.style.setProperty('--lane-bar', up + 'px');
+  document.body.style.setProperty('--lane-bar-toast', Math.round(up + (hintUp ? 8 + h.offsetHeight : 0)) + 'px');
+  document.body.style.setProperty('--lane-toast', Math.round(hintUp ? hudB + 8 + h.offsetHeight : hudB) + 'px');
+}
+function toast(text, kind = '') { const el = $('toast'); messageLane(); el.textContent = text; el.className = 'show ' + kind; S.toastT = S.wall + 2.6; }
 
 // First-time hints (PER-358): the first unseen id of the list, one card at a time, never again in this browser.
 // Automated browsers (tests) see none unless the address has hints=1.
@@ -126,7 +138,7 @@ function firstHint(ids) {
   let el = $('firsthint');
   if (!el) { el = document.createElement('div'); el.id = 'firsthint'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
   el.innerHTML = `<p>${FIRST_HINTS[id](TOUCH)}</p><button type="button" class="fh-ok">Got it</button>`;
-  el.dataset.id = id; el.className = 'show';
+  el.dataset.id = id; el.className = 'show'; messageLane();
   const close = () => { if (el.dataset.id !== id) return; el.className = ''; S.ui.hintOpen = null; clearTimeout(S.ui.hintT); S.ui.hintGap = { sim: S.sim, t: S.sim ? S.sim.t + 20 : 0 }; };
   el.querySelector('.fh-ok').onclick = close; S.ui.hintT = setTimeout(close, 15000);
 }
