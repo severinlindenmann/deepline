@@ -1,7 +1,7 @@
 // Mothership modules (PER-324): 3 slots, 10 modules, four of them with their own behaviour, old saves, events, personas.
 import { createDuel, step, hash } from '../../src/sim/duel.js';
-import { LEVELS, MODULES, MODULE_KEYS, MODULE_SLOTS, MODULE_FX, MOTHERSHIPS, UNITS } from '../../src/sim/data.js';
-import { newRun, duelSetup, availableNodes, chooseNode, finishDuel, hangarUpgrade, hangarRemove, moduleBlocked, slotsFree, partCost, migrateRun, mergeMods, syncShip, eventCanPay, eventChoose, currentEvent, RUN_VERSION } from '../../src/sim/run.js';
+import { LEVELS, MODULES, MODULE_KEYS, MODULE_SLOTS, MODULE_FX, } from '../../src/sim/data.js';
+import { newRun, duelSetup, availableNodes, chooseNode, finishDuel, hangarUpgrade, hangarRemove, moduleBlocked, slotsFree, partCost, migrateRun, mergeMods, syncShip, eventCanPay, RUN_VERSION } from '../../src/sim/run.js';
 import { EVENTS } from '../../src/sim/data.js';
 
 const L1 = LEVELS[1];
