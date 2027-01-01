@@ -135,3 +135,10 @@
   @media (max-width: 1000px) { .ov-grid.keys { grid-template-columns: repeat(3, 1fr); } }
   @media (max-width: 760px) { .ov-grid.keys { grid-template-columns: 1fr 1fr; } }
   .ov-grid.keys .keylist li { grid-template-columns: 96px 1fr; } .ov-grid.keys .keylist .caps { gap: 3px; flex-wrap: nowrap; }
+
+/* F2 (PER-391): the galaxy map inside the star map overlay, read-only */
+  .ov-galaxy { margin-bottom: 12px; } .ov-galaxy h3 small { font-weight: 400; color: var(--dust); margin-left: 6px; text-transform: none; letter-spacing: 0; }
+  .ov-galaxy #map { min-height: 300px; margin-top: 8px; padding-left: 0; } .ov-galaxy #map-you { display: none; }
+  .ov-galaxy #map .node[disabled] { opacity: 1; cursor: default; } .ov-galaxy #map .mcol.taken .node:not(.visited) { opacity: .3; }
+  .ov-galaxy #map .mcol:not(.now):not(.taken) .node[disabled] { opacity: .85; }
+  @media (max-height: 520px) { .ov-galaxy #map { min-height: 0; height: 200px; } }

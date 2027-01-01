@@ -3,6 +3,7 @@
 import { S, A } from './state.js';
 import { summary } from '../sim/duel.js';
 import { ORDER, orderOf } from '../ui/orders.js';
+import { drawRoutes } from '../ui/look.js';
 import { mapHtml, inventoryHtml, versusMapHtml, helpHtml } from '../ui/overlays.js';
 import { cap } from '../ui/keys.js';
 import { $, put, sfx } from './core.js';
@@ -14,10 +15,12 @@ function ovRender() {
   let html;
   if (S.ui.ov === 'help') html = helpHtml();
   else if (S.mode === 'versus') html = versusMapHtml(S.vs.summary(), S.vs.st, S.vs.view().units, 0);
-  else if (S.ui.ov === 'map') { html = mapHtml(S.run, S.sim); }
+  else if (S.ui.ov === 'map') { html = mapHtml(S.run, S.sim).replace('<div class="ov-grid map">', '<section class="ov-sec ov-galaxy"><h3>Galaxy map <small>the same map you choose from; you are in the bright column</small></h3><div id="ov-map-slot"></div></section><div class="ov-grid map">'); }
   else html = inventoryHtml(S.run, S.sim, summary(S.sim));
   const body = $('ov-body'), keep = $('ov').querySelector('.ov-card').scrollTop;
+  mapHome();
   body.innerHTML = html; $('ov').querySelector('.ov-card').scrollTop = keep;
+  if ($('ov-map-slot')) galaxyIn($('ov-map-slot'));
   $('ov').dataset.kind = S.ui.ov;
   $('b-map').classList.toggle('on', S.ui.ov === 'map'); $('b-inv').classList.toggle('on', S.ui.ov === 'inv');
   fillCaps();
@@ -32,7 +35,24 @@ function fillCaps() {
 const touchQ = matchMedia('(pointer: coarse)');
 S.kbUsed = false;   // a real key press means a keyboard exists, even on a coarse-pointer device
 const syncTouch = () => document.body.classList.toggle('touch', touchQ.matches && !S.kbUsed);
-function ovHide() { if (typeof S.ui === 'undefined' || !S.ui) return; S.ui.ov = ''; const el = $('ov'); if (el) el.hidden = true; $('b-map').classList.remove('on'); $('b-inv').classList.remove('on'); }
+// F2 (PER-391): the star map in a duel shows the real galaxy map of the map screen, read-only. The #map element itself moves into
+// the overlay (one map, one look) and goes back to the map screen when the overlay closes or shows something else.
+const MAP_HOME = { parent: null, next: null };
+function galaxyIn(slot) {
+  const m = $('map');
+  if (!MAP_HOME.parent) { MAP_HOME.parent = m.parentNode; MAP_HOME.next = m.nextSibling; }
+  A.renderMap();
+  for (const b of m.querySelectorAll('[data-node]')) { b.disabled = true; b.onclick = null; const k = b.querySelector('kbd'); if (k) k.remove(); }
+  m.classList.add('ro'); slot.appendChild(m);
+  requestAnimationFrame(() => { drawRoutes(m); const cur = m.querySelector('.mcol.now'); if (cur && m.scrollWidth > m.clientWidth) m.scrollLeft = Math.max(0, cur.offsetLeft - 40); });
+}
+function mapHome() {
+  const m = $('map');
+  if (!m || !MAP_HOME.parent || m.parentNode === MAP_HOME.parent) return;
+  m.classList.remove('ro'); MAP_HOME.parent.insertBefore(m, MAP_HOME.next);
+  const sh = document.getElementById('node-sheet'); if (sh) sh.hidden = true;
+}
+function ovHide() { if (typeof S.ui === 'undefined' || !S.ui) return; mapHome(); S.ui.ov = ''; const el = $('ov'); if (el) el.hidden = true; $('b-map').classList.remove('on'); $('b-inv').classList.remove('on'); }
 function ovToggle(which) {
   if (S.ui.ov === which) { ovHide(); return true; }
   if (!ovCan(which)) return false;
