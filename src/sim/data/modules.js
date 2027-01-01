@@ -6,16 +6,16 @@
 export const MODULE_SLOTS = 3;
 
 export const MODULES = {
-  laser:   { name: 'Heavy laser',      text: 'Mothership laser hits 80 % harder and reaches further.', cost: 50, mods: { motherDmg: 1.8, motherRange: 24 }, ship: { laser: 2 }, kind: 'gun' },
-  hull:    { name: 'Hull plating',     text: 'Mothership hull +50 %.', cost: 35, mods: { motherHp: 1.5 }, ship: { hull: 2 }, kind: 'hull' },
-  ai:      { name: 'AI chip',          text: 'Mines and aims by itself, defends, times Overdrive, hints merges, asks for wishes.', cost: 65, mods: { ai: 2 }, ship: { ai: 2 }, kind: 'brain' },
-  field:   { name: 'Repair drones',    text: 'Bigger repair field, always a little on, and two drones mend the worst-hit ship.', cost: 55, mods: { repair: 3 }, ship: { field: 3 }, kind: 'repair' },
-  flak:    { name: 'Flak turret',      text: 'Shoots down enemy shots (spines, mortars, Longbows) that fly at the mothership.', cost: 40, mods: { flak: 1 }, kind: 'defence' },
-  cloak:   { name: 'Cloak',            text: 'Once per fight, when the hull falls below half, nothing can hurt the mothership for 6 seconds.', cost: 70, mods: { cloak: 1 }, kind: 'defence' },
-  tractor: { name: 'Tractor beam',     text: 'Every 6 seconds it drags the toughest enemy near the mothership in and holds it 2 seconds for the laser.', cost: 55, mods: { tractor: 1 }, kind: 'gun' },
-  refinery:{ name: 'Ore refinery',     text: 'Every load a miner hands in pays 15 % more and charges Overdrive a little.', cost: 55, mods: { refine: 0.15 }, kind: 'economy' },
-  yard:    { name: 'Fast yard',        text: 'New ships build 30 % faster.', cost: 35, mods: { fastBuild: 0.7 }, kind: 'economy' },
-  capacitor:{ name: 'Overdrive capacitor', text: 'Overdrive charges 50 % faster and lasts 30 % longer.', cost: 50, mods: { odRate: 1.5, odTime: 1.3 }, kind: 'brain' },
+  laser:   { name: 'Heavy laser',      text: 'Mothership laser hits 80 % harder and reaches further.', cost: 40, mods: { motherDmg: 1.8, motherRange: 24 }, ship: { laser: 2 }, kind: 'gun' },
+  hull:    { name: 'Hull plating',     text: 'Mothership hull +50 %.', cost: 30, mods: { motherHp: 1.5 }, ship: { hull: 2 }, kind: 'hull' },
+  ai:      { name: 'AI chip',          text: 'Mines and aims by itself, defends, times Overdrive, hints merges, asks for wishes.', cost: 55, mods: { ai: 2 }, ship: { ai: 2 }, kind: 'brain' },
+  field:   { name: 'Repair drones',    text: 'Bigger repair field, always a little on, and two drones mend the worst-hit ship.', cost: 45, mods: { repair: 3 }, ship: { field: 3 }, kind: 'repair' },
+  flak:    { name: 'Flak turret',      text: 'Shoots down enemy shots (spines, mortars, Longbows) that fly at the mothership.', cost: 35, mods: { flak: 1 }, kind: 'defence' },
+  cloak:   { name: 'Cloak',            text: 'Once per fight, when the hull falls below half, nothing can hurt the mothership for 6 seconds.', cost: 60, mods: { cloak: 1 }, kind: 'defence' },
+  tractor: { name: 'Tractor beam',     text: 'Every 6 seconds it drags the toughest enemy near the mothership in and holds it 2 seconds for the laser.', cost: 45, mods: { tractor: 1 }, kind: 'gun' },
+  refinery:{ name: 'Ore refinery',     text: 'Every load a miner hands in pays 15 % more and charges Overdrive a little.', cost: 45, mods: { refine: 0.15 }, kind: 'economy' },
+  yard:    { name: 'Fast yard',        text: 'New ships build 30 % faster.', cost: 30, mods: { fastBuild: 0.7 }, kind: 'economy' },
+  capacitor:{ name: 'Overdrive capacitor', text: 'Overdrive charges 50 % faster and lasts 30 % longer.', cost: 40, mods: { odRate: 1.5, odTime: 1.3 }, kind: 'brain' },
 };
 export const MODULE_KEYS = Object.keys(MODULES);
 

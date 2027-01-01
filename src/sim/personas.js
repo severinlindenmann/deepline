@@ -38,8 +38,9 @@ export function planBot(o) {
     if (o.merge !== false && mergeOptions(s).length) cmds.push({ type: 'merge' });
     if (o.craft && craftBlocked(s, 'rebuild') === '') cmds.push({ type: 'craft', id: 'rebuild' }); // Scrapper (PER-341): wrecks near home into fighters
     const threat = s.units.filter(u => u.side === 1 && u.kind === 'drone' && hypot(u.x - mother.x, u.y - mother.y) < 130).length;
-    const need = o.attackPower ?? 16;
-    if (o.ring && threat >= 3) {
+    // PER-359: after 5 minutes a person stops waiting for the perfect fleet (a Bulwark turtle held a Quiet sector 600 s, 554 kills, never attacked)
+    const need = s.t > 300 ? Math.max(o.keepAttack ?? 8, (o.attackPower ?? 16) - (s.t - 300) / 20) : o.attackPower ?? 16;
+    if (o.ring && threat >= 3 && !s.hive.enraged) { // PER-359: in overtime a person stops holding at home and goes for the cracking core
       cmds.push({ type: 'order', x: mother.x + 40, y: mother.y });
       if (s.player.formation !== 'ring') cmds.push({ type: 'formation', key: 'ring' });
       attacking = false;

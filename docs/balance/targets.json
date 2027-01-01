@@ -311,6 +311,46 @@
     ],
     "seeds": "1-40"
    }
+  ],
+  "tune": [
+   {
+    "personas": [
+     "smart",
+     "boost",
+     "idle",
+     "phone",
+     "no-parts",
+     "partsFirst",
+     "no-overdrive",
+     "spam",
+     "mixed",
+     "defensive",
+     "aggressive",
+     "mindIdle",
+     "pirate",
+     "miner",
+     "crafter",
+     "trader"
+    ],
+    "scenarios": [
+     "standard"
+    ],
+    "seeds": "1-60"
+   },
+   {
+    "personas": [
+     "smart",
+     "boost",
+     "idle"
+    ],
+    "scenarios": [
+     "heat4",
+     "heat8",
+     "heat9",
+     "heat10"
+    ],
+    "seeds": "1-40"
+   }
   ]
  },
  "bands": [

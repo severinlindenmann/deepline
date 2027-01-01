@@ -96,7 +96,7 @@ export const MOTHERSHIPS = {
   // Part 4 (PER-342). market: credits and the price of each sector. laser: x on the mothership gun. outpost: x on what outposts send. haul: outposts fill a cache that Haulers carry home.
   //  credits: credits at the start. posts: outposts the run starts with (the Guild's own trading posts). ore: more start ore (mods.ore).
   guild: { name: 'Guild', rule: 'Market: every sector has a price. Sell ore for credits where it is high, buy ships and hired escort squads with credits. Outposts pay 50 % more, carried home by Haulers.', weak: 'A weak gun (25 %) and a thin hull: it fights with hired ships, or it dies. Outposts need a living Hauler.', look: 'mother_guild', rank: 6,
-    hp: 320, laser: 0.25, market: true, haul: true, credits: 30, posts: 0, ships: ['hauler', 'fighter', 'mender', 'flare'], main: 'fighter', kit: { hauler: 1, fighter: 1 }, mods: { outpost: 1.25, haul: 1, ore: 0 },
+    hp: 320, laser: 0.25, market: true, haul: true, credits: 25, posts: 0, ships: ['hauler', 'fighter', 'mender', 'flare'], main: 'fighter', kit: { hauler: 1, fighter: 1 }, mods: { outpost: 1.25, haul: 1, ore: 0 },
     auto: ['fighter', 'fighter', 'fighter', 'mender', 'fighter', 'fighter', 'fighter', 'fighter'] },
 };
 

@@ -62,8 +62,10 @@ export const HEAT = [
   { name: 'Heat 6', text: 'Swarms grow a little faster from wave to wave.', waveGrow: 0.02 },
   { name: 'Heat 7', text: 'Hive ships have another 5 % more health.', hiveHp: 1.05 },
   { name: 'Heat 8', text: 'Hive ships hit 5 % harder.', hiveDmg: 1.05 },
-  { name: 'Heat 9', text: 'Another 20 ore less at the start of every duel (40 in all).', ore: -20 },
-  { name: 'Heat 10', text: 'Elite drones are 25 % more common.', elite: 1.25 },
+  // PER-359: Heat 9 was 20 more ore less (10 ore left: nothing to build, a cliff from 10 % to 0 %). Armour 1 was tried: a flat cut sits on a hit-count edge
+  // (Heat 10's 5 % more health then needed one more hit per drone, first sector won 10 %). Now a bigger swarm, and Heat 10 really adds something.
+  { name: 'Heat 9', text: 'Swarms start one more drone bigger.', waveStart: 1 },
+  { name: 'Heat 10', text: 'Elite drones are 25 % more common and hive ships have 5 % more health.', elite: 1.25, hiveHp: 1.05 },
 ];
 
 // One handicap you choose for a harder run (from Heat 1): it makes the run harder and pays 50 % more pilot xp.
