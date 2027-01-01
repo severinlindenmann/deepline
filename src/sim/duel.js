@@ -6,7 +6,7 @@ import { autoThink, AUTO_KEYS } from './auto.js';
 import { aiThink } from './ai.js';
 import { setFormation, setStance, stanceTarget, stanceOf, breakOff } from './stance.js';
 import { mkOf, branchOf, branchFits, pickMerge, branchStep, wardTaken, branchSplit, arcJumps } from './branch.js';
-import { MODULE_FX, UNITS, MERGES, AUTO, OVERDRIVE, LEVELS, WORLD, COMBAT, REPAIR, REPAIR_DRONE, RALLY, FORMATIONS, ELITES, VARIANTS, BOSS, AI, ECON, FIELD_UPGRADES, FIELD_STEP, WAVE_MAX, COMBAT_KINDS, TIER, MOTHERSHIPS, PLUNDER, SMELTER, CONVOY, BOUNTY, WRECKS, MINES, CRAFT, HAUL, BRANCHES } from './data.js';
+import { AUTO_PLANS, MODULE_FX, UNITS, MERGES, AUTO, OVERDRIVE, LEVELS, WORLD, COMBAT, REPAIR, REPAIR_DRONE, RALLY, FORMATIONS, ELITES, VARIANTS, BOSS, AI, ECON, FIELD_UPGRADES, FIELD_STEP, WAVE_MAX, COMBAT_KINDS, TIER, MOTHERSHIPS, PLUNDER, SMELTER, CONVOY, BOUNTY, WRECKS, MINES, CRAFT, HAUL, BRANCHES } from './data.js';
 
 export const DT = 1 / 60;
 const FIGHTERS = COMBAT_KINDS; // every own ship that fights (fighter line and the faction roster, PER-339)
@@ -26,13 +26,14 @@ export function createDuel(level = 1, seed, opts = {}) {
   const s = {
     level: L, seed: seed ?? L.seed, rng: makeRng(seed ?? L.seed), mods, ...(M ? { mother: opts.mother } : {}),
     t: 0, tick: 0, phase: 'play', nextId: 1,
+    autoLock: !!opts.autoLock && !(mods.autopilot), // run by a player: the autopilot card must be earned first
     units: [], rocks: [], shots: [], events: [], log: [], rdrones: [],
     tally: { miners: 0, od: 0 }, // counters for sector bounties (PER-321); not part of hash(), so old replays keep their fingerprint
     ...(opts.bounty ? { bounty: { id: opts.bounty, on: false } } : {}), // the sector's bounty offer: taken with the 'bounty' command
     player: {
       ore: Math.max(0, L.start.ore + (mods.ore || 0) + (L.startOre || 0)), crystal: L.start.crystal + (opts.crystal || 0) + (mods.crystal || 0), queue: [],
       order: { x: L.mother.x + 70, y: L.mother.y, targetId: 0, mode: 'move' },
-      overdrive: Math.min(OVERDRIVE.max, OVERDRIVE.max * (mods.odStart || 0)), odLeft: 0, odTotal: OVERDRIVE.time * (mods.odTime || 1), recall: false, formation: FORMATIONS[opts.formation] ? opts.formation : 'wall', branch: opts.branch || 'swarmer', autoMode: '', auto: { build: false, merge: false, attack: false, recall: false, ...(opts.auto || {}) }, autoNext: 0, manualUntil: 0, autoAttacking: false, // recall: miners stay home in the repair field
+      overdrive: Math.min(OVERDRIVE.max, OVERDRIVE.max * (mods.odStart || 0)), odLeft: 0, odTotal: OVERDRIVE.time * (mods.odTime || 1), recall: false, formation: FORMATIONS[opts.formation] ? opts.formation : 'wall', branch: opts.branch || 'swarmer', autoMode: '', auto: { build: false, merge: false, attack: false, recall: false, ...(opts.auto || {}) }, plan: AUTO_PLANS[opts.plan] ? opts.plan : 'balanced', autoNext: 0, manualUntil: 0, autoAttacking: false, // recall: miners stay home in the repair field
       stats: { built: 0, merged: 0, kills: 0, lost: 0, ore: 0, crystal: 0 },
       ...(M && M.alloy ? { alloy: opts.alloy || 0 } : {}),
       ...(M && M.crane ? { scrap: opts.scrap || 0, craneT: WRECKS.crane } : {}), // Scrapper (PER-341): scrap and the crane's clock
@@ -152,6 +153,11 @@ function applyCmd(s, c) {
     P.recall = !P.recall;
     ev(s, { type: 'order', x: mother.x, y: mother.y, attack: false, recall: true, on: P.recall });
     return true;
+  }
+  if ((c.type === 'auto' || c.type === 'autoplan') && s.autoLock) return false; // the autopilot card is not earned yet (PER-409)
+  if (c.type === 'autoplan') { // the plan the autopilot follows (PER-409): balanced, eco, rush or turtle
+    if (!AUTO_PLANS[c.plan]) return false;
+    P.plan = c.plan; return true;
   }
   if (c.type === 'auto') { // switch one autopilot part (c.key) or all (c.key 'all') on or off
     const keys = c.key === 'all' ? AUTO_KEYS : AUTO_KEYS.filter(k => k === c.key);
@@ -1031,7 +1037,7 @@ export function summary(s) {
     harvesters: s.units.filter(u => u.kind === 'harvester').length, enraged: s.hive.enraged, boss: !!s.level.boss,
     drones: s.units.filter(u => u.kind === 'drone').length,
     overdrive: Math.round(s.player.overdrive), odLeft: +s.player.odLeft.toFixed(2), odTotal: +s.player.odTotal.toFixed(2), formation: s.player.formation, stance: stanceOf(s.player), rdrones: s.rdrones.length, eliteAlive: s.units.filter(u => u.elite).length,
-    auto: { ...s.player.auto }, order: { ...s.player.order }, recall: s.player.recall, waves: s.hive.waves, nextWave: +s.hive.waveT.toFixed(1), nextWaveSize: Math.round(s.hive.waveSize),
+    auto: { ...s.player.auto }, plan: s.player.plan, autoLock: s.autoLock, order: { ...s.player.order }, recall: s.player.recall, waves: s.hive.waves, nextWave: +s.hive.waveT.toFixed(1), nextWaveSize: Math.round(s.hive.waveSize),
     field: Object.keys(s.player.field || {}), stats: { ...s.player.stats }, ai: { level: s.mods.ai || 0, hint: s.player.hint && s.player.hint.until > s.t ? s.player.hint.text : '', acts: s.player.aiActs || 0, defending: !!s.player.aiDefending },
   };
 }

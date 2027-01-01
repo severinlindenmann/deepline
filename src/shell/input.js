@@ -16,6 +16,8 @@ function act(c) {
   if (S.mode === 'versus') return A.vsAct(c);
   if (S.mode !== 'play') return false;
   const ok = command(S.sim, c);
+  if (!ok && (c.type === 'auto' || c.type === 'autoplan') && S.sim.autoLock) A.toast('Autopilot is locked: take the Autopilot core card after a sector to earn it');
+  if (ok && c.type === 'autoplan') A.toast('Autopilot plan: ' + S.sim.player.plan);
   if (ok && (c.type === 'order' || c.type === 'retreat')) S.ui.orders++;
   if (ok && c.type === 'overdrive') S.ui.overdrives++;
   if (ok && c.type === 'auto') A.toast(Object.values(S.sim.player.auto).every(Boolean) ? 'Autopilot ON' : Object.values(S.sim.player.auto).some(Boolean) ? 'Autopilot ON for: ' + Object.keys(S.sim.player.auto).filter(k => S.sim.player.auto[k]).join(', ') : 'Autopilot OFF');

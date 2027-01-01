@@ -17,7 +17,7 @@ must(open.length >= 20 && open.every(c => !c.lab), `first run pool has ${open.le
 for (let j = 0; j < 12; j++) { fresh.jump = j; for (const id of pickOffer(fresh, 3, j % 2 === 1)) must(!CARDS.find(c => c.id === id).lab, 'no locked card in an offer'); for (const id of pickRelics(fresh)) must(!RELICS.find(r => r.id === id).lab, 'no locked relic'); }
 const bought = newRun(7, 1, 0, '', 'full', 'prospector', ['card:' + lab[0].id]);
 must(canTake(bought, lab[0]) && !canTake(bought, lab[1]), 'a bought card opens, the others stay closed');
-must(CARDS.every(c => canTake(newRun(7), c) || (c.rank || 1) > 1), 'no run.lab means everything open (tests, old saves)');
+must(CARDS.every(c => canTake(newRun(7), c) || c.special || (c.rank || 1) > 1), 'no run.lab means everything open (tests, old saves)');
 // rank cards need the rank
 must(!canTake(newRun(7, 5), CARDS.find(c => c.id === 'siege')) && canTake(newRun(7, 6), CARDS.find(c => c.id === 'siege')), 'Siege optics needs rank 6');
 

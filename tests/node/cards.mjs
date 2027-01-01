@@ -9,9 +9,10 @@ const near = (a, b) => Math.abs(a - b) < 1e-9;
 
 // 30 cards, 6 in each of the 5 families, each with a level 2 and a bot value; every family has a 2 and a 3 set bonus
 // PER-325: plus 2 side-grade cards that open with pilot rank 6 and 8
-must(CARDS.length === 32 && CARDS.filter(c => (c.rank || 1) >= 6).length === 2, `32 cards (2 of them rank cards), got ${CARDS.length}`);
+// PER-409: plus the special Autopilot core (not in the pool, offered as an extra card)
+must(CARDS.length === 33 && CARDS.filter(c => c.special).length === 1 && CARDS.filter(c => (c.rank || 1) >= 6).length === 2, `33 cards (1 special, 2 rank cards), got ${CARDS.length}`);
 must(new Set(CARDS.map(c => c.id)).size === CARDS.length, 'card ids are unique');
-for (const f of Object.keys(CARD_FAMILIES)) {
+for (const f of Object.keys(CARD_FAMILIES).filter(f => f !== 'auto')) {
   must(CARDS.filter(c => c.fam === f && (c.rank || 1) < 6).length === 6, `6 ${f} cards`);
   must(CARD_SETS[f][2] && CARD_SETS[f][3], `${f} has a set bonus at 2 and 3`);
 }

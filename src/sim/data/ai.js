@@ -3,7 +3,25 @@
 // Autopilot (PER-297): the repeating verbs done by the game, slower and plainer than a person.
 // mixAfter (PER-339): below this fleet power (a full strike fleet) the autopilot builds only the main ship, which merges; then the mothership's build cycle.
 // elitePower (PER-339): with this much fleet power the autopilot attacks even while an elite drone lives.
-export const AUTO = { mixAfter: 16, elitePower: 40, every: 1.0, manualHold: 6, minersWanted: 4, attackPower: 16, bossPower: 22, fee: 0.07, keepAttack: 8, homeDrones: 3, dangerRange: 80 };
+export const AUTO = { mixAfter: 16, elitePower: 40, every: 1.0, manualHold: 6, minersWanted: 4, attackPower: 16, bossPower: 22, fee: 0.07, keepAttack: 8, homeDrones: 3, dangerRange: 80, homeHp: 0.5 };
+
+// Autopilot plans (PER-409): the player picks one, the autopilot plays it; every value replaces the AUTO number of the same name.
+// miners: extra miners wanted. mixAfter: fleet power below which only the main ship is built. hold: power kept at home before the first attack (0 = AUTO.attackPower).
+// Each plan has a weak spot, written for the player (text = what it does, weak = what it costs).
+export const AUTO_PLANS = {
+  balanced: { name: 'Balanced', text: 'Four miners, then ships in the usual mix; attacks when the fleet is strong enough.', weak: 'Nothing special: no strong side.', miners: 0 },
+  eco:      { name: 'Eco', text: 'Six miners first, a big fleet later; attacks only with a large fleet.', weak: 'Slow start: an early swarm finds a small fleet.', miners: 2, attackPower: 24, bossPower: 30, keepAttack: 10, mixAfter: 24 },
+  rush:     { name: 'Rush', text: 'Two miners, fighters only, and it attacks early and keeps on.', weak: 'Little ore: the fleet stops growing and losses hurt.', miners: -2, attackPower: 8, bossPower: 16, keepAttack: 4, mixAfter: 999 },
+  turtle:   { name: 'Turtle', text: 'Keeps the fleet in a ring at home, merges, and leaves only with a huge fleet.', weak: 'Slow: the sector takes long and the timer may run out.', miners: 0, attackPower: 34, bossPower: 40, keepAttack: 18, mixAfter: 16 },
+};
+export const AUTO_PLAN_KEYS = Object.keys(AUTO_PLANS);
+// What each switch does, in plain words (shown on its button and in the pause menu).
+export const AUTO_SWITCH_TEXT = {
+  build: 'Build: keeps miners at work, then builds ships by itself whenever you have the ore. Costs a small share of the ore your miners bring (autopilot fee).',
+  merge: 'Merge: joins two ships of a kind into a stronger one as soon as it can, and rebuilds wrecks near home.',
+  attack: 'Attack: sends the fleet at the hive when your plan says it is strong enough, and calls it home when it is weak or a swarm reaches the mothership. Waits a few seconds after your own orders.',
+  recall: 'Recall: sends miners home into the repair field while a swarm is near them, and back to work when it is gone.',
+};
 
 // AI chip (PER-294, scenes 5 and 6 of the concept). Level 1: mining and targeting. Level 2: defence, Overdrive timing, merge hints, wishes.
 export const AI = {
