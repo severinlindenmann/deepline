@@ -121,7 +121,8 @@ body.vs #b-plan, body.vs #auto-help { display: none; }
 @media (max-width: 760px) { #b-plan { display: none; } }
 /* four cards (the Autopilot core or a Nest) still fit an upright phone hangar without scrolling (PER-409) */
 @media (max-width: 760px) and (orientation: portrait) {
-  .hangar #rewards.four { gap: 4px; }
-  .hangar #rewards.four .card { padding-top: 2px !important; padding-bottom: 2px !important; }
-  .hangar #rewards.four .card .art { height: 36px !important; }
+  .hangar #rewards.four { gap: 3px; }
+  .hangar #rewards.four .card { padding-top: 1px !important; padding-bottom: 1px !important; }
+  .hangar #rewards.four .card .art { height: 30px !important; }
+  .hangar #rewards.four .card .set { display: none; }
 }
