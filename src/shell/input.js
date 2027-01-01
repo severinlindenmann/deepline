@@ -15,7 +15,7 @@ import { $, put, screen, R, sfx, pilotHtml, save, setMode } from './core.js';
 function act(c) {
   if (S.mode === 'versus') return A.vsAct(c);
   if (S.mode !== 'play') return false;
-  if (c.type === 'merge' && !c.branch && S.run && !S.run.branchAsked && mergeOptions(S.sim).some(m => m.branch)) { askBranch(); return false; } // PER-410 E: the first merge of a run asks once
+  if (c.type === 'merge' && !c.branch && S.run && !S.run.branchAsked && (mergeOptions(S.sim).slice(-1)[0] || {}).branch) { askBranch(); return false; } // PER-410 E: the first Mk I merge of a run asks once (a pick in the hangar counts)
   if (c.type === 'overdrive' && !c.mode && S.sim.player.overdrive >= 100 && S.sim.player.odLeft <= 0 && c.ask) { askOverdrive(); return false; } // PER-410 A: from the button
   const ok = command(S.sim, c);
   if (ok && (c.type === 'order' || c.type === 'retreat')) S.ui.orders++;

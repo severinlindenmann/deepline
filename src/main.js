@@ -107,6 +107,7 @@ async function boot() {
     perfLog: (clear) => { const l = perf.log; if (clear) perf.log = []; return l; },
     perf: () => ({ frames: perf.frames, simMs: +(perf.sim / Math.max(1, perf.frames)).toFixed(2), hudMs: +(perf.hud / Math.max(1, perf.frames)).toFixed(2), drawMs: +(perf.draw / Math.max(1, perf.frames)).toFixed(2), avgMs: +(perf.ms / Math.max(1, perf.frames)).toFixed(2), worstMs: +perf.worst.toFixed(1) }),
     runs: () => JSON.parse(kv.get('deepline.runs') || '[]'),
+    rewards: () => A.renderRewards(), // PER-410: redraw the card step after a test changed the run
     od: () => S.sim && { mode: S.sim.player.odMode || 'burst', left: S.sim.player.odLeft, full: S.sim.player.overdrive }, // PER-410: the Overdrive choice
     branch: () => S.sim && { branch: S.sim.player.branch, evo: { ...S.sim.evo } }, // PER-322: the chosen Mk II branch and the run's recipes in this duel
     objective: () => $('obj-text').textContent, damage: (kind, frac) => { for (const u of S.sim.units) if (u.kind === kind) u.hp = Math.max(1, kind === 'spine' && frac >= 1 ? 0 : u.hp - u.maxhp * frac); S.sim.units = S.sim.units.filter(u => u.hp > 0); },

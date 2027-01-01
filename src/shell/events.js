@@ -77,7 +77,7 @@ function hangarRefresh() {
     $('hg-codex').innerHTML = codexHtml(codex, evo);
     for (const b of document.querySelectorAll('[data-hgbranch]')) b.onclick = () => {
       const k = b.dataset.hgbranch, now = hangarMergeOptions(S.run, k).some(m => m.branch === k);
-      if (now ? hangarMerge(S.run, k) : setBranch(S.run, k)) { sfx.play(now ? 'merge' : 'upgrade'); hangarRefresh(); save(); } else { sfx.play('nope'); A.nudge(null, b); }
+      if (now ? hangarMerge(S.run, k) : setBranch(S.run, k)) { S.run.branchAsked = true; sfx.play(now ? 'merge' : 'upgrade'); hangarRefresh(); save(); } else { sfx.play('nope'); A.nudge(null, b); }
     };
   }
   const bc = hangarBuildCost(S.run); put('hg-build-name', A.NAMES[motherOf(S.run).main], 'textContent');
