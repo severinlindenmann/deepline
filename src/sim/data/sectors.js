@@ -68,6 +68,12 @@ export const HEAT = [
   { name: 'Heat 10', text: 'Elite drones are 25 % more common and hive ships have 5 % more health.', elite: 1.25, hiveHp: 1.05 },
 ];
 
+// Cadet help (PER-366): a new pilot (no won run yet, Heat 0, not the daily run) gets a gentler start, so the first games are winnable
+// for a real beginner. Full at the first sector, half at the second column, gone from tier 2 on; the boss is never softer.
+// Persona playtests (beginner, phone) lost sector 1 three of three and two of two without it; the phone tapper won 8 % of runs.
+export const CADET = { name: 'Cadet help', text: 'Until your first win the first sectors are gentler: smaller swarms, more time and 20 ore more.',
+  waveGrow: -0.12, waveStart: -1, firstWave: 20, waveEvery: 6, ore: 20, coreHp: 0.8, hiveDmg: 0.85, fade: 2 };
+
 // One handicap you choose for a harder run (from Heat 1): it makes the run harder and pays 50 % more pilot xp.
 export const MUTATORS = {
   glass: { name: 'Glass fleet', text: 'Your fighters have 30 % less health.', mods: { fighterHp: 0.7 } },
@@ -83,16 +89,17 @@ export function curveAt(arr, k) {
 }
 
 // Build the level of one sector. `jump` is 1-based (1 = first duel, duels+1 = boss). A node on a bigger map carries its own tier node.k.
-export function sectorLevel(node, jump, heat = 0) {
+export function sectorLevel(node, jump, heat = 0, cadet = false) {
   heat = heat === true ? 1 : heat | 0;
   const hard = heat > 0, H = (key, fn, base) => HEAT.slice(1, heat + 1).reduce((a, h) => (h[key] ? fn(a, h[key]) : a), base);
   const base = LEVELS[1], t = TRAITS[node.trait] || { field: {}, hive: {} };
   const isElite = node.type === 'elite', k = (node.k ?? jump - 1) + (isElite ? ELITE.k : 0), st = ACT.pressureStep, C = (key) => curveAt(CURVE[key], k);
   const hive = { ...base.hive };
-    hive.waveStart = Math.max(2, Math.round(C('waveStart')) + (t.hive.waveStart || 0) + H('waveStart', (a, v) => a + v, 0));
-  hive.waveGrow = +(C('waveGrow') + (t.hive.waveGrow || 0) + H('waveGrow', (a, v) => a + v, 0)).toFixed(3);
-  hive.waveEvery = Math.max(14, Math.round(C('waveEvery')) + (t.hive.waveEvery || 0));
-  hive.firstWave = Math.max(22, Math.round(C('firstWave')) + (t.hive.firstWave || 0));
+  const cf = cadet && !node.boss ? Math.max(0, 1 - k / CADET.fade) : 0, CA = (key, base0) => (cf ? base0 + CADET[key] * cf : base0);
+    hive.waveStart = Math.max(2, Math.round(CA('waveStart', C('waveStart'))) + (t.hive.waveStart || 0) + H('waveStart', (a, v) => a + v, 0));
+  hive.waveGrow = +(CA('waveGrow', C('waveGrow')) + (t.hive.waveGrow || 0) + H('waveGrow', (a, v) => a + v, 0)).toFixed(3);
+  hive.waveEvery = Math.max(14, Math.round(CA('waveEvery', C('waveEvery'))) + (t.hive.waveEvery || 0));
+  hive.firstWave = Math.max(22, Math.round(CA('firstWave', C('firstWave'))) + (t.hive.firstWave || 0));
   hive.spawnEvery = +C('spawnEvery').toFixed(2);
   hive.harvesters = Math.min(4, base.hive.harvesters + (k >= 2 ? 1 : 0));
   // elite drones by colour: amber from jump 2, violet from jump 3, the boss brings plenty
@@ -114,10 +121,10 @@ export function sectorLevel(node, jump, heat = 0) {
     ...base, id: node.id, name: node.name, subtitle: node.boss ? 'Act boss · the hive heart' : `${isElite ? 'Elite sector' : 'Sector'} ${jump} · ${(TRAITS[node.trait] || {}).label || ''}`,
     seed: node.seed, hive, spines, boss: !!node.boss,
     mortars: MORTAR_SPOTS.slice(0, node.boss || k >= 1.4 ? 1 : 0),
-    coreHp: Math.round(C('coreHp') * (node.coreMul ? 1 + (node.coreMul - 1) * Math.min(1, k) : 1)),
+    coreHp: Math.round(C('coreHp') * (cf ? 1 + (CADET.coreHp - 1) * cf : 1) * (node.coreMul ? 1 + (node.coreMul - 1) * Math.min(1, k) : 1)),
     coreShield: k >= 1 ? 0.5 : 1, armor: Math.round(curveAt(ECON.armor, k)) + H('armor', (a, v) => a + v, 0),
-    hiveHp: +(C('hiveHp') * (isElite ? ELITE.hiveHp : 1) * H('hiveHp', (a, v) => a * v, 1)).toFixed(2), hiveDmg: +(C('hiveDmg') * H('hiveDmg', (a, v) => a * v, 1)).toFixed(2), hard, heat,
-    adaptViolet: ECON.adaptViolet + H('adapt', (a, v) => a + v, 0), startOre: H('ore', (a, v) => a + v, 0),
+    hiveHp: +(C('hiveHp') * (isElite ? ELITE.hiveHp : 1) * H('hiveHp', (a, v) => a * v, 1)).toFixed(2), hiveDmg: +(C('hiveDmg') * (cf ? 1 + (CADET.hiveDmg - 1) * cf : 1) * H('hiveDmg', (a, v) => a * v, 1)).toFixed(2), hard, heat, ...(cf ? { cadet: +cf.toFixed(2) } : {}),
+    adaptViolet: ECON.adaptViolet + H('adapt', (a, v) => a + v, 0), startOre: H('ore', (a, v) => a + v, 0) + Math.round(CADET.ore * cf),
     field: { ...base.field, ...t.field }, trait: node.trait,
     ...(node.boss ? { convoy: { ...CONVOY.tribute, repeat: true } } : t.convoy ? { convoy: t.convoy } : {}),
     ...(t.wrecks ? { wrecks: WRECKS.field } : {}), // Wreckfield (PER-341): old wrecks lie in the field

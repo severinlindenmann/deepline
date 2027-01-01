@@ -79,3 +79,26 @@ def test_won_screen_offers_again_harder(g):
     assert g.js('window.__dl.run().heat') == 1
     g.js('window.__dl.setPilot(0)'); g.js('window.__dl.heat(0)')
     g.js("localStorage.removeItem('deepline.save')")
+
+
+def test_a_new_pilot_gets_cadet_help_until_the_first_win(g):
+    # PER-366: persona playtests lost sector 1 every time; a pilot without a won run starts gentler at Heat 0 (not in play=1 tests, not on Heat)
+    g.open('hold=1')
+    g.js("localStorage.removeItem('deepline.save')")
+    g.js('window.__dl.setPilot(0)'); g.js('window.__dl.heat(0)')
+    g.page.click('#start')
+    g.page.click('[data-ms=prospector]')
+    r = g.js('window.__dl.run()')
+    assert r.get('cadet') is True, r
+    assert 'Cadet help' in g.page.inner_text('#net-line'), 'the map tells the new pilot'
+    lv = g.js("import('/src/sim/run.js').then(R => { const run = window.__dl.run(); R.chooseNode(run, R.availableNodes(run)[0].id); return R.duelSetup(run).level; })")
+    assert lv['cadet'] == 1 and lv['startOre'] == 20, lv
+    g.js("localStorage.removeItem('deepline.save')")
+
+
+def test_tests_with_play1_keep_the_normal_hive(g):
+    g.open('play=1&hold=1')
+    assert not g.js('window.__dl.run()').get('cadet'), 'play=1 keeps the normal hive unless cadet=1'
+    g.open('play=1&hold=1&cadet=1')
+    assert g.js('window.__dl.run()').get('cadet') is True
+    g.js("localStorage.removeItem('deepline.save')")

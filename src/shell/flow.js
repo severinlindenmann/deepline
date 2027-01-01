@@ -2,7 +2,7 @@
 // Part of the game shell, split out of main.js (PER-347): shared state is S, functions other parts call are in A (src/shell/state.js).
 import { S, A } from './state.js';
 import { summary } from '../sim/duel.js';
-import { TRAITS, NODE_TYPES, SHOP, OUTPOST, HEAT, MOTHERSHIPS, MOTHERSHIP_KEYS, COMBAT_KINDS, BRANCH_MARK } from '../sim/data.js';
+import { TRAITS, NODE_TYPES, SHOP, OUTPOST, HEAT, CADET, MOTHERSHIPS, MOTHERSHIP_KEYS, COMBAT_KINDS, BRANCH_MARK } from '../sim/data.js';
 import { RANKS, rankOf, sectorXp, lostXp, addXp, heatWon, coresFor } from '../sim/pilot.js';
 import { bountyFor } from '../sim/run.js';
 import { nextText } from '../ui/bounty.js';
@@ -56,6 +56,10 @@ function start(resume, runMode, mother) {
   const rank = rankOf(S.pilot.xp).rank, m = runMode || Q.get('mode') || 'full';
   S.run = resume ? loadSave() : newRun(seed, rank, S.heatSel, S.mutSel, m, mother, S.pilot.lab);
   if (!S.run) S.run = newRun(seed, rank, S.heatSel, S.mutSel, m, mother, S.pilot.lab);
+  // Cadet help (PER-366): until the first won run, Heat 0 starts gentler (sectorLevel). Tests and bots start with play=1 and keep the
+  // normal hive unless they ask for it with cadet=1; cadet=0 turns it off.
+  const cadetQ = Q.get('cadet'), cadetOn = cadetQ === '1' || (cadetQ !== '0' && Q.get('play') !== '1' && !Q.get('bot'));
+  if (!resume && cadetOn && !(S.run.heat > 0) && !(S.pilot.wins > 0)) S.run.cadet = true; // the map says so (net-line); toasts only show in a duel
   meetGhost(); save(); enter();
 }
 // A new run asks the server for a rival's fleet; the daily run asks for a fleet flown the same day (PER-326)
@@ -148,6 +152,7 @@ function renderMap() {
   { const nx = nextText(S.run); $('map-next').hidden = !nx.length; $('map-next').innerHTML = nx.length ? `<b>Next sector:</b> ${nx.join(', ')}.` : ''; }
   const net = outpostNet(S.run);
   $('net-line').textContent = net.length ? `Outpost network: ${net.length} outpost${net.length === 1 ? '' : 's'}, ${Math.max(0, net.length - 1)} link${net.length === 2 ? '' : 's'}, ${outpostFlow(S.run).toFixed(1)} ore per second in every duel` : 'Take a sector and it becomes an outpost that sends you ore.';
+  if (S.run.cadet && S.run.jump < 2) $('net-line').textContent += ` ${CADET.name}: ${CADET.text.charAt(0).toLowerCase()}${CADET.text.slice(1)}`;
   $('net').innerHTML = net.map((o, i) => `${i ? '<i class="nlink"></i>' : ''}<span class="nd">${o.name}<small>${OUTPOST[o.type].name} · ${o.flow.toFixed(1)}/s</small></span>`).join('');
   $('map-cards').innerHTML = (S.run.cards.length ? '<span class="lbl" style="width:100%;text-align:center">Your cards</span>' : '') + chips(S.run.cards, S.run.relics);
 }
