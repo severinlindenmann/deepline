@@ -80,7 +80,7 @@ export function helpRows() {
     if (k.id.startsWith('stance') && k.id !== 'stance1') continue;
     if (k.id.startsWith('step') && k.id !== 'step1') continue;
     if (k.id === 'node2') continue;
-    if (k.id.startsWith('ms') && k.id !== 'ms1') continue;
+    if (/^ms\d$/.test(k.id) && k.id !== 'ms1') continue;
     if (k.id === 'stance1') push(k.group, [cap('stance1'), cap('stance2'), cap('stance3')], 'Stance: aggressive, protective, defensive');
     else if (k.id === 'form1') push(k.group, [cap('form1'), cap('form2'), cap('form3')], 'Formation: wall, spear, ring');
     else if (k.id === 'step1') push(k.group, [cap('step1'), cap('step2'), cap('step3')], 'Hangar steps: fleet, parts, card');
