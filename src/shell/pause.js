@@ -4,7 +4,7 @@ import { S, A } from './state.js';
 import { command } from '../sim/duel.js';
 import { totalJumps } from '../sim/run.js';
 import { kv } from '../kv.js';
-import { cap } from '../ui/keys.js';
+import { cap, is } from '../ui/keys.js';
 import { $, put, sfx, save, loadSave, newGame, setMode } from './core.js';
 // ---------- pause menu (PER-350) ----------
 // Single-player: pauses the game (mode 'paused', the loop skips its steps). Live duel: time cannot stop, so the same menu
@@ -58,7 +58,7 @@ function backToMenu() {
   save();   // the run is saved when each sector starts; a dev run is never saved
   newGame((Math.random() * 1e6) | 0, 'smart'); setMode('title');
   const sv = loadSave(); $('continue').hidden = !sv;
-  if (sv) $('continue').textContent = `Continue run · jump ${sv.jump + 1} of ${totalJumps()}`;
+  if (sv) $('continue').innerHTML = `Continue run · jump ${sv.jump + 1} of ${totalJumps()} <kbd data-kbd="cont">${cap('cont')}</kbd>`;
 }
 $('pm-sfx').oninput = (e) => { sfx.unlock(); sfx.setSfxVol(e.target.value / 100); put('pm-sfx-n', e.target.value + '%', 'textContent'); };
 $('pm-sfx').onchange = (e) => { sfx.play('card'); e.target.blur(); };
@@ -80,4 +80,13 @@ function syncSound() {
   for (const b of document.querySelectorAll('[data-sstyle]')) b.classList.toggle('on', b.dataset.sstyle === sfx.sfxStyle);
   for (const b of document.querySelectorAll('.b-music')) { b.classList.toggle('muted', !sfx.music); b.title = (sfx.music ? 'Music on (' : 'Music off (') + cap('music') + ')'; } for (const b of document.querySelectorAll('.b-sound:not(.b-music):not(.b-style):not(#b-help-top)')) { b.classList.toggle('muted', !sfx.on); b.title = (sfx.on ? 'Sound on (' : 'Sound off (') + cap('sound') + ')'; } }
 
-Object.assign(A, { pmOpen, pauseToggle, soundToggle, musicToggle, syncSound });
+// PER-366: keys for the pause menu buttons (restart, menu, yes, speed); Esc already backs out of the question or closes.
+function pauseKey(k, e) {
+  const ask = !$('pm-confirm').hidden, vis = (id) => { const b = $(id); return b && !b.closest('[hidden]') && b.offsetWidth > 0; };
+  if (ask && is('yes', k)) { e.preventDefault(); $('pm-yes').click(); return; }
+  if (ask) return;
+  if (is('restart', k) && vis('pm-restart')) $('pm-restart').click();
+  else if (is('tomenu', k) && vis('pm-menu')) $('pm-menu').click();
+  else if (is('speed', k) && vis('pm-speed')) setSpeed(SPEEDS[(SPEEDS.indexOf(S.speed) + 1) % SPEEDS.length]);
+}
+Object.assign(A, { pmOpen, pauseKey, pauseToggle, soundToggle, musicToggle, syncSound });

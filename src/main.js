@@ -82,7 +82,7 @@ async function boot() {
   newGame(Number(Q.get('seed') || 3), 'smart'); // title screen: the AI plays behind the menu
   setMode('title');
   const sv = loadSave(); $('continue').hidden = !sv;
-  if (sv) $('continue').textContent = `Continue run · jump ${sv.jump + 1} of ${totalJumps(sv)}`;
+  if (sv) $('continue').innerHTML = `Continue run · jump ${sv.jump + 1} of ${totalJumps(sv)} <kbd data-kbd="cont">${cap('cont')}</kbd>`;
   A.syncDev(); A.syncSound(); A.dailyLabel();
   if (A.hasApi()) duelApi.available().then(ok => { S.vsOk = ok; $('vs-go').hidden = !ok; }); // the dev server has no relay
   if (window.DEEPLINE_VERSION) $('ver').innerHTML = `${window.DEEPLINE_VERSION} · <a href="versions" target="_top">all versions</a>`;

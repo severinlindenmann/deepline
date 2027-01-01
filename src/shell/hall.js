@@ -6,6 +6,7 @@ import { newRun } from '../sim/run.js';
 import { isDay, dailyRules, dailyCounts, hallEntry, bestEntry, addEntry } from '../sim/hall.js';
 import { hallHtml, shareBox } from '../ui/hall.js';
 import { rankOf } from '../sim/pilot.js';
+import { cap } from '../ui/keys.js';
 
 const pad = (n) => String(n).padStart(2, '0');
 // the day in this browser's own time zone; ?today=YYYY-MM-DD fixes it for tests
@@ -17,7 +18,7 @@ const taken = () => read('deepline.daily', null); // { day } of the last daily t
 let board = null; // api/daily answer for today, fetched when the page opens
 
 // title button: one click starts today's daily (first try counts: the try is taken at the start)
-function dailyLabel() { const t = taken(), b = $('daily'); if (!b) return; const used = !dailyCounts(t, today()); b.textContent = used ? 'Daily run · practice' : 'Daily run'; b.title = used ? 'Your try of today is used; this one is practice' : 'Same sectors for every pilot today; only the first try counts'; }
+function dailyLabel() { const t = taken(), b = $('daily'); if (!b) return; const used = !dailyCounts(t, today()); b.innerHTML = (used ? 'Daily run · practice' : 'Daily run') + ` <kbd data-kbd="daily">${cap('daily')}</kbd>`; b.title = used ? 'Your try of today is used; this one is practice' : 'Same sectors for every pilot today; only the first try counts'; }
 function startDaily() {
   const day = today(), R = dailyRules(day), counts = dailyCounts(taken(), day);
   if (counts) kv.set('deepline.daily', JSON.stringify({ day }));
