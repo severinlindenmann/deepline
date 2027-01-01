@@ -157,6 +157,7 @@ $('b-od').onclick = () => act({ type: 'overdrive', ask: true });
 $('b-auto').onclick = () => { if (act({ type: 'auto', key: 'all' })) sfx.play('card'); };
 for (const b of document.querySelectorAll('[data-order]')) b.onclick = () => giveOrder(b.dataset.order);
 $('hard').onclick = () => { const a = heatAvailable(S.pilot, HEAT.length); S.heatSel = S.heatSel >= a ? 0 : S.heatSel + 1; pilotHtml(); };
+$('easy').onclick = () => { S.easySel = !S.easySel; pilotHtml(); };
 $('mut').onclick = () => { const ids = ['', ...Object.keys(MUTATORS)]; S.mutSel = ids[(ids.indexOf(S.mutSel) + 1) % ids.length]; pilotHtml(); };
 $('won-harder').onclick = () => { S.heatSel = Math.min(HEAT.length - 1, (S.run.heat || 0) + 1); S.mutSel = ''; A.again(); };
 $('hg-auto').onclick = () => A.hangarAct('auto');

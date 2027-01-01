@@ -1,7 +1,7 @@
 // One run (an act): galaxy map, 3 duels, hangar and a card after each, then the boss. Pure: plain data in, plain data out,
 // so it can be saved as JSON after each sector. Randomness only from seeded generators, never Math.random.
 import { makeRng } from './rng.js';
-import { UNITS, MERGES, CARDS, CARD_SETS, CARD_MAX_LEVEL, REROLL, RELICS, RELIC_OFFER, TRAITS, MUTATORS, HEAT, ACT, MAPS, NODE_WEIGHTS, UNKNOWN_ODDS, WRECKFIELDS, ELITE, SHOP, DOCK, EVENTS, BOUNTIES, BOUNTY, SECTOR_NAMES, BOSS_NAME, MODULES, MODULE_SLOTS, MODULE_KEYS, MODULE_BUY, MODULE_OFFER, SALVAGE, sectorLevel, AI, AI_WISHES, OUTPOST, MOTHERSHIPS, COMBAT_KINDS, SMELTER, CRAFT, MARKET, BRANCHES } from './data.js';
+import { UNITS, MERGES, CARDS, CARD_SETS, CARD_MAX_LEVEL, REROLL, RELICS, RELIC_OFFER, TRAITS, MUTATORS, HEAT, ACT, MAPS, NODE_WEIGHTS, UNKNOWN_ODDS, WRECKFIELDS, FORMATION_SECTORS, ELITE, SHOP, DOCK, EVENTS, BOUNTIES, BOUNTY, SECTOR_NAMES, BOSS_NAME, MODULES, MODULE_SLOTS, MODULE_KEYS, MODULE_BUY, MODULE_OFFER, SALVAGE, sectorLevel, AI, AI_WISHES, OUTPOST, MOTHERSHIPS, COMBAT_KINDS, SMELTER, CRAFT, MARKET, BRANCHES } from './data.js';
 import { isFighter } from './duel.js';
 import { evoMap, evolveFleet, found, mkOf, branchFits } from './branch.js';
 
@@ -71,7 +71,7 @@ function linkColumns(r, A, B) {
 function buildMap(seed, mode) {
   const M = MAPS[mode] || MAPS.full;
   if (mode === 'classic') {
-    const r = makeRng(seed * 7919 + 13), names = [...SECTOR_NAMES], traits = Object.keys(TRAITS).filter(t => t !== 'convoy' && t !== 'wreckfield' && t !== 'market'), cols = []; // the old act has no convoys or wreckfields
+    const r = makeRng(seed * 7919 + 13), names = [...SECTOR_NAMES], traits = Object.keys(TRAITS).filter(t => t !== 'convoy' && t !== 'wreckfield' && t !== 'market' && t !== 'raid' && t !== 'armored'), cols = []; // the old act has no convoys or wreckfields
     for (let c = 1; c <= ACT.duels; c++) {
       const pool = [...traits], col = [];
       for (let i = 0; i < ACT.perColumn; i++) {
@@ -85,7 +85,7 @@ function buildMap(seed, mode) {
     cols.forEach((col, c) => col.forEach(n => { n.links = (cols[c + 1] || []).map(m => m.id); }));
     return cols;
   }
-  const r = makeRng(seed * 7919 + 29), names = [...SECTOR_NAMES], traits = Object.keys(TRAITS).filter(t => t !== 'wreckfield' && t !== 'market'), cols = [];
+  const r = makeRng(seed * 7919 + 29), names = [...SECTOR_NAMES], traits = Object.keys(TRAITS).filter(t => t !== 'wreckfield' && t !== 'market' && t !== 'raid' && t !== 'armored'), cols = [];
   for (let c = 0; c < M.fightCols; c++) {
     const n = r.int(M.size[0], M.size[1]), types = nodeTypes(r, c, n, M), col = [];
     for (let i = 0; i < n; i++) {
@@ -101,6 +101,8 @@ function buildMap(seed, mode) {
   cols[cols.length - 1][0].links = [];
   const w = makeRng(seed * 7919 + 71); // Wreckfields on their own generator (PER-341)
   for (const col of cols) { const f = col.filter(n => n.type === 'fight' && n.trait === WRECKFIELDS.from); if (f.length && w.next() < WRECKFIELDS.perColumn) f[w.int(0, f.length - 1)].trait = 'wreckfield'; }
+  const y = makeRng(seed * 7919 + 97); // PER-411 C: Raid and Armoured-core sectors, on their own generator
+  for (const col of cols) for (const tr of ['raid', 'armored']) { const f = col.filter(n => n.type === 'fight' && n.trait === FORMATION_SECTORS[tr]); if (f.length && y.next() < FORMATION_SECTORS.perColumn) f[y.int(0, f.length - 1)].trait = tr; }
   const q = makeRng(seed * 7919 + 83); // Market sectors (PER-342) and the price of every sector, on their own generator too
   for (const col of cols) { const f = col.filter(n => n.type === 'fight' && n.trait === MARKET.from); if (f.length && q.next() < MARKET.perColumn) f[q.int(0, f.length - 1)].trait = 'market'; }
   const [lo, hi] = MARKET.swing, steps = Math.round((hi - lo) / MARKET.step);
@@ -359,7 +361,7 @@ export const cleanGhost = (g) => (g && g.fleet && (g = { ...g, fleet: foldFleet(
 // What the duel needs from the run.
 export function duelSetup(run) {
   const n = currentNode(run);
-  const nx = run.next || {}, level = sectorLevel(nx.k ? { ...n, k: (n.k ?? run.jump) + nx.k } : n, run.jump + 1, run.heat || 0, !!run.cadet && !(run.heat > 0));
+  const nx = run.next || {}, level = sectorLevel(nx.k ? { ...n, k: (n.k ?? run.jump) + nx.k } : n, run.jump + 1, run.heat || 0, !!run.cadet && !(run.heat > 0), !!run.easy && !(run.heat > 0));
   if (nx.hiveHp) level.hiveHp = +Math.max(0.3, level.hiveHp * (1 + nx.hiveHp)).toFixed(2);
   const M = motherOf(run);
   return { level, seed: n.seed, opts: { mother: run.mother || 'prospector', ...(M.alloy ? { alloy: run.alloy || 0 } : {}), ...(M.crane ? { scrap: run.scrap || 0 } : {}), hired: run.hired || 0, auto: { ...(run.auto || {}) }, plan: run.plan || 'balanced', autoLock: autoLocked(run), formation: run.formation || 'wall', branch: runBranch(run), evo: evoMap(run.cards, run.ship), fleet: { ...run.fleet }, crystal: run.crystal, ghost: ghostFor(run, n), bounty: (bountyFor(run, n) || {}).id || '', mods: { ...mergeMods(run.cards, run.modules || [], [...(M.ai ? [{ ai: M.ai }] : []), ...run.wishMods, ...(MUTATORS[run.mutator] ? [MUTATORS[run.mutator].mods] : []), ...(M.mods ? [M.mods] : []), ...(nx.mods || []), ...(run.crafted || []).map(id => CRAFT[id].mods)], run.relics || []), outFlow: outpostFlow(run), ...((run.ai || {}).sulk > 0 && (run.ship.ai || 0) >= 1 ? { aiSlow: M.sulk || AI.sulk } : {}) } } };
@@ -386,10 +388,11 @@ export function finishDuel(run, s) {
   if (!n.boss) run.outposts.push({ id: n.id, name: n.name, trait: n.trait, col: n.col, type: 'drill' });
   run.jump++;
   if (n.boss) { run.phase = 'won'; return run; }
-  enterHangar(run, withAutopilot(run, pickOffer(run, n.trait === 'nest' ? TRAITS.nest.cards : 3, n.type === 'elite')), n.type === 'elite' ? 'Elite guard destroyed: the first card is rare or better, and a relic waits.' : '');
+  enterHangar(run, withAutopilot(run, pickOffer(run, n.trait === 'nest' ? TRAITS.nest.cards : 3, n.type === 'elite')), n.type === 'elite' ? 'Elite guard destroyed: the first card is rare or better, and a relic waits.' : n.trait === 'nest' ? 'Nest cleared: 4 cards, and a relic waits.' : '');
   run.offerElite = n.type === 'elite';
   if (b) run.bountyNote = payBounty(run, b, bs);
-  if (n.type === 'elite') { run.relicOffer = pickRelics(run); run.moduleOffer = pickModules(run); } // PER-410 B: an elite win finds a module too
+  if (n.type === 'elite' || (TRAITS[n.trait] || {}).relic) run.relicOffer = pickRelics(run); // PER-411 F: a Nest offers a relic too
+  if (n.type === 'elite') { run.moduleOffer = pickModules(run); } // PER-410 B: an elite win finds a module too
   run.offerPicked = false;
   return run;
 }

@@ -23,6 +23,8 @@ export const NODE_TYPES = {
 
 // Wreckfields (PER-341): laid over a finished map with their own seeded generator, so the rest of every map stays as it was: in each fight column
 // with a Quiet sector, one Quiet sector becomes a Wreckfield with this chance (a Wreckfield plays like a Quiet sector, plus wrecks and a few guards).
+// PER-411 C: Raid and Armoured-core sectors replace a Rich / Quiet node on their own generator (so old seeds keep their maps): per column chance, and which trait they replace.
+export const FORMATION_SECTORS = { perColumn: 0.5, raid: 'rich', armored: 'quiet' };
 export const WRECKFIELDS = { perColumn: 0.6, from: 'quiet' };
 export const UNKNOWN_ODDS = { fight: 4, event: 3.5, elite: 1, shop: 1, dock: 1 };
 

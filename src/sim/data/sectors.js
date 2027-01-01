@@ -74,6 +74,9 @@ export const HEAT = [
 export const CADET = { name: 'Cadet help', text: 'Until your first win the first sectors are gentler: smaller swarms, more time and 20 ore more.',
   waveGrow: -0.12, waveStart: -1, firstWave: 20, waveEvery: 6, ore: 20, coreHp: 0.8, hiveDmg: 0.85, fade: 2 };
 
+// Easy (PER-411 D): a gentler hive below Heat 0, offered on the title after a lost run. Heat 0 only; no pilot xp bonus (same xp as Heat 0).
+export const EASY = { name: 'Easy', text: 'The hive is 10 % weaker and you start every duel with 20 ore more. Pilot xp stays x1.', hive: 0.9, ore: 20 };
+
 // One handicap you choose for a harder run (from Heat 1): it makes the run harder and pays 50 % more pilot xp.
 export const MUTATORS = {
   glass: { name: 'Glass fleet', text: 'Your fighters have 30 % less health.', mods: { fighterHp: 0.7 } },
@@ -89,7 +92,7 @@ export function curveAt(arr, k) {
 }
 
 // Build the level of one sector. `jump` is 1-based (1 = first duel, duels+1 = boss). A node on a bigger map carries its own tier node.k.
-export function sectorLevel(node, jump, heat = 0, cadet = false) {
+export function sectorLevel(node, jump, heat = 0, cadet = false, easy = false) {
   heat = heat === true ? 1 : heat | 0;
   const hard = heat > 0, H = (key, fn, base) => HEAT.slice(1, heat + 1).reduce((a, h) => (h[key] ? fn(a, h[key]) : a), base);
   const base = LEVELS[1], t = TRAITS[node.trait] || { field: {}, hive: {} };
@@ -112,6 +115,7 @@ export function sectorLevel(node, jump, heat = 0, cadet = false) {
   if (va || vs) hive.variants = { aegis: +(va * HIVE_MIX.aegis).toFixed(3), splitter: +(vs * HIVE_MIX.splitter).toFixed(3) };
   if (node.boss) hive.raid = { first: 40, every: Math.round(36 / HIVE_MIX.raid), n: 2 };
   else if (k >= 0.7 && HIVE_MIX.raid > 0) hive.raid = { first: Math.round(58 - 5 * k), every: Math.round((52 - 6 * (k - 0.7)) / HIVE_MIX.raid), n: k >= 2.2 ? 2 : 1 };
+  if (!node.boss && t.raidTrait) hive.raid = { first: t.raidTrait.first, every: t.raidTrait.every, n: t.raidTrait.n + (k >= 2.2 ? 1 : 0) }; // PER-411 C: a Raid sector
   hive.garrison = Math.round(C('garrison')) + (t.garrison || 0); hive.defCap = Math.round(C('defCap'));
   const spines = [...base.spines];
   const extra = [{ x: 556, y: 180 }, { x: 520, y: 96 }, { x: 520, y: 264 }, { x: 500, y: 180 }];
@@ -123,9 +127,9 @@ export function sectorLevel(node, jump, heat = 0, cadet = false) {
     mortars: MORTAR_SPOTS.slice(0, node.boss || k >= 1.4 ? 1 : 0),
     coreHp: Math.round(C('coreHp') * (cf ? 1 + (CADET.coreHp - 1) * cf : 1) * (node.coreMul ? 1 + (node.coreMul - 1) * Math.min(1, k) : 1)),
     coreShield: k >= 1 ? 0.5 : 1, armor: Math.round(curveAt(ECON.armor, k)) + H('armor', (a, v) => a + v, 0),
-    hiveHp: +(C('hiveHp') * (isElite ? ELITE.hiveHp : 1) * H('hiveHp', (a, v) => a * v, 1)).toFixed(2), hiveDmg: +(C('hiveDmg') * (cf ? 1 + (CADET.hiveDmg - 1) * cf : 1) * H('hiveDmg', (a, v) => a * v, 1)).toFixed(2), hard, heat, ...(cf ? { cadet: +cf.toFixed(2) } : {}),
-    adaptViolet: ECON.adaptViolet + H('adapt', (a, v) => a + v, 0), startOre: H('ore', (a, v) => a + v, 0) + Math.round(CADET.ore * cf),
-    field: { ...base.field, ...t.field }, trait: node.trait,
+    hiveHp: +(C('hiveHp') * (easy ? EASY.hive : 1) * (isElite ? ELITE.hiveHp : 1) * H('hiveHp', (a, v) => a * v, 1)).toFixed(2), hiveDmg: +(C('hiveDmg') * (easy ? EASY.hive : 1) * (cf ? 1 + (CADET.hiveDmg - 1) * cf : 1) * H('hiveDmg', (a, v) => a * v, 1)).toFixed(2), hard, heat, ...(cf ? { cadet: +cf.toFixed(2) } : {}),
+    adaptViolet: ECON.adaptViolet + H('adapt', (a, v) => a + v, 0), startOre: H('ore', (a, v) => a + v, 0) + (easy ? EASY.ore : 0) + Math.round(CADET.ore * cf),
+    field: { ...base.field, ...t.field }, trait: node.trait, ...(t.raidTrait ? { raidGuard: { ring: t.raidTrait.ring, open: t.raidTrait.open } } : {}), ...(t.plate ? { corePlate: t.plate } : {}),
     ...(node.boss ? { convoy: { ...CONVOY.tribute, repeat: true } } : t.convoy ? { convoy: t.convoy } : {}),
     ...(t.wrecks ? { wrecks: WRECKS.field } : {}), // Wreckfield (PER-341): old wrecks lie in the field
   };

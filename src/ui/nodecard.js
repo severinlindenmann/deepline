@@ -29,7 +29,7 @@ export function nodeCard(n, type, tag, extra = '', bounty = null) {
     const elite = type === 'elite', s = swarmText(n.trait);
     line = elite ? `${t.text || ''} Elite guard: harder, bigger salvage.` : t.text || NODE_TYPES.fight.text;
     rows = row('Rocks', `<i class="ic rock"></i>${f.rocks ?? '?'}`) + row('Crystal', `<i class="ic crys"></i>${f.crystals ?? '?'}`)
-      + (t.convoy ? row('Convoy', `${t.convoy.ore} ore, ${t.convoy.escorts} escorts, after ${t.convoy.first} s`, 'bad') : '') + row('First swarm', s.text, s.cls) + row('After a win', `${elite ? 'a rare card, more salvage' : plural(t.cards || 3, 'card')}, outpost`, 'gold')
+      + (t.convoy ? row('Convoy', `${t.convoy.ore} ore, ${t.convoy.escorts} escorts, after ${t.convoy.first} s`, 'bad') : '') + row('First swarm', s.text, s.cls) + row('After a win', `${elite ? 'a rare card, more salvage' : plural(t.cards || 3, 'card') + (t.relic ? ' and a relic' : '')}, outpost`, 'gold')
       + (bounty ? row('Bounty', `${bounty.text}. Pays ${bountyRewardText(bounty)} (optional)`, 'gold') : '');
   }
   return `${head}<span class="nt">${line}${extra}</span>${rows}${go}`;

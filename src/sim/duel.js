@@ -936,6 +936,8 @@ function hurt(s, u, dmg, fromSide, fromKind) {
   if (u.kind === 'mother' && u.side === 0 && s.player.cloakLeft > 0) return; // Cloak (PER-324): nothing hurts it
   if (u.side === 0 && s.player.odLeft > 0 && s.player.odMode === 'bulwark' && (FIGHTERS.includes(u.kind) || u.kind === 'mother' || u.kind === 'miner')) dmg *= OVERDRIVE.bulwark.taken; // PER-410
   if (u.kind === 'core' && s.level.coreShield && s.units.some(o => o.kind === 'spine' || o.kind === 'mortar')) dmg *= s.level.coreShield; // spines guard the core
+  if (u.kind === 'core' && s.level.corePlate && s.player.formation !== 'spear') dmg *= s.level.corePlate; // PER-411 C: armoured core, Spear breaks it
+  if (u.kind === 'miner' && u.side === 0 && s.level.raidGuard) dmg *= s.player.formation === 'ring' ? s.level.raidGuard.ring : s.level.raidGuard.open; // PER-411 C: raid sector, Ring guards the miners
   if (u.kind === 'core' && s.hive.shieldUp > 0) dmg *= BOSS.shield.taken; // boss shield cycle (phase 2)
   if (u.kind === 'core' && s.hive.rage > 1) dmg *= s.hive.rage; // overtime (PER-359): the enraged core cracks as fast as its swarms grow
   if (u.side === 1 && u.kind === 'drone' && fromSide === 0 && s.level.armor) dmg = Math.max(1, dmg - s.level.armor); // armour: small guns lose to it

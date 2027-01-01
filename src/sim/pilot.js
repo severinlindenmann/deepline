@@ -37,8 +37,10 @@ export function seeCodex(p, ids) { const fresh = []; for (const id of ids) if (i
 export const paintOpen = (p, id) => { const x = PAINTS.find(a => a.id === id); return !!x && x.rank <= rankOf(p.xp).rank; };
 // Heat you may pick on the title: 0 and 1 for a Commander (rank 4) as before, then one more after every win at your highest heat.
 export const heatAvailable = (p, heats) => Math.min(heats - 1, Math.max(p.heatMax | 0, p.wins > 0 || rankOf(p.xp).rank >= 4 ? 1 : 0));
+// Easy (PER-411 D) is offered on the title once you have lost a run.
+export const easyAvailable = (p) => (p.runs | 0) - (p.wins | 0) >= 1;
 // A won run at your highest heat opens the next one. Returns true when it did.
-export function heatWon(p, run, heats) { if (run.heat >= (p.heatMax | 0) && run.heat < heats - 1) { p.heatMax = run.heat + 1; return true; } return false; }
+export function heatWon(p, run, heats) { if (run.easy) return false; if (run.heat >= (p.heatMax | 0) && run.heat < heats - 1) { p.heatMax = run.heat + 1; return true; } return false; }
 // The multiplier of pilot xp: +100 % per heat level, +50 % more with a chosen handicap.
 export const xpFactor = (run) => (1 + (run.heat || (run.hard ? 1 : 0))) * (run.mutator ? 1.5 : 1);
 
