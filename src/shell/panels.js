@@ -5,7 +5,7 @@ import { summary } from '../sim/duel.js';
 import { ORDER, orderOf } from '../ui/orders.js';
 import { drawRoutes } from '../ui/look.js';
 import { mapHtml, inventoryHtml, hangarCarry, versusMapHtml, helpHtml } from '../ui/overlays.js';
-import { hangarUpgrade, hangarRemove, hangarSell, hangarBuyShip, hangarHire, hangarBuild, buyCrystal, moduleBlocked, partCost, slotsFree } from '../sim/run.js';
+import { hangarUpgrade, hangarRemove, hangarSell, hangarSellShip, hangarBuyShip, hangarHire, hangarBuild, buyCrystal, moduleBlocked, partCost, slotsFree } from '../sim/run.js';
 import { cap } from '../ui/keys.js';
 import { $, put, sfx, save } from './core.js';
 // ---------- in-run overlays (PER-333): star map G, inventory I ----------
@@ -81,6 +81,7 @@ function shopAct(what, el) {
   } else if (verb === 'replace') ok = !!S.swap && hangarUpgrade(r, S.swap, id);
   else if (verb === 'take') { ok = hangarRemove(r, id); sound = 'formation'; }
   else if (verb === 'sell') ok = hangarSell(r);
+  else if (verb === 'sellship') ok = hangarSellShip(r, id);
   else if (verb === 'ship') ok = hangarBuyShip(r, id);
   else if (verb === 'hire') ok = hangarHire(r);
   else if (verb === 'build') { ok = hangarBuild(r); sound = 'launch'; }

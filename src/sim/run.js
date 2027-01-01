@@ -507,6 +507,13 @@ export function hangarSmelt(run) {
   if (run.phase !== 'hangar' || !motherOf(run).alloy || run.ore < c) return false;
   run.ore -= c; run.alloy = (run.alloy || 0) + SMELTER.batch; return true;
 }
+// Selling a ship in the hangar (PER-408): one chosen ship goes back for SHOP.shipSell of its ore cost; the last fighting ship stays.
+export const shipSellPrice = (kind) => Math.round(UNITS[kind].cost * SHOP.shipSell);
+export function hangarSellShip(run, kind) {
+  if (run.phase !== 'hangar' || !COMBAT_KINDS.includes(kind) || !(run.fleet[kind] > 0)) return false;
+  if (COMBAT_KINDS.reduce((n, k) => n + (run.fleet[k] || 0), 0) < 2) return false;
+  run.fleet[kind]--; run.ore += shipSellPrice(kind); return true;
+}
 // The market (PER-342, MARKET): what a hangar pays for ore. The Guild gets the price of the sector (shown on the map); every mothership sells at a Market sector. 0 = no market here.
 export function marketPrice(run) {
   const n = currentNode(run);

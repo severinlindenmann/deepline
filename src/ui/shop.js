@@ -2,7 +2,7 @@
 // HTML only. In the hangar every button carries data-shop="<verb>:<id>" (wired in shell/panels.js, same sim calls as the
 // hangar screen); in a duel the Buy column holds the mid-round upgrades (data-field, as before) and Swap/Sell say "in the hangar".
 import { MODULES, MODULE_KEYS, MARKET, SHOP, COMBAT_KINDS, FIELD_UPGRADES, FIELD_STEP } from '../sim/data.js';
-import { partCost, moduleBlocked, slotsFree, marketPrice, squadCost, shipCredits, motherOf, hangarBuildCost } from '../sim/run.js';
+import { partCost, moduleBlocked, slotsFree, marketPrice, squadCost, shipCredits, shipSellPrice, motherOf, hangarBuildCost } from '../sim/run.js';
 import { fieldCost, fieldBlocked } from '../sim/duel.js';
 import { moduleSlots } from './modules.js';
 import { cap } from './keys.js';
@@ -44,8 +44,19 @@ function swapCol(run, hangar, swap) {
   return `<div class="sh-slots">${row}</div><div class="sh-list">${shelf}</div>`;
 }
 
-function sellCol(run, hangar) {
+// One row per ship type in the fleet: sell one ship for ore (PER-408). The last fighting ship cannot be sold.
+function shipRows(run, names) {
+  const total = COMBAT_KINDS.reduce((n, k) => n + (run.fleet[k] || 0), 0);
+  const rows = COMBAT_KINDS.filter((k) => run.fleet[k] > 0).map((k) => offer({ attr: `data-shop="sellship:${k}"`, name: `Sell 1 ${names[k] || k}`,
+    text: `You have ${run.fleet[k]}. It goes back for ore; buy another below.`, price: `+${shipSellPrice(k)} ore`, state: total < 2 ? 'poor' : '', why: total < 2 ? 'Your last ship stays' : '' }));
+  return `<p class="sh-rate">Sell ships: pick the one you want</p><div class="sh-list ships">${rows.join('')}</div>`;
+}
+
+function sellCol(run, hangar, names = {}) {
   if (!hangar) return '<p class="sh-note">Ore sells at a market: a Market sector, or every hangar of the Guild.</p>';
+  return shipRows(run, names) + sellOre(run);
+}
+function sellOre(run) {
   const px = marketPrice(run), n = Math.min(MARKET.sell, Math.floor(run.ore));
   if (!px) return `<p class="sh-note">Nobody buys ore in this sector. Markets are marked on the galaxy map.</p>`;
   return `<p class="sh-rate">Ore sells here at <b>x${px.toFixed(2)}</b></p>` +
@@ -83,6 +94,6 @@ export function shopHtml(run, ctx) {
   const col = (cls, title, sub, body) => `<section class="ov-sec sh-col ${cls}"><h3>${title} <small>${sub}</small></h3>${body}</section>`;
   return `<div class="sh-shop" data-where="${ctx.hangar ? 'hangar' : 'duel'}">` +
     col('swap', 'Swap', ctx.hangar ? 'fit a module; with all slots full pick one to replace' : 'your module slots', swapCol(run, ctx.hangar, ctx.swap || '')) +
-    col('sell', 'Sell', 'ore for credits', sellCol(run, ctx.hangar)) +
+    col('sell', 'Sell', ctx.hangar ? 'ships for ore, ore for credits' : 'ore for credits', sellCol(run, ctx.hangar, ctx.names || {})) +
     col('buy', 'Buy', ctx.hangar ? 'ships, squads and supplies' : 'mid-round upgrades', buyCol(run, ctx.hangar, ctx.sim, ctx.m, ctx.names || {})) + '</div>';
 }
