@@ -548,6 +548,10 @@ function bestTarget(s, u, maxd, from = u) {
 // Close in to weapon range, then hold a spot on a ring around the target (each ship its own slot).
 // A ship with `standoff` (Longbow) keeps that share of its range from the target, out of reach of spines.
 function fightAt(s, u, t, d) {
+  if (d.vanguard) { // Bulwark role (PER-407): no slot on the ring, it flies straight at the target and stays in its face, so it takes the hits
+    if (dist(u, t) > d.range * d.vanguard) steer(u, t.x, t.y, d.speed);
+    return;
+  }
   const dd = dist(u, t), F = FORMATIONS[s.player.formation], near = d.standoff ? Math.max(F.near, d.standoff) : F.near, hold = d.standoff || F.hold;
   if (dd > d.range * near) steer(u, t.x, t.y, d.speed);
   else if (d.standoff && dd < d.range * hold * 0.85) steer(u, u.x + (u.x - t.x), u.y + (u.y - t.y), d.speed * 0.8, 14); // too close: back off
@@ -851,8 +855,11 @@ function think(s, u, mother, core, od) {
     let tgt = o.targetId ? byId(s, o.targetId) : null;
     if (o.targetId && !tgt) { o.targetId = 0; o.mode = 'move'; }
     // Stance (stance.js): who may be fought. A move click breaks off: no new fight until the break-off time is over.
-    const { t, key } = stanceTarget(s, P, o, tgt, mother, u, d, (maxd, from) => bestTarget(s, u, maxd, from), COMBAT.engage);
-    if (t) { fightAt(s, u, t, d); u.target = t.id; }
+    const stance = stanceTarget(s, P, o, tgt, mother, u, d, (maxd, from) => bestTarget(s, u, maxd, from), COMBAT.engage);
+    const { t, key } = stance;
+    let tt = t;
+    if (!tt && d.roam && key === 'aggressive' && !stance.breaking) tt = bestTarget(s, u, d.roam.range); // Drone role (PER-407): hunts what is near on its own
+    if (tt) { fightAt(s, u, tt, d); u.target = tt.id; }
     else if (key === 'defensive' && mother) { steer(u, mother.x + u.fx, mother.y + u.fy, d.speed, 10); u.target = 0; }
     else if (u.rally && dist(o, mother) > RALLY.minOrder) { steer(u, mother.x + RALLY.offset, mother.y + u.fy * 1.5, d.speed, 8); u.target = 0; }
     else {
