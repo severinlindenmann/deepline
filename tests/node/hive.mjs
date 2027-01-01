@@ -1,6 +1,6 @@
 // Hive variety and boss phases (PER-319), in node: each new enemy does what it says, and the same seed gives the same game.
 import { createDuel, step, hash } from '../../src/sim/duel.js';
-import { sectorLevel, VARIANTS, BOSS } from '../../src/sim/data.js';
+import { sectorLevel, VARIANTS, BOSS, COMBAT } from '../../src/sim/data.js';
 const ok = (c, m) => { if (!c) throw new Error(m); };
 const level = (k, boss = false) => sectorLevel({ id: 'x', name: 'T', seed: 5, k, trait: 'rich', boss }, boss ? 4 : 1);
 const run = (s, sec) => { for (let i = 0; i < sec * 60 && s.phase === 'play'; i++) step(s); };
@@ -48,4 +48,9 @@ const mk = (L, seed = 3) => createDuel(L, seed, { fleet: { fighter: 6 } });
 
 // 7. same seed, same game
 { const a = mk(level(2.6)), b = mk(level(2.6)); run(a, 60); run(b, 60); ok(hash(a) === hash(b), 'deterministic'); }
+// 8. overtime (PER-359): a normal sector still open after COMBAT.overtime enrages the hive, then its ships hit harder and the core cracks
+{ const s = mk(level(2)); s.t = COMBAT.overtime - 0.5; const w = s.hive.waveSize; run(s, 1);
+  if (s.phase === 'play') { ok(s.hive.enraged && s.hive.waveSize > w, 'overtime enrages the hive'); s.t = COMBAT.overtime + 2 * COMBAT.rageEvery + 1; run(s, 0.1);
+    ok(Math.abs(s.hive.rage - (1 + 2 * COMBAT.rageStep)) < 1e-9, 'rage grows every rageEvery seconds'); }
+  const b = mk(level(2, true)); b.t = COMBAT.overtime + 1; run(b, 0.2); ok(!b.hive.rage, 'the boss has its own last stand, no overtime rage'); }
 console.log('hive variety and boss phases ok');

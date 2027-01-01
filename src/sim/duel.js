@@ -374,6 +374,8 @@ export function step(s) {
     }
     while (H.ore >= UNITS.drone.cost && defenders < 14) { H.ore -= UNITS.drone.cost; spawnDrone(s, core); break; }
     if (L.boss) bossStep(s, core);
+    else if (!H.enraged && s.t >= COMBAT.overtime) { H.enraged = true; H.waveT = 0; H.waveSize *= 1.5; H.spawnT = 0; ev(s, { type: 'enrage', x: core.x, y: core.y }); } // overtime (PER-359)
+    if (H.enraged && !L.boss) H.rage = 1 + COMBAT.rageStep * Math.floor((s.t - COMBAT.overtime) / COMBAT.rageEvery);
     if (L.convoy) { H.convoyT -= DT; if (H.convoyT <= 0) { H.convoyT = L.convoy.repeat ? L.convoy.every : 1e9; spawnConvoy(s, core, L.convoy); } }
     if (L.hive.raid) { // raiders: fast drones that hunt miners (answer: Recall)
       H.raidT -= DT;
@@ -616,7 +618,7 @@ function fire(s, u, target, od) {
   if (u.kind !== 'mother' && u.kind !== 'spine' && u.kind !== 'mortar') { u.face = target.x >= u.x ? 1 : -1; u.aimT = COMBAT.aimTime; }
   const F = FORMATIONS[s.player.formation], fm = s.player.formation;
   const formK = mine ? (fm === 'spear' && m.spearDmg ? m.spearDmg : 1) * (fm === 'ring' && m.ringDmg ? m.ringDmg : 1) : 1; // Spear lances, Pack hunters (PER-323)
-  const dmg = formK * (mine && m.dmg ? d.dmg * m.dmg : d.dmg) * (mine ? F.dmg * ((F.give && F.give[target.kind]) || 1) : 1) * (u.elite ? ELITES[u.elite].dmg : 1) * (u.v ? VARIANTS[u.v].dmg : 1) * (u.kind === 'mother' && m.motherDmg ? m.motherDmg : 1) * (u.kind === 'mother' && u.side === 0 ? shipOf(s).laser ?? 1 : 1) * (u.side === 1 && s.level.hiveDmg ? s.level.hiveDmg : 1);
+  const dmg = formK * (mine && m.dmg ? d.dmg * m.dmg : d.dmg) * (mine ? F.dmg * ((F.give && F.give[target.kind]) || 1) : 1) * (u.elite ? ELITES[u.elite].dmg : 1) * (u.v ? VARIANTS[u.v].dmg : 1) * (u.kind === 'mother' && m.motherDmg ? m.motherDmg : 1) * (u.kind === 'mother' && u.side === 0 ? shipOf(s).laser ?? 1 : 1) * (u.side === 1 && s.level.hiveDmg ? s.level.hiveDmg : 1) * (u.side === 1 && s.hive && s.hive.rage ? s.hive.rage : 1);
   if (u.kind === 'mother') { // hitscan beam
     hurt(s, target, dmg, u.side, 'mother');
     ev(s, { type: 'beam', x: u.x + 10, y: u.y - 6, tx: target.x, ty: target.y, side: 0 });
@@ -919,6 +921,7 @@ function hurt(s, u, dmg, fromSide, fromKind) {
   if (u.kind === 'mother' && u.side === 0 && s.player.cloakLeft > 0) return; // Cloak (PER-324): nothing hurts it
   if (u.kind === 'core' && s.level.coreShield && s.units.some(o => o.kind === 'spine' || o.kind === 'mortar')) dmg *= s.level.coreShield; // spines guard the core
   if (u.kind === 'core' && s.hive.shieldUp > 0) dmg *= BOSS.shield.taken; // boss shield cycle (phase 2)
+  if (u.kind === 'core' && s.hive.rage > 1) dmg *= s.hive.rage; // overtime (PER-359): the enraged core cracks as fast as its swarms grow
   if (u.side === 1 && u.kind === 'drone' && fromSide === 0 && s.level.armor) dmg = Math.max(1, dmg - s.level.armor); // armour: small guns lose to it
   if (u.side === 0 && FIGHTERS.includes(u.kind)) dmg *= FORMATIONS[s.player.formation].taken * ((FORMATIONS[s.player.formation].from || {})[fromKind] || 1); // formation: Wall and Ring are tougher, Spear is not
   if (u.side === 0 && s.mods.wallTaken && s.player.formation === 'wall' && FIGHTERS.includes(u.kind)) dmg *= s.mods.wallTaken; // Bastion (PER-323)

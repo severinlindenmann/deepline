@@ -32,18 +32,22 @@ function hud(force) {
   const nm = S.sim.level.name || 'Hive outpost';
   put('obj-name', S.run ? nm : 'Deepline', 'textContent'); put('mother-n', (mom ? Math.round(mom.hp / mom.maxhp * 100) : 0) + ' %', 'textContent');
   const bossTag = !m.boss ? '' : m.enraged ? ' · last stand' : m.bossPhase === 2 ? (m.shieldUp > 0 ? ' · phase 2 · SHIELD UP' : ` · phase 2 · shield in ${Math.ceil(m.shieldIn)} s`) : ' · phase 1' + (m.regrowing ? ` · ${m.regrowing} spine${m.regrowing > 1 ? 's' : ''} regrowing` : '');
-  put('core-label', (m.boss ? nm + bossTag : 'Hive outpost') + (m.spines ? ` · ${m.spines} ${m.mortars ? 'guns' : m.spines > 1 ? 'spines' : 'spine'}${m.boss ? '' : ' guard the core'}` : ' · core open'), 'textContent');
+  put('core-label', (m.boss ? nm + bossTag : m.enraged ? 'Hive outpost · enraged' : 'Hive outpost') + (m.spines ? ` · ${m.spines} ${m.mortars ? 'guns' : m.spines > 1 ? 'spines' : 'spine'}${m.boss ? '' : ' guard the core'}` : ' · core open'), 'textContent');
   const drones = S.sim.units.filter(u => u.kind === 'drone' && u.wave).length;
   if (m.convoys > (S.ui.convoySeen || 0)) { const cv = S.sim.units.find(u => u.kind === 'convoy'); toast(`Hive convoy with ${cv ? cv.cargo : '?'} ore and escorts: kill it before it reaches the core` + (S.sim.mods.plunder ? ' (plunder it!)' : ''), 'warn'); }
   S.ui.convoySeen = m.convoys;
-  if (m.waves > S.ui.waveSeen) {
+  if (m.enraged && !m.boss && S.ui.enragedSim !== S.sim) { S.ui.enragedSim = S.sim; toast('Overtime: the hive is enraged, its swarms come bigger and faster. Break the core now.', 'warn'); } // PER-359
+  if (m.waves > S.ui.waveSeen && S.sim.phase === 'play') {
     S.ui.waveSeen = m.waves; const am = S.sim.units.filter(u => u.elite === 1 && u.wave).length, vi = S.sim.units.filter(u => u.elite === 2 && u.wave).length;
     toast(`Swarm of ${Math.round(S.sim.hive.waveSize / S.sim.level.hive.waveGrow)} drones incoming` + (am || vi ? ` · ${[am && am + ' amber', vi && vi + ' violet'].filter(Boolean).join(', ')} elite` : ''), 'warn');
   }
   sfx.setMood(m.boss ? 'boss' : drones > 0 ? 'fight' : 'play');
   if (m.waves > 0 && drones === 0 && !S.ui.waveClearedAt) S.ui.waveClearedAt = m.t;
-  put('wave', drones ? `${drones} drones attacking` : m.nextWave <= TELEGRAPH.lead && !m.enraged ? `swarm of ${m.nextWaveSize} in ${Math.ceil(m.nextWave)} s` : `next swarm in ${Math.ceil(m.nextWave)} s`, 'textContent');
-  $('wave').classList.toggle('hot', drones > 0 || m.nextWave < TELEGRAPH.lead);
+  const over = S.sim.phase !== 'play'; // PER-359: after the last blow the banners say the result, not the next swarm
+  if (over && S.ui.overSim !== S.sim) { S.ui.overSim = S.sim; toast(S.sim.phase === 'won' ? 'Hive core destroyed: sector won' : 'Mothership lost'); }
+  if (over) put('wave', S.sim.phase === 'won' ? 'hive core destroyed' : 'mothership lost', 'textContent');
+  else put('wave', drones ? `${drones} drones attacking` : m.nextWave <= TELEGRAPH.lead && !m.enraged ? `swarm of ${m.nextWaveSize} in ${Math.ceil(m.nextWave)} s` : `next swarm in ${Math.ceil(m.nextWave)} s`, 'textContent');
+  $('wave').classList.toggle('hot', !over && (drones > 0 || m.nextWave < TELEGRAPH.lead));
   put('recall-what', m.recall ? 'Miners to work' : 'Recall miners', 'textContent'); put('recall-sub', m.recall ? 'miners are home' : 'home, repair field', 'textContent');
   $('b-recall').classList.toggle('active', m.recall);
   for (const b of document.querySelectorAll('[data-auto]')) b.classList.toggle('on', !!m.auto[b.dataset.auto]);

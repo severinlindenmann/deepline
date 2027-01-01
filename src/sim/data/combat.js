@@ -5,6 +5,8 @@
 export const RALLY = { group: 3, maxWait: 9, minOrder: 110, offset: 48 };
 
 export const COMBAT = {
+  overtime: 360,       // PER-359: a normal sector still open after this many seconds: the hive enrages (bigger swarms at once, faster spawns), so no fight stalls forever
+  rageEvery: 30, rageStep: 0.1,   // ... and from then on hive ships hit 10 % harder and the core takes 10 % more damage every 30 s
   engage: 14,          // a fighter picks a fight only this far beyond its own weapon range (was 34: ships chased too much)
   rescueDelay: 3,      // no miner and too little ore to build one: after this many seconds a free miner is built (no soft-lock)
   recallSpeed: 1.3,    // recalled miners fly home this much faster

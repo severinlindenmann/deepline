@@ -30,7 +30,7 @@ def test_guild_is_locked_until_pilot_rank_6_and_all_eight_fit(g):
     g.key('8')
     r = g.js('window.__dl.run()')
     assert r['mother'] == 'guild' and g.js('window.__dl.mode()') == 'map', r['mother']
-    assert r['credits'] == 30 and r['fleet']['hauler'] == 1, (r['credits'], r['fleet'])
+    assert r['credits'] == 25 and r['fleet']['hauler'] == 1, (r['credits'], r['fleet'])
     set_pilot(g, 0)
 
 

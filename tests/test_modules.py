@@ -54,3 +54,14 @@ def test_the_cloak_module_reaches_the_duel(g):
     assert g.js('window.__dl.run().modules') == ['cloak', 'hull']
     hp = next(u['hp'] for u in g.js('window.__dl.units()') if u['kind'] == 'mother')
     assert hp >= 420 * 1.5 - 1, f'the hull module reaches the duel: {hp}'
+
+
+def test_fleet_and_modules_stay_after_the_card_pick(g):
+    """PER-359: a first-time playtest picked the card first; then the fleet, merge and module column vanished and the ore could not be spent."""
+    g.open('dev=1&at=hangar&fleet=none&seed=2&hold=1')
+    g.js(SET_ORE)
+    g.page.click('[data-r="0"]')
+    assert g.js('window.__dl.run().offerPicked')
+    assert g.page.locator('.mslot').first.is_visible(), 'module slots still shown after the card pick'
+    g.page.click('[data-part=hull]')
+    assert g.js('window.__dl.run().modules') == ['hull'], 'a module can still be fitted after the card pick'

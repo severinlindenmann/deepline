@@ -30,3 +30,5 @@ body:not([data-mode=play]):not([data-mode=paused]) #firsthint { top: auto; botto
 @media (prefers-reduced-motion: reduce) { #firsthint, #firsthint.show { transition: none; transform: translate(-50%, 0); } }
 /* phone upright: the stance word (Attack, Guard ...) was 2 px wider than its button (also on main, test_screens caught it now and then) */
 @media (max-width: 420px) { #actions .fm.st { padding-left: 2px; padding-right: 2px; } #actions .fm.st b { font-size: 10px; letter-spacing: 0; } }
+/* PER-359: after the card pick (step 3 of the old three-step hangar) the fleet, merge and module column vanished, so left-over ore could not be spent; the one-screen hangar always shows it */
+.hangar[data-step] .hg-grid { display: contents; }
