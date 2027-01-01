@@ -3,7 +3,7 @@
 
 def test_order_keys_and_buttons_set_formation_and_stance(g):
     """F11 (PER-391): four orders in one row (1 2 3 4) replace stances Q W E next to formations."""
-    g.open('play=1&seed=3')
+    g.open('play=1&seed=3'); g.step(0.5); g.page.wait_for_timeout(100)   # let the HUD paint once (the one-file build raced here)
     s = g.state(); assert s['stance'] == 'aggressive' and s['formation'] == 'wall'
     assert 'on' in g.page.get_attribute('[data-order=attack]', 'class') and g.page.inner_text('#stance-now') == 'Attack'
     g.key('4'); g.step(1); s = g.state()
