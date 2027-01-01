@@ -6,7 +6,7 @@
   @font-face { font-family: "Chakra Petch"; src: url(../assets/fonts/ChakraPetch-SemiBold.woff2) format("woff2"); font-weight: 600; font-display: swap; }
   @font-face { font-family: "Barlow"; src: url(../assets/fonts/Barlow-Medium.woff2) format("woff2"); font-weight: 500; font-display: swap; }
   @font-face { font-family: "Barlow"; src: url(../assets/fonts/Barlow-SemiBold.woff2) format("woff2"); font-weight: 600; font-display: swap; }
-  :root { --ink: #0b0a14; --plum: rgba(27, 21, 48, .96); --plum2: #2a2045; --edge: #3a2a52; --dust: #8a74a0; --parch: #d9c8a0; --cream: #fff3d0;
+  :root { --ink: #0b0a14; --plum: rgba(27, 21, 48, .96); --plum2: #2a2045; --edge: #3a2a52; --dust: #a08cb8; --parch: #d9c8a0; --cream: #fff3d0;
     --steel: #8d9bb4; --hive: #ff5a8a; --gold2: #c48a1a; --H: "Chakra Petch", "Barlow", system-ui, sans-serif; --B: "Barlow", system-ui, sans-serif;
     --text: var(--parch); --dim: var(--dust); --pink: var(--hive); --line: var(--edge); --line2: var(--edge); --panel: var(--plum); }
   html, body { font: 500 15px/1.35 var(--B); color: var(--parch); }
