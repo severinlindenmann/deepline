@@ -11,7 +11,7 @@ import { kv } from '../kv.js';
 import { spriteDataUrl } from '../render/sprites.js';
 import { planetUrl, drawRoutes } from '../ui/look.js';
 import { nodeCard } from '../ui/nodecard.js';
-import { cardButton, cardBar, relicOffer, cardChips } from '../ui/cardui.js';
+import { cardButton, cardBar, relicOffer, moduleOffer, cardChips } from '../ui/cardui.js';
 import { cap } from '../ui/keys.js';
 import { Q, $, put, sfx, savePilot, save, loadSave, newGame, setMode } from './core.js';
 // ---------- the run: title -> map -> duel -> hangar -> map ... -> boss ----------
@@ -206,7 +206,8 @@ function renderRewards() {
 
 // PER-323: relics of an elite sector above the cards, reroll and lock below them
 function renderCardBar() {
-  $('hg-relics').innerHTML = relicOffer(S.run);
+  $('hg-relics').innerHTML = relicOffer(S.run) + moduleOffer(S.run);
+  for (const b of document.querySelectorAll('[data-modfind]')) b.onclick = () => A.modulePick(+b.dataset.modfind);
   for (const b of document.querySelectorAll('[data-relic]')) b.onclick = () => A.relicPick(+b.dataset.relic);
   $('hg-cardbar').innerHTML = cardBar(S.run);
   const rr = $('hg-reroll'); if (rr) rr.onclick = () => A.cardReroll();

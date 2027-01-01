@@ -47,6 +47,9 @@ def test_merge_button_makes_a_heavy_and_tutorial_moves_on(g):
     g.step(4)
     assert g.state()['fighters'] == 2
     g.page.click('#b-merge')
+    g.page.wait_for_selector('#branch-ask [data-branch="swarmer"]', state='visible')   # PER-410: the first merge of a run asks for the branch
+    assert g.state()['heavies'] == 0
+    g.page.click('#branch-ask [data-branch="swarmer"]')
     s = g.step(0.1)
     assert s['heavies'] == 1 and s['fighters'] == 0
     assert '4 or more ships' in g.js('window.__dl.objective()')   # PER-291: a lone ship dies, so grow first

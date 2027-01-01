@@ -2,11 +2,11 @@
 // Part of the game shell, split out of main.js (PER-347): shared state is S, functions other parts call are in A (src/shell/state.js).
 import { hangarModulesHtml } from '../ui/modules.js';
 import { S, A } from './state.js';
-import { CARDS, AI_WISHES, MARK, OUTPOST, HEAT, MUTATORS, COMBAT_KINDS, SMELTER, CRAFT, MARKET } from '../sim/data.js';
+import { MODULES, MODULE_SLOTS, CARDS, AI_WISHES, MARK, OUTPOST, HEAT, MUTATORS, COMBAT_KINDS, SMELTER, CRAFT, MARKET } from '../sim/data.js';
 import { RANKS, rankOf, heatAvailable } from '../sim/pilot.js';
 import { runBranch, setBranch } from '../sim/run.js';
 import { foundIn } from '../sim/branch.js';
-import { pickCard, hangarMerge, hangarBuild, hangarMergeOptions, leaveHangar, totalJumps, migrateRun, hangarUpgrade, hangarRemove, moduleBlocked, slotsFree, partCost, hangarAuto, suggestCard, buyCard, cardPrice, rerollCards, lockCard, takeRelic, relicOf, currentEvent, eventChoose, eventCanPay, answerWish, wishCost, wishAffordable, outpostNet, outpostFlow, setOutpost, motherOf, hangarBuildCost, hangarSmelt, hangarCraft, hangarCraftBlocked, marketPrice, hangarSell, hangarHire, hangarBuyShip, squadCost, shipCredits } from '../sim/run.js';
+import { takeModule, pickCard, hangarMerge, hangarBuild, hangarMergeOptions, leaveHangar, totalJumps, migrateRun, hangarUpgrade, hangarRemove, moduleBlocked, slotsFree, partCost, hangarAuto, suggestCard, buyCard, cardPrice, rerollCards, lockCard, takeRelic, relicOf, currentEvent, eventChoose, eventCanPay, answerWish, wishCost, wishAffordable, outpostNet, outpostFlow, setOutpost, motherOf, hangarBuildCost, hangarSmelt, hangarCraft, hangarCraftBlocked, marketPrice, hangarSell, hangarHire, hangarBuyShip, squadCost, shipCredits } from '../sim/run.js';
 import { kv } from '../kv.js';
 import { spriteDataUrl } from '../render/sprites.js';
 import { eventArt } from '../ui/eventart.js';
@@ -77,7 +77,7 @@ function hangarRefresh() {
     $('hg-codex').innerHTML = codexHtml(codex, evo);
     for (const b of document.querySelectorAll('[data-hgbranch]')) b.onclick = () => {
       const k = b.dataset.hgbranch, now = hangarMergeOptions(S.run, k).some(m => m.branch === k);
-      if (now ? hangarMerge(S.run, k) : setBranch(S.run, k)) { sfx.play(now ? 'merge' : 'upgrade'); hangarRefresh(); save(); } else { sfx.play('nope'); A.nudge(null, b); }
+      if (now ? hangarMerge(S.run, k) : setBranch(S.run, k)) { S.run.branchAsked = true; sfx.play(now ? 'merge' : 'upgrade'); hangarRefresh(); save(); } else { sfx.play('nope'); A.nudge(null, b); }
     };
   }
   const bc = hangarBuildCost(S.run); put('hg-build-name', A.NAMES[motherOf(S.run).main], 'textContent');
@@ -132,6 +132,12 @@ function relicPick(i) {
   else { const id = S.run.relicOffer[i]; if (!takeRelic(S.run, i)) return; sfx.play('upgrade'); A.toast(`Relic taken: ${relicOf(id).name}.`); }
   A.renderCardBar(); syncReward(); save();
 }
+function modulePick(i) {
+  const run = S.run, id = (run.moduleOffer || [])[i], swap = (run.modules || []).length >= MODULE_SLOTS ? run.modules[run.modules.length - 1] : '';
+  if (i < 0) { if (!takeModule(run, -1)) return; A.toast('You leave the modules behind.'); }
+  else { if (!takeModule(run, i, swap)) return; sfx.play('upgrade'); A.toast(`Module fitted: ${MODULES[id].name}.`); }
+  A.renderCardBar(); syncReward(); hangarRefresh(); save();
+}
 function hangarAct(what) {
   let ok = what === 'merge' ? hangarMerge(S.run) : what === 'build' ? hangarBuild(S.run) : false;
   if (what === 'auto') { ok = hangarAuto(S.run); if (ok && !S.run.offerPicked && !S.run.shop) chooseReward(suggestCard(S.run)); if (ok) { A.renderHangar(); sfx.play('upgrade'); save(); } return; }
@@ -158,4 +164,4 @@ function runEnd(won) {
 }
 $('lost-retry').onclick = () => { if (!S.retrySnap) return; S.run = migrateRun(JSON.parse(S.retrySnap)); save(); A.enter(); };
 
-Object.assign(A, { renderEvent, eventPick, hangarRefresh, syncReward, chooseReward, hangarAct, leave, runEnd, cardReroll, cardLock, relicPick });
+Object.assign(A, { renderEvent, eventPick, hangarRefresh, syncReward, chooseReward, hangarAct, leave, runEnd, cardReroll, cardLock, relicPick, modulePick });

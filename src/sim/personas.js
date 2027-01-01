@@ -5,7 +5,7 @@ import { hypot } from './dmath.js';
 import { createDuel, step, command, summary, mergeOptions, buildCost, isFighter, shipOf, craftBlocked } from './duel.js';
 import { UNITS, TIER, MODULE_KEYS, MODULES } from './data.js';
 import { newRun, duelSetup, finishDuel, availableNodes, chooseNode, hangarUpgrade, hangarMerge, hangarBuild, pickCard, leaveHangar,
-  answerWish, wishCost, setOutpost, aiLevel, hangarAuto, buyCard, cardPrice, currentEvent, eventChoose, eventCanPay, autoCraft, autoTrade, cardScore, takeRelic, rerollCards, rerollCost, lockCard, relicOf, syncShip } from './run.js';
+  answerWish, wishCost, setOutpost, aiLevel, hangarAuto, buyCard, cardPrice, currentEvent, eventChoose, eventCanPay, autoCraft, autoTrade, cardScore, takeRelic, takeModule, rerollCards, rerollCost, lockCard, relicOf, syncShip } from './run.js';
 
 // ---------- the duel plan of a persona ----------
 // o: think (seconds between decisions), miners (wanted), minersFirst, merge, attackPower, keepAttack, ring (defend home), forms (Wall/Spear),
@@ -104,6 +104,9 @@ function hangarPlan(run, h) {
   // relics (PER-323): 'first' takes the first one, 'best' the one bots like most, 'last' leaves them
   const ro = run.relicOffer || [];
   if (ro.length && h.cards !== 'last') takeRelic(run, h.cards === 'first' ? 0 : ro.reduce((b, id, k) => ((relicOf(id).bot || 0) > (relicOf(ro[b]).bot || 0) ? k : b), 0));
+  // PER-410 B: a module find: the offered module that comes first in the parts list, else the first; a full hull of slots swaps the last one fitted
+  const mo = run.moduleOffer || [];
+  if (mo.length && h.cards !== 'last') { const order = h.parts || [], rank = (id) => { const k = order.indexOf(id); return k < 0 ? 99 : k; }, k = mo.reduce((b, id, i) => (rank(id) < rank(mo[b]) ? i : b), 0); takeModule(run, k, (run.modules || [])[(run.modules || []).length - 1]); }
   const sc = (id) => (h.cards === 'last' ? -1 : 1) * cardScore(run, id), best = () => run.offer.reduce((b, id, k) => (sc(id) > sc(run.offer[b]) ? k : b), 0);
   // 'best' rerolls once when nothing on offer fits a family it holds and the ore stays above 60 after paying, and locks a good second card
   if (h.cards === 'best' && !run.offerPicked && run.offer.length && cardScore(run, run.offer[best()]) < 9 && run.ore - rerollCost(run) >= 60) rerollCards(run);

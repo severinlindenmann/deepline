@@ -193,7 +193,7 @@ export function makeRenderer(screen) {
     }
 
     // units, back to front
-    const od = s.player.odLeft > 0;
+    const od = s.player.odLeft > 0 && s.player.odMode !== 'bulwark';
     order.length = 0; for (const u of s.units) order.push(u); order.sort((a, b) => (a.kind === 'core' ? -1e4 : a.y) - (b.kind === 'core' ? -1e4 : b.y)); const list = order;
     for (const u of list) {
       let key = u.kind, variant = u.flash > 0 ? 'flash' : 'base';

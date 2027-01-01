@@ -30,4 +30,5 @@ export const SALVAGE = { base: 60, perJump: 30 };
 // Ship levels as the player reads them.
 export const MARK = { fighter: 'Mk I', heavy: 'Mk II', elite: 'Mk III', ...BRANCH_MARK };
 
-export const OVERDRIVE = { max: 100, perKill: 6, perSecond: 1.05, time: 6, speed: 1.6, rate: 2 };
+export const OVERDRIVE = { max: 100, perKill: 6, perSecond: 1.05, time: 6, speed: 1.6, rate: 2,
+  bulwark: { taken: 0.6, heal: 0.05 } }; // PER-410: the other choice when full: 6 s of 40 % less damage taken and 5 % of max health repaired per second, no fire boost

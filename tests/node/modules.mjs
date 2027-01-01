@@ -1,7 +1,7 @@
 // Mothership modules (PER-324): 3 slots, 10 modules, four of them with their own behaviour, old saves, events, personas.
 import { createDuel, step, hash } from '../../src/sim/duel.js';
-import { LEVELS, MODULES, MODULE_KEYS, MODULE_SLOTS, MODULE_FX, } from '../../src/sim/data.js';
-import { newRun, duelSetup, availableNodes, chooseNode, finishDuel, hangarUpgrade, hangarRemove, moduleBlocked, slotsFree, partCost, migrateRun, mergeMods, syncShip, eventCanPay, RUN_VERSION } from '../../src/sim/run.js';
+import { LEVELS, MODULES, MODULE_KEYS, MODULE_SLOTS, MODULE_FX, MODULE_BUY, MODULE_OFFER, } from '../../src/sim/data.js';
+import { newRun, duelSetup, availableNodes, chooseNode, finishDuel, hangarUpgrade, hangarRemove, moduleBlocked, pickModules, takeModule, slotsFree, partCost, migrateRun, mergeMods, syncShip, eventCanPay, RUN_VERSION } from '../../src/sim/run.js';
 import { EVENTS } from '../../src/sim/data.js';
 
 const L1 = LEVELS[1];
@@ -21,7 +21,7 @@ must(RUN_VERSION === 9, 'run version 9');
   must(hangarUpgrade(r, 'hull') && hangarUpgrade(r, 'flak') && hangarUpgrade(r, 'yard') && r.modules.length === 3, 'three modules fit');
   must(!hangarUpgrade(r, 'cloak') && r.modules.length === 3, 'a fourth module needs a swap');
   must(!hangarUpgrade(r, 'hull'), 'a module is fitted once');
-  const o = r.ore; must(hangarUpgrade(r, 'cloak', 'yard') && r.modules.join() === 'hull,flak,cloak' && r.ore === o - MODULES.cloak.cost, 'swap: pays the new price, the old one is gone');
+  const o = r.ore; must(hangarUpgrade(r, 'cloak', 'yard') && r.modules.join() === 'hull,flak,cloak' && r.ore === o - Math.round(MODULES.cloak.cost * MODULE_BUY), 'swap: pays the new price, the old one is gone');
   must(!hangarUpgrade(r, 'tractor', 'laser'), 'swap needs a fitted module');
   must(hangarRemove(r, 'flak') && slotsFree(r) === 1, 'take out frees the slot'); must(!hangarRemove(r, 'flak'), 'not fitted: nothing to take out');
   const m = mergeMods(r.cards, r.modules, []); must(Math.abs(m.motherHp - 1.5) < 1e-9 && m.cloak === 1, 'modules reach the duel mods');
@@ -32,7 +32,7 @@ must(RUN_VERSION === 9, 'run version 9');
   const co = hangar('corsair'); must(moduleBlocked(co, 'field'), 'the Corsair has no repair field');
   const p = hangar(); p.ore = 500; hangarUpgrade(p, 'ai'); must(p.ship.ai === 2 && p.ship.laser === 0, 'the chip module sets the chip level'); }
 // 4. shop discount and alloy price follow the module price
-{ const r = hangar(); r.shop = true; must(partCost(r, 'hull') < MODULES.hull.cost, 'Trade post: modules cost less'); }
+{ const r = hangar(); r.shop = true; must(partCost(r, 'hull') < Math.round(MODULES.hull.cost * MODULE_BUY), 'Trade post: modules cost less'); }
 
 // 5. Flak turret: enemy shots near the mothership are shot down, own shots and far shots are not
 { const s = duel({ flak: 1 }); const m = s.units.find(u => u.kind === 'mother');
@@ -73,3 +73,14 @@ must(RUN_VERSION === 9, 'run version 9');
 { const ev = EVENTS.find(e => e.choices.some(c => c.fx && c.fx.module)); must(ev, 'an event gives a module');
   const r = hangar(); r.ore = 500; const c = ev.choices.find(x => x.fx && x.fx.module); must(eventCanPay(r, c), 'a free slot takes it'); r.modules = ['yard', 'flak', 'cloak']; syncShip(r); must(!eventCanPay(r, c), 'full slots: no free module'); }
 console.log('modules ok');
+
+// PER-410 B: a module find is two modules, pick one, fitted free; an ore buy costs more than the old price
+{ const r = hangar(); r.ore = 0; r.moduleOffer = pickModules(r);
+  must(r.moduleOffer.length === MODULE_OFFER && new Set(r.moduleOffer).size === MODULE_OFFER, 'an offer of two different modules');
+  const id = r.moduleOffer[1]; must(takeModule(r, 1) && r.modules.includes(id) && !r.moduleOffer.length && r.ore === 0, 'pick 1 of 2: fitted free, the offer is gone');
+  r.moduleOffer = pickModules(r); must(takeModule(r, -1) && !r.moduleOffer.length && r.modules.length === 1, 'leave both');
+  must(MODULE_BUY > 1 && partCost(hangar(), 'hull') === Math.round(MODULES.hull.cost * MODULE_BUY), 'ore buys cost more');
+  const f = hangar(); f.modules = ['hull', 'flak', 'yard']; f.moduleOffer = ['cloak', 'tractor'];
+  must(!takeModule(f, 0) && takeModule(f, 0, 'yard') && f.modules.join() === 'hull,flak,cloak', 'full slots: a swap is needed');
+}
+console.log('module finds ok');

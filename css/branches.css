@@ -51,3 +51,13 @@
 .hg-branch .hb .role { position: absolute; top: 2px; right: 2px; text-decoration: none; font-size: 9px !important; padding: 0 3px !important; font: 700 10px var(--H, sans-serif); letter-spacing: .14em; text-transform: uppercase; padding: 1px 6px; border: 1px solid currentColor; }
 .role-lancer { color: #ffd166; } .role-bulwark { color: #5ad1ff; } .role-swarmer { color: #ff8fb0; }
 .branch-pick .br[data-branch="lancer"] { border-bottom-color: #ffd166; } .branch-pick .br[data-branch="bulwark"] { border-bottom-color: #5ad1ff; } .branch-pick .br[data-branch="swarmer"] { border-bottom-color: #ff8fb0; }
+/* PER-410: the two once-asked picks (Overdrive Burst or Bulwark; first merge branch), floating above the bottom bar */
+#od-ask, #branch-ask { position: fixed; left: 50%; bottom: 150px; transform: translateX(-50%); display: flex; flex-wrap: wrap; gap: 6px; align-items: stretch; justify-content: center; max-width: min(94vw, 720px); padding: 8px 10px; background: var(--plum, #1a1430); outline: 2px solid var(--gold, #e8c060); z-index: 6; pointer-events: auto; }
+#od-ask[hidden], #branch-ask[hidden] { display: none; }
+#od-ask > b, #branch-ask > b { flex: 1 1 100%; font: 600 12px var(--H, sans-serif); letter-spacing: .1em; color: var(--gold, #e8c060); text-transform: uppercase; }
+#od-ask button, #branch-ask button { display: flex; align-items: center; gap: 8px; flex: 1 1 200px; min-height: 44px; padding: 6px 10px; background: rgba(255,243,208,.06); border: 0; border-bottom: 2px solid var(--cyan, #5ef0f0); color: var(--text, #eee); font: 12px var(--mono, monospace); text-align: left; cursor: pointer; }
+#od-ask button { flex-direction: column; align-items: flex-start; gap: 2px; }
+#od-ask button:hover, #branch-ask button:hover { background: rgba(255,243,208,.14); border-bottom-color: var(--gold, #e8c060); }
+#branch-ask img { image-rendering: pixelated; height: 28px; width: auto; }
+#branch-ask small { flex: 1 1 100%; color: var(--dim, #8a90a8); font-size: 11px; }
+@media (max-width: 700px) { #od-ask, #branch-ask { bottom: 190px; } }
