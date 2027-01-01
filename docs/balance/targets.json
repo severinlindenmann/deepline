@@ -223,6 +223,94 @@
     ],
     "seeds": "1-40"
    }
+  ],
+  "challenge": [
+   {
+    "personas": [
+     "smart",
+     "boost",
+     "idle",
+     "phone"
+    ],
+    "scenarios": [
+     "standard",
+     "heat1",
+     "heat2",
+     "heat3",
+     "heat4",
+     "heat5",
+     "heat6",
+     "heat7",
+     "heat8",
+     "heat9",
+     "heat10"
+    ],
+    "seeds": "1-40"
+   },
+   {
+    "personas": [
+     "mixed",
+     "defensive",
+     "aggressive",
+     "mindIdle",
+     "pirate",
+     "miner",
+     "crafter",
+     "trader"
+    ],
+    "scenarios": [
+     "standard",
+     "heat3",
+     "heat6",
+     "fresh"
+    ],
+    "seeds": "1-40"
+   },
+   {
+    "personas": [
+     "spam",
+     "spamBig",
+     "allMiner",
+     "rush",
+     "hoarder",
+     "careful",
+     "noMerge",
+     "mergeOnly",
+     "partsFirst",
+     "aiChip",
+     "no-parts",
+     "bad-cards",
+     "no-map",
+     "no-formation",
+     "no-overdrive",
+     "eliteRoad",
+     "safeRoad",
+     "bountyHunter",
+     "bossFirst",
+     "quietOnly",
+     "slow",
+     "protector"
+    ],
+    "scenarios": [
+     "standard"
+    ],
+    "seeds": "1-40"
+   },
+   {
+    "personas": [
+     "smart",
+     "idle"
+    ],
+    "scenarios": [
+     "quick",
+     "fresh",
+     "scarce",
+     "convoyRoad",
+     "wreckRoad",
+     "nestRoad"
+    ],
+    "seeds": "1-40"
+   }
   ]
  },
  "bands": [
