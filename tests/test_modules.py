@@ -6,6 +6,7 @@ SET_ORE = "(() => { window.__dl.run().ore = 999; })()"
 def test_three_slots_then_swap_then_take_out(g):
     g.open('dev=1&at=hangar&fleet=none&seed=2&hold=1')
     g.js(SET_ORE)
+    g.js("() => { const d = document.getElementById('dev'); if (d) d.style.display = 'none'; }")  # PER-405: the dev panel sat over the modules in the new hangar layout
     assert g.page.locator('.mslot').count() == 3 and g.page.locator('.mslot.empty').count() == 3
     for m in ('hull', 'flak', 'yard'):
         g.page.click(f'[data-part={m}]')

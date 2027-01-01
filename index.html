@@ -39,7 +39,7 @@
 <div id="ov" hidden><div class="ov-card" role="dialog" aria-modal="true"><button id="ov-x" class="ov-x">Close <kbd data-kbd="close"></kbd></button><div id="ov-body"></div></div></div>
 <div id="toast"></div>
 <div id="turn">Turn the phone sideways for a bigger view</div>
-<div id="sound-top"><button class="b-sound b-music">Music <kbd data-kbd="music"></kbd></button> <button class="b-sound b-snd">Sound <kbd data-kbd="sound"></kbd></button> <button class="b-sound" id="b-help-top">Keys <kbd data-kbd="help"></kbd></button> <span class="pick" id="pick-music"><span class="pl">Music</span><button data-mstyle="classic">A</button><button data-mstyle="synthwave">B</button><button data-mstyle="ambient">C</button></span> <span class="pick" id="pick-sfx"><span class="pl">Sound</span><button data-sstyle="classic">A</button><button data-sstyle="soft">B</button></span></div>
+<div id="sound-top"><button class="b-sound b-music">Music <kbd data-kbd="music"></kbd></button> <button class="b-sound b-snd">Sound <kbd data-kbd="sound"></kbd></button> <button class="b-sound" id="b-help-top">Keys <kbd data-kbd="help"></kbd></button></div>
 <div class="panel" id="dev" hidden>
   <div class="lbl" style="color:var(--ore)">Dev mode</div>
   <select id="dev-where"></select><select id="dev-fleet"></select>
@@ -112,6 +112,8 @@
     <div class="pm-sec">
       <div class="pm-line"><label for="pm-sfx">Sound</label><input type="range" id="pm-sfx" min="0" max="100" step="5"><output id="pm-sfx-n"></output><button class="pm-b" id="pm-snd">Sound on <kbd data-kbd="sound"></kbd></button></div>
       <div class="pm-line"><label for="pm-mus">Music</label><input type="range" id="pm-mus" min="0" max="100" step="5"><output id="pm-mus-n"></output><button class="pm-b" id="pm-music">Music on <kbd data-kbd="music"></kbd></button></div>
+      <div class="pm-line"><label>Music style</label><span class="pm-seg" id="pm-mstyle"><button data-mstyle="classic">A</button><button data-mstyle="synthwave">B</button><button data-mstyle="ambient">C</button></span></div>
+      <div class="pm-line"><label>Sound style</label><span class="pm-seg" id="pm-sstyle"><button data-sstyle="classic">A</button><button data-sstyle="soft">B</button></span></div>
       <div class="pm-line" id="pm-speed-line"><label>Speed <kbd data-kbd="speed"></kbd></label><span class="pm-seg" id="pm-speed"><button data-speed="0.5">0.5x</button><button data-speed="1">1x</button><button data-speed="2">2x</button><button data-speed="3">3x</button></span></div>
       <div class="pm-line pm-two" id="pm-auto-line"><button class="pm-b" id="pm-auto">Autopilot off <kbd data-kbd="auto"></kbd></button><span id="pm-keys-line"><button class="pm-b" id="pm-keys">All keys <kbd data-kbd="help"></kbd></button></span></div>
     </div>
