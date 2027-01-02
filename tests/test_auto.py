@@ -83,6 +83,7 @@ def test_autopilot_setting_follows_the_run_into_the_next_sector(g):
 def test_autopilot_is_locked_until_the_card_is_earned(g):   # PER-409
     g.open('dev=1&at=s1&fleet=auto&autolock=1&hold=1')
     assert g.state()['autoLock']
+    g.step(0.1)   # PER-413: the HUD text comes with the first frame (the one-file build raced)
     assert 'locked' in g.page.text_content('#auto-b').lower()
     g.key('a')
     assert not any(g.state()['auto'].values()), 'locked: the key does nothing'
@@ -94,6 +95,7 @@ def test_autopilot_is_locked_until_the_card_is_earned(g):   # PER-409
 def test_plan_buttons_and_explanations(g):                  # PER-409
     g.open('play=1&hold=1&seed=5')
     assert not g.state()['autoLock']
+    g.step(0.1)   # PER-413: the HUD text comes with the first frame (the one-file build raced)
     assert g.page.text_content('#b-plan') == 'Plan: Balanced'
     g.page.click('#b-plan'); g.step(0.2)
     assert g.state()['plan'] == 'eco' and g.page.text_content('#b-plan') == 'Plan: Eco'
