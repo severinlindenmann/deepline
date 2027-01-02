@@ -10,8 +10,8 @@ export const STYLES = {
   smart: { want: [], sys: ['gunnery', 'plating', 'refinery', 'ram', 'bastion', 'rearguard', 'capacitor'], mother: 'prospector' },
   wall: { want: ['bulwark', 'warden', 'mender', 'longbow', 'anvil', 'minelayer'], sys: ['bulwarks', 'medbay', 'spotter', 'bastion', 'plating', 'rearguard'], mother: 'bulwark' },
   swarm: { want: ['swarmer', 'matron', 'dart', 'fighter'], sys: ['brood', 'hive', 'afterburn', 'gunnery', 'echo', 'salvage'], mother: 'carrier' },
-  lance: { want: ['lancer', 'raillancer', 'flare', 'fighter'], sys: ['chainlink', 'gunnery', 'ram', 'afterburn', 'capacitor', 'bastion'], mother: 'prospector' },
-  eco: { want: ['miner', 'anvil', 'raillancer', 'minelayer', 'warden'], sys: ['refinery', 'deepcore', 'bounty', 'broker', 'gunnery', 'plating'], mother: 'prospector' },
+  lance: { want: ['lancer', 'raillancer', 'flare', 'fighter'], sys: ['chainlink', 'ram', 'spotter', 'afterburn', 'capacitor', 'bastion'], mother: 'prospector' },
+  eco: { want: ['miner', 'anvil', 'raillancer', 'minelayer', 'warden'], sys: ['refinery', 'deepcore', 'bounty', 'broker', 'forge', 'plating'], mother: 'prospector' },
 };
 export const STYLE_KEYS = Object.keys(STYLES);
 export const BUILD_STYLES = ['wall', 'swarm', 'lance', 'eco'];
@@ -39,7 +39,14 @@ const sysValue = (k, style, run) => { const i = style.sys.indexOf(k), kinds = LS
 export function botShop(run, styleKey = 'smart', rng = makeRng(mix(run.seed, run.round, 99))) {
   const style = STYLES[styleKey] || STYLES.smart, random = styleKey === 'random';
   for (let guard = 0; guard < 60 && run.phase === 'dock'; guard++) {
-    if (run.pick) { const i = random ? rng.int(0, run.pick.length - 1) : (sysValue(run.pick[0], style, run) >= sysValue(run.pick[1] || run.pick[0], style, run) ? 0 : 1); leagueCmd(run, { t: 'pick', i }); continue; }
+    if (run.pick) {
+      const i = random ? rng.int(0, run.pick.length - 1) : (sysValue(run.pick[0], style, run) >= sysValue(run.pick[1] || run.pick[0], style, run) ? 0 : 1);
+      if (run.systems.length < LEAGUE.sysSlots) { leagueCmd(run, { t: 'pick', i }); continue; }
+      // full: swap out the weakest system if the pick is clearly better, else no thanks
+      const vals = run.systems.map(k => random ? rng.next() : sysValue(k, style, run)), drop = vals.indexOf(Math.min(...vals));
+      if (!random && sysValue(run.pick[i], style, run) > vals[drop] + 1) leagueCmd(run, { t: 'pick', i, drop }); else leagueCmd(run, { t: 'pick', i: -1 });
+      continue;
+    }
     if (random) {
       const can = run.dock.map((o, i) => i).filter(i => canBuy(run, i, null));
       if (can.length && rng.next() < 0.9) { leagueCmd(run, { t: 'buy', i: rng.pick(can) }); continue; }

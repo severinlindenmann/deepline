@@ -62,7 +62,7 @@ function addCopy(run, slot, copies) {
   if (s.mk >= 3) s.n = Math.min(s.n, 3);
   if (merged) {
     run.stats.merged++; run.last = { type: 'merge', slot, mk: s.mk, k: s.k };
-    if (run.systems.length < LEAGUE.sysSlots) {
+    { // a merge always offers a pick; with full slots you swap one out (Severin persona: full systems stalled the snowball)
       const rng = makeRng(mix(run.seed, run.round, run.stats.merged, 7)), free = LSYSTEM_KEYS.filter(k => !run.systems.includes(k));
       const fit = free.filter(k => (LSYSTEMS[k].kind || []).includes(s.k)); // one for the ship you just merged, if there is one
       const a = fit.length && rng.next() < LEAGUE.fitPick ? rng.pick(fit) : rng.pick(free), b = rng.pick(free.filter(k => k !== a && !LSYSTEMS[k].kind)) || rng.pick(free.filter(k => k !== a)); run.pick = [a, b].filter(Boolean); // one that fits the merged ship, one for every ship
@@ -119,7 +119,9 @@ export function leagueCmd(run, c) {
     }
     case 'pick': {
       if (!run.pick) return false;
-      const k = run.pick[c.i]; if (k && run.systems.length < LEAGUE.sysSlots) { run.systems.push(k); run.last = { type: 'sys', k, free: true }; if (k === 'broker') run.freeRolls = 1; }
+      const k = run.pick[c.i], full = run.systems.length >= LEAGUE.sysSlots;
+      if (k && full && !(c.drop >= 0 && c.drop < run.systems.length)) return false; // full: say which one goes
+      if (k) { if (full) run.systems.splice(c.drop, 1); run.systems.push(k); run.last = { type: 'sys', k, free: true }; if (k === 'broker') run.freeRolls = 1; }
       run.pick = null; if (run.sysOffer && run.systems.includes(run.sysOffer)) run.sysOffer = null;
       return true;
     }

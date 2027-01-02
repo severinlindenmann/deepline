@@ -137,6 +137,7 @@ body.touch #lg kbd { display: none; }
 .lg-b.od small { margin-left: 4px; }
 .lg-b.od.ready { background: var(--gold); color: #1a1204; animation: lgGlow 1s ease-in-out infinite; }
 .lg-b.od.ready small { color: #4a3a10; }
+.lg-b.od.on small { color: #2a1804; font-weight: 700; }
 .lg-b.od.on { background: #ff9a3c; color: #1a1204; }
 [data-view=fight] .lg-tip { bottom: 60px; top: auto; }
 
@@ -161,8 +162,8 @@ body.touch #lg kbd { display: none; }
   #lg { padding: 6px 6px 8px; gap: 5px; }
   .lg-top { gap: 6px; padding: 5px 7px; } .lg-top b { font-size: 17px; } .lg-ore b { font-size: 20px; }
   .lg-card { min-height: 78px; padding: 13px 1px 15px; } .lg-card img { height: 24px; }
-  .lg-name { font-size: 10px; } .lg-atk, .lg-hull { font-size: 13px; min-width: 19px; } .lg-cost { font-size: 12px; } .lg-stack { font-size: 11px; }
-  .lg-sp { font-size: 9px; } .lg-dock .lg-sp { left: 14px; right: 0; top: 11px; }
+  .lg-name { font-size: 11px; letter-spacing: -.02em; } .lg-atk, .lg-hull { font-size: 13px; min-width: 19px; } .lg-cost { font-size: 12px; } .lg-stack { font-size: 11px; }
+  .lg-sp { font-size: 10px; } .lg-dock .lg-sp { left: 14px; right: 0; top: 11px; }
   .lg-sys b { font-size: 10px; } .lg-sys small { display: none; }
   .lg-acts .lg-b { font-size: 13px; padding: 4px; }
   .lg-mslist { grid-template-columns: 1fr; } .lg-ms { min-height: 0; flex-direction: row; text-align: left; padding: 8px; } .lg-ms img { height: 28px; width: 70px; }
@@ -172,3 +173,9 @@ body.touch #lg kbd { display: none; }
 @media (min-width: 900px) and (min-height: 600px) {
   .lg-card { min-height: 104px; } .lg-card img { height: 40px; } .lg-name { font-size: 11px; }
 }
+
+/* round 2 personas: their specials as tags on the next-fight box; the free pick pulses when you tap beside it */
+.lg-gtags { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 3px; }
+.lg-gtags em { font-style: normal; font-size: 11px; padding: 1px 6px; border: 1px solid #8a6cd8; color: #cdb8ff; border-radius: 3px; text-transform: uppercase; letter-spacing: .04em; }
+@keyframes lgPulse { 0%, 100% { transform: scale(1); } 40% { transform: scale(1.04); box-shadow: 0 0 0 3px var(--gold); } }
+.lg-pulse { animation: lgPulse .45s ease-out 1; }
