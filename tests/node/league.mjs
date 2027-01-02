@@ -104,3 +104,10 @@ must(JSON.stringify(botGhost(5, 3, 9)) === JSON.stringify(botGhost(5, 3, 9)), 'b
 // whole runs end, every mothership can play
 for (const mo of LMOTHER_KEYS) { const { run } = playLeague(77, 'smart', mo); must(runOver(run) && run.round >= 4 && run.round <= 13, `${mo} run ends in 4 to 13 rounds (${run.round})`); }
 console.log('league ok: dock, merges, systems, freeze, save, fight replay, specials, ghosts, whole runs');
+
+// full systems: a merge still offers a pick, and taking it needs the system that goes
+{
+  const r = newRun(99, 'prospector'); r.systems = ['gunnery', 'plating', 'refinery', 'spotter', 'bounty']; r.pick = ['hive', 'ram'];
+  must(!leagueCmd(r, { t: 'pick', i: 0 }), 'full: a pick without drop is refused');
+  must(leagueCmd(r, { t: 'pick', i: 0, drop: 1 }) && r.systems.length === 5 && r.systems.includes('hive') && !r.systems.includes('plating') && !r.pick, 'full: the pick swaps the chosen system out');
+}

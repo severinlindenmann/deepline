@@ -40,7 +40,9 @@ export function ghostBox(g) {
   if (!g) return '';
   const who = g.who === 'bot' ? 'Bot fleet' : g.who === 'you' ? 'Your own fleet from an earlier run' : 'Fleet of a player';
   const line = g.fleet.line.slice(0, 7).map(s => `<img src="${shipPic(s.k, 1, true)}" alt="">`).join('');
-  return `<button class="lg-ghost" id="lg-ghostbox" title="See their line"><small>Next fight: ${esc(who)}, round ${g.round}, ${g.wins} win${g.wins === 1 ? '' : 's'} · tap to scout</small><b>${esc(g.name)}</b><span class="lg-gline">${line}</span></button>`;
+  // their specials as tags, so you can counter before the fight (commuter: I saw pierce and armour only after losing)
+  const sps = [...new Set(g.fleet.line.map(s => LSHIPS[s.k].sp).filter(Boolean))].slice(0, 4), tags = sps.map(x => `<em>${esc(x)}</em>`).join('');
+  return `<button class="lg-ghost" id="lg-ghostbox" title="See their line"><small>Next fight: ${esc(who)}, round ${g.round}, ${g.wins} win${g.wins === 1 ? '' : 's'} · tap to scout</small><b>${esc(g.name)}</b><span class="lg-gline">${line}</span>${tags ? `<span class="lg-gtags">${tags}</span>` : ''}</button>`;
 }
 // scouting: the ghost's whole line with the numbers it fights with, and its systems
 export function scoutHtml(g) {
@@ -86,8 +88,14 @@ export function dockHtml(run, ui) {
 }
 
 // free system after a merge: pick 1 of 2
-export function pickHtml(run) {
-  return `<div class="lg-modal"><div class="lg-panel"><h3>Merged! Take a free system</h3><p>It works for the whole run. ${run.systems.length} of ${LEAGUE.sysSlots} slots used.</p>`
+export function pickHtml(run, ui = {}) {
+  const full = run.systems.length >= LEAGUE.sysSlots;
+  if (full && ui.pickI != null && run.pick[ui.pickI]) { // second step: which of yours goes
+    return `<div class="lg-modal lg-pickbox"><div class="lg-panel"><h3>Swap for ${esc(LSYSTEMS[run.pick[ui.pickI]].name)}</h3><p>Your 5 slots are full. Tap the system that goes.</p>`
+      + run.systems.map((k, i) => `<button class="lg-pick" data-swap="${i}"><b>${esc(LSYSTEMS[k].name)}</b><small>${esc(LSYSTEMS[k].text)}</small></button>`).join('')
+      + `<button class="lg-b" data-pick="-1">Keep mine (no thanks)</button></div></div>`;
+  }
+  return `<div class="lg-modal lg-pickbox"><div class="lg-panel"><h3>Merged! Take a free system</h3><p>It works for the whole run. ${full ? 'Your 5 slots are full: the next tap asks which one goes.' : `${run.systems.length} of ${LEAGUE.sysSlots} slots used.`}</p>`
     + run.pick.map((k, i) => `<button class="lg-pick" data-pick="${i}"><b>${esc(LSYSTEMS[k].name)}</b><small>${esc(LSYSTEMS[k].text)}</small></button>`).join('')
     + `<button class="lg-b" data-pick="-1">No thanks</button></div></div>`;
 }

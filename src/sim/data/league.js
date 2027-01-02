@@ -30,7 +30,7 @@ export const LSHIPS = {
   anvil: { name: 'Anvil', tier: 3, atk: 7, hull: 54, rate: 3.7, sp: 'heavy', role: 'front', sprite: 'anvil', mk3: 'Forge Hammer' },
   raillancer: { name: 'Rail Lancer', tier: 3, atk: 4, hull: 34, rate: 2.12, sp: 'chain', role: 'mid', sprite: 'raillancer', mk3: 'Storm Rail' },
   matron: { name: 'Swarm Matron', tier: 3, atk: 2, hull: 60, rate: 2.0, sp: 'spawn', role: 'back', sprite: 'matron', mk3: 'Hive Queen' },
-  minelayer: { name: 'Minelayer', tier: 3, atk: 3, hull: 42, rate: 2.0, sp: 'mines', role: 'back', sprite: 'minelayer', mk3: 'Field Maker' },
+  minelayer: { name: 'Minelayer', tier: 3, atk: 2, hull: 38, rate: 2.0, sp: 'mines', role: 'back', sprite: 'minelayer', mk3: 'Field Maker' },
 };
 export const LSHIP_KEYS = Object.keys(LSHIPS);
 // What each special word does, shown on the card and in the fight (one short line each). n = merge level.
@@ -64,8 +64,8 @@ export const LSYSTEMS = {
   salvage: { name: 'Salvage Crane', text: '+1 ore next round for every 2 of your ships lost in the fight.', eco: { salvage: 2 } },
   broker: { name: 'Broker', text: 'Your first reroll each round is free.', eco: { freeRoll: 1 } },
   bounty: { name: 'Bounty Board', text: '+2 ore next round after a won fight.', eco: { winOre: 2 } },
-  plating: { name: 'Hull Plating', text: 'All your ships: +12 hull.', all: { hull: 12 } },
-  gunnery: { name: 'Gunnery Deck', text: 'All your ships: +1 attack.', all: { atk: 1 } },
+  plating: { name: 'Hull Plating', text: 'All your ships: +10 hull.', all: { hull: 10 } },
+  gunnery: { name: 'Gunnery Deck', text: 'All your ships: +1 attack but -6 hull.', all: { atk: 1, hull: -6 } },
   ram: { name: 'Ram Prow', text: 'Your front ship: +4 attack.', front: { atk: 4 } },
   bastion: { name: 'Bastion Plate', text: 'Your front ship: +40 hull.', front: { hull: 40 } },
   rearguard: { name: 'Rear Guns', text: 'Your last ship: +3 attack and +18 hull.', back: { atk: 3, hull: 18 } },

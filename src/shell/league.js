@@ -6,7 +6,7 @@ import { kv } from '../kv.js';
 import { oreParts, newRun, leagueCmd, finishRound, fleetOf, ghostEntry, migrateLeague, pickGhost, runOver, mix, canBuy, autoSlot, sellPrice } from '../sim/league.js';
 import { createFight, step, command, canOverdrive, whyLine, runFight, hash, fightFacts, shipName } from '../sim/leaguefight.js';
 import { botGhost, botShop } from '../sim/leaguebot.js';
-import { LEAGUE, LFIGHT, LMOTHER_KEYS } from '../sim/data/league.js';
+import { LEAGUE, LFIGHT, LMOTHER_KEYS, LSYSTEMS } from '../sim/data/league.js';
 import { dockHtml, pickHtml, motherHtml, resultHtml, endHtml, scoutHtml, ICON } from '../ui/league.js';
 import { makeLeagueView } from '../render/leaguefight.js';
 
@@ -38,7 +38,7 @@ function show(view) { L.view = view; root().dataset.view = view; render(); }
 function render() {
   const el = root(); if (!el) return;
   if (L.view === 'start') el.innerHTML = motherHtml(meta().opened, meta().guide);
-  else if (L.view === 'dock') { el.innerHTML = dockHtml(L.run, { sel: L.sel, ghost: L.ghost, info: L.info, tip: L.tip }) + (L.run.pick ? pickHtml(L.run) : L.scout ? scoutHtml(L.ghost) : '') + tipHtml(); }
+  else if (L.view === 'dock') { el.innerHTML = dockHtml(L.run, { sel: L.sel, ghost: L.ghost, info: L.info, tip: L.tip }) + (L.run.pick ? pickHtml(L.run, { pickI: L.pickI }) : L.scout ? scoutHtml(L.ghost) : '') + tipHtml(); }
   else if (L.view === 'fight') el.innerHTML = fightHtml();
   else if (L.view === 'result') el.innerHTML = resultHtml(L.res, L.run);
   else if (L.view === 'end') el.innerHTML = endHtml(L.run, L.endInfo || {});
@@ -82,7 +82,13 @@ function tipHtml() { L.tip = tipNow(); return L.tip ? `<div class="lg-tip" id="l
 // ---------- dock taps ----------
 function dockTap(el) {
   const run = L.run; L.info = '';
-  if (el.dataset.pick != null) { if (leagueCmd(run, { t: 'pick', i: +el.dataset.pick })) { sfx.play('upgrade'); save(); } return render(); }
+  if (el.dataset.swap != null) { if (leagueCmd(run, { t: 'pick', i: L.pickI, drop: +el.dataset.swap })) { sfx.play('upgrade'); save(); } L.pickI = null; return render(); }
+  if (el.dataset.pick != null) {
+    const i = +el.dataset.pick;
+    if (i >= 0 && run.systems.length >= LEAGUE.sysSlots) { L.pickI = i; return render(); } // full: ask which one goes
+    if (leagueCmd(run, { t: 'pick', i })) { sfx.play('upgrade'); save(); } L.pickI = null; return render();
+  }
+  if (run.pick) { nope('Take your free system first, or No thanks.'); return render(); }
   if (el.dataset.dock != null) { const i = +el.dataset.dock; if (L.sel.dock === i) { const slot = autoSlot(run, run.dock[i] && run.dock[i].k); if (slot >= 0) return buyInto(i, slot); L.sel = {}; nope('Your line is full: sell a ship first, or tap the same ship to merge.'); return render(); } L.sel = { dock: i }; sfx.play('card'); return render(); }
   if (el.dataset.line != null) {
     const i = +el.dataset.line;
@@ -98,7 +104,12 @@ function dockTap(el) {
       if (L.sel.line != null && leagueCmd(run, { t: 'sell', slot: L.sel.line })) { sfx.play('scrap'); L.sel = {}; save(); }
       else if (L.sel.sys != null && leagueCmd(run, { t: 'drop', i: L.sel.sys })) { L.sel = {}; save(); }
       return render();
-    case 'lg-buysys': if (leagueCmd(run, { t: 'sys' })) { sfx.play('upgrade'); save(); } else nope(run.systems.length >= LEAGUE.sysSlots ? 'All 5 system slots are full: tap one and Remove it first.' : `A system costs ${LEAGUE.sysCost} ore.`); return render();
+    case 'lg-buysys': {
+      // full slots: a selected system is swapped for the offer (commuter: full systems were a dead end)
+      const swap = run.systems.length >= LEAGUE.sysSlots && L.sel.sys != null && run.ore >= LEAGUE.sysCost && run.sysOffer;
+      if (swap) { const old = run.systems[L.sel.sys]; leagueCmd(run, { t: 'drop', i: L.sel.sys }); L.info = `Swapped ${LSYSTEMS[old].name} for ${LSYSTEMS[run.sysOffer].name}.`; L.sel = {}; }
+      if (leagueCmd(run, { t: 'sys' })) { sfx.play('upgrade'); save(); } else nope(run.systems.length >= LEAGUE.sysSlots ? 'All 5 system slots are full: tap one of yours, then Buy to swap it.' : `A system costs ${LEAGUE.sysCost} ore.`); return render();
+    }
     case 'lg-fight': return fight();
     case 'lg-ghostbox': L.scout = true; return render();
     case 'lg-scoutclose': L.scout = false; return render();
@@ -120,7 +131,7 @@ function buyInto(i, slot) {
   leagueCmd(run, { t: 'buy', i, slot }); L.sel = {}; sfx.play(run.last && run.line[slot].n === 0 && run.line[slot].mk > 1 ? 'merge' : 'launch');
   afterMerge(); save(); render();
 }
-function afterMerge() { const l = L.run.last; if (l && l.type === 'merge') L.info = `Merged: ${l.mk === 3 ? 'a Mk III' : 'Mk II'}! Double attack and hull.` + (L.run.pick ? '' : ' Your 5 system slots are full, so no free pick: remove a system to get picks again.'); }
+function afterMerge() { const l = L.run.last; if (l && l.type === 'merge') L.info = `Merged: ${l.mk === 3 ? 'a Mk III' : 'Mk II'}! Double attack and hull.`; }
 
 // drag a card from the dock or the line onto a slot (mouse and touch); a short tap stays a tap
 let drag = null;
@@ -272,7 +283,9 @@ function devAt(round, style = 'smart') {
 
 function onClick(e) {
   if (S.lgNoClick) return;
-  const el = e.target.closest('button'); if (!el || el.disabled) return;
+  const el = e.target.closest('button');
+  if (!el && L.view === 'dock' && L.run && L.run.pick) { const m = document.querySelector('.lg-pickbox .lg-panel'); if (m) { m.classList.remove('lg-pulse'); void m.offsetWidth; m.classList.add('lg-pulse'); } sfx.play('nope'); return; }
+  if (!el || el.disabled) return;
   sfx.unlock && sfx.unlock();
   if (L.view === 'start') {
     if (el.dataset.mother) begin(el.dataset.mother);
