@@ -91,7 +91,7 @@ export function helpRows() {
     if (k.id.startsWith('card') && k.id !== 'card1') continue;
     if (k.id.startsWith('form') && k.id !== 'form1') continue;
     if (k.id.startsWith('step') && k.id !== 'step1') continue;
-    if (k.id === 'node2') continue;
+    if (k.id === 'node2' || k.id === 'league') continue; // PER-417: the Ghost League key shows on its title button (the list must fit 1024x640)
     if (/^ms\d$/.test(k.id) && k.id !== 'ms1') continue;
     if (['quick', 'daily', 'cont', 'vsgo', 'pfile', 'hall', 'back', 'retry', 'restart', 'tomenu', 'yes', 'speed'].includes(k.id)) continue;   // menu keys: shown on their own buttons, not in the in-duel key list
     if (k.id === 'form1') push(k.group, [cap('form1'), cap('form2'), cap('form3'), cap('form4')], 'Orders: attack, focus, hold, guard');
