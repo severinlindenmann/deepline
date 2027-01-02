@@ -62,7 +62,7 @@ export function dockHtml(run, ui) {
   const n = slotCount(run.round), sel = ui.sel || {}, tip = ui.tip || {}, ls = lineStats(fleetOf(run));
   const idx = (i) => run.line.slice(0, i).filter(Boolean).length; // compact fight index of slot i
   const line = Array.from({ length: n }, (_, i) => n - 1 - i).map(i => {
-    const s = run.line[i], hint = (sel.dock != null && canBuy(run, sel.dock, i)) || (sel.line != null && sel.line !== i) || tip.target === `line-${i}`;
+    const s = run.line[i], hint = (sel.dock != null && (canBuy(run, sel.dock, i) || (s && run.ore + sellPrice(s) >= LEAGUE.shipCost))) || (sel.line != null && sel.line !== i) || tip.target === `line-${i}`;
     return s ? shipCard(s, run.systems, { where: 'line', i, sel: sel.line === i, front: i === 0, hint, stats: ls[idx(i)] }) : emptySlot(i, i === 0, hint);
   }).join('');
   const offers = run.dock.map((o, i) => o ? shipCard({ k: o.k, mk: 1, n: 0 }, run.systems, { where: 'dock', i, sel: sel.dock === i, cost: LEAGUE.shipCost, hint: tip.target === 'dock' }) : `<span class="lg-card gone"></span>`).join('');
@@ -70,7 +70,7 @@ export function dockHtml(run, ui) {
     : run.round < LEAGUE.sysFrom ? `<span class="lg-sysoffer wait">Systems from round ${LEAGUE.sysFrom}</span>` : '';
   const selShip = sel.line != null ? run.line[sel.line] : null;
   const info = ui.info || (selShip ? `${shipName(selShip)}: ${SPECIALS[LSHIPS[selShip.k].sp]} Tap another slot to move it, or Sell.`
-    : sel.dock != null && run.dock[sel.dock] ? `${LSHIPS[run.dock[sel.dock].k].name}: ${SPECIALS[LSHIPS[run.dock[sel.dock].k].sp]} Tap a glowing slot to buy it.`
+    : sel.dock != null && run.dock[sel.dock] ? `${LSHIPS[run.dock[sel.dock].k].name}: ${SPECIALS[LSHIPS[run.dock[sel.dock].k].sp]} Tap a glowing slot (or a ship to replace it), or tap it again to buy it into the first free slot.`
       : 'Tap a ship in the dock, then a slot in your line. 3 of the same ship merge into a Mk II.');
   const reroll = run.freeRolls > 0 ? 'free' : LEAGUE.reroll;
   return `${topBar(run)}${ghostBox(ui.ghost)}`
@@ -111,7 +111,9 @@ export function fightHud(f, ghost, speed) {
 export function resultHtml(res, run) {
   const word = res.phase === 'won' ? 'Win' : res.phase === 'lost' ? 'Loss' : 'Draw';
   const sub = res.phase === 'won' ? `${run.wins} of ${LEAGUE.wins} wins` : res.phase === 'lost' ? `${run.hearts} heart${run.hearts === 1 ? '' : 's'} left` : 'No heart lost';
-  return `<div class="lg-result ${res.phase}"><h2>${word}</h2><p class="lg-why">${esc(res.why)}</p><p>${sub}</p>${topBar(run)}`
+  const fx = res.facts;
+  const facts = fx ? `<div class="lg-facts"><span>Ships <b>${fx.ships[0]}</b> against <b>${fx.ships[1]}</b></span><span>Damage <b>${fx.dealt[0]}</b> against <b>${fx.dealt[1]}</b></span></div>${fx.tip ? `<p class="lg-rtip">${esc(fx.tip)}</p>` : ''}` : '';
+  return `<div class="lg-result ${res.phase}"><h2>${word}</h2><p class="lg-why">${esc(res.why)}</p>${facts}<p>${sub}</p>${topBar(run)}`
     + `<button class="lg-b go" id="lg-next">${run.phase === 'won' || run.phase === 'lost' ? 'See the end of the run' : `Round ${run.round}: to the dock`} <kbd>Enter</kbd></button></div>`;
 }
 

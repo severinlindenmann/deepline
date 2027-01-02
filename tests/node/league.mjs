@@ -74,6 +74,16 @@ must(command(f3, { type: 'od', side: 0 }) && !command(f3, { type: 'od', side: 0 
 const od = runFight(fleetOf(a), g.fleet, 3, f3.log[0].tick), od2 = runFight(fleetOf(a), g.fleet, 3, f3.log[0].tick);
 must(hash(od) === hash(od2), 'a fight with the Overdrive tick replays the same');
 must(/^(Won|Lost|Draw)/.test(whyLine(f1)), 'result line: ' + whyLine(f1));
+// Overdrive focus: every shot of yours goes at the ship you picked (past the front), and it replays with the target
+const fo = createFight({ mother: 'prospector', line: [{ k: 'fighter', mk: 2, n: 0 }, { k: 'dart', mk: 2, n: 0 }], systems: [] }, { mother: 'prospector', line: [{ k: 'bulwark', mk: 2, n: 0 }, { k: 'warden', mk: 1, n: 0 }, { k: 'longbow', mk: 1, n: 0 }], systems: [] }, 4);
+for (let i = 0; i < 50; i++) step(fo, [false, false]);
+fo.events.length = 0; const backId = fo.sides[1].line[2].id;
+must(command(fo, { type: 'od', side: 0, target: backId }) && fo.sides[0].od.focus === backId, 'Overdrive aims at the picked ship');
+for (let i = 0; i < 20; i++) step(fo, [false, false]);
+const mine = fo.events.filter(e => e.type === 'shot' && e.side === 0);
+must(mine.length > 0 && mine.every(e => e.to === backId || !fo.sides[1].line.some(u => u.id === backId)), 'all your shots go at the focused ship (past the taunt)');
+const rf = (t) => runFight({ mother: 'prospector', line: [{ k: 'fighter', mk: 2, n: 0 }], systems: [] }, { mother: 'prospector', line: [{ k: 'bulwark', mk: 1, n: 0 }, { k: 'longbow', mk: 1, n: 0 }], systems: [] }, 4, 60, t);
+must(hash(rf(0)) === hash(rf(0)), 'focused fights replay');
 // an empty line loses at once
 must(runFight({ mother: 'prospector', line: [], systems: [] }, g.fleet, 1).phase === 'lost', 'empty line loses');
 // specials do what they say: a Swarmer splits, a Taunt is shot first, mines hit everything

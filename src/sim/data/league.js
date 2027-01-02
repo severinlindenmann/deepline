@@ -18,7 +18,7 @@ export const LSHIPS = {
   fighter: { name: 'Fighter', tier: 1, atk: 3, hull: 23, rate: 2.0, sp: '', role: 'mid', sprite: 'fighter', mk3: 'Vanguard' },
   dart: { name: 'Dart', tier: 1, atk: 1, hull: 21, rate: 0.88, sp: 'fast', role: 'mid', sprite: 'dart', mk3: 'Needle' },
   bulwark: { name: 'Bulwark', tier: 1, atk: 1, hull: 42, rate: 2.0, sp: 'armour', role: 'front', sprite: 'bulwark', mk3: 'Citadel' },
-  swarmer: { name: 'Swarmer', tier: 1, atk: 2, hull: 15, rate: 1.5, sp: 'splits', role: 'front', sprite: 'swarmer', mk3: 'Brood Ark' },
+  swarmer: { name: 'Swarmer', tier: 1, atk: 2, hull: 14, rate: 1.6, sp: 'splits', role: 'front', sprite: 'swarmer', mk3: 'Brood Ark' },
   miner: { name: 'Miner', tier: 1, atk: 1, hull: 30, rate: 2.0, sp: 'ore', role: 'back', sprite: 'miner', mk3: 'Deep Rig' },
   lancer: { name: 'Lancer', tier: 2, atk: 3, hull: 24, rate: 1.88, sp: 'pierce', role: 'mid', sprite: 'lancer', mk3: 'Arc Lancer' },
   mender: { name: 'Mender', tier: 2, atk: 1, hull: 40, rate: 1.88, sp: 'repair', role: 'back', sprite: 'mender', mk3: 'Lifeline' },
@@ -48,7 +48,7 @@ export const SPECIALS = {
   spawn: 'Every 4 s it launches a swarmling to the front (3 per fight).',
   mines: 'Fight start: 8 damage to every enemy ship (16 Mk II, 24 Mk III).',
 };
-export const SP = { armour: 1, splitCount: 2, splitAtk: 1, splitHull: 10, pierceFrac: 0.5, repair: 10, rally: 1, chainJumps: 2, chainFrac: 0.5, spawnEvery: 4, spawnMax: 3, mines: 8, ore: 1 };
+export const SP = { armour: 1, splitCount: 2, splitAtk: 1, splitHull: 10, pierceFrac: 0.5, repair: 12, rally: 1, chainJumps: 2, chainFrac: 0.5, spawnEvery: 4, spawnMax: 3, mines: 8, ore: 1 };
 // Motherships: one rule for the whole run.
 export const LMOTHERS = {
   prospector: { name: 'Prospector', text: '+1 ore every round', sprite: 'mother', ore: 1 },
@@ -68,11 +68,11 @@ export const LSYSTEMS = {
   bastion: { name: 'Bastion Plate', text: 'Your front ship: +40 hull.', front: { hull: 40 } },
   rearguard: { name: 'Rear Guns', text: 'Your last ship: +3 attack and +18 hull.', back: { atk: 3, hull: 18 } },
   capacitor: { name: 'Capacitor', text: 'Overdrive lasts 7 s instead of 4 s.', od: { time: 7 } },
-  coolant: { name: 'Coolant Loop', text: 'Overdrive no longer makes your ships take more damage.', od: { taken: 1 } },
+  coolant: { name: 'Coolant Loop', text: 'During your Overdrive your ships take 30 % less damage.', od: { taken: 0.7 } },
   echo: { name: 'Echo Core', text: 'Each of your ships fires one last shot when it dies.', echo: 1 },
   chainlink: { name: 'Chain Link', text: 'Lancers also pierce a third ship; Rail Lancers jump one more.', kind: ['lancer', 'raillancer'], chainlink: 1 },
   brood: { name: 'Brood Pods', text: 'Swarmers arrive as two: each gets a swarmling in front at fight start.', kind: ['swarmer'], brood: 1 },
-  hive: { name: 'Hive Mind', text: 'Swarmlings get +1 attack and +12 hull.', kind: ['swarmer', 'matron'], hive: { atk: 1, hull: 12 } },
+  hive: { name: 'Hive Mind', text: 'Swarmlings get +1 attack and +8 hull.', kind: ['swarmer', 'matron'], hive: { atk: 1, hull: 8 } },
   bulwarks: { name: 'Shield Wall', text: 'Bulwarks and Wardens: +1 armour and +20 hull.', kind: ['bulwark', 'warden'], wall: { armour: 1, hull: 20 } },
   medbay: { name: 'Med Bay', text: 'Menders repair double.', kind: ['mender'], medbay: 2 },
   spotter: { name: 'Spotter', text: 'Longbows and Minelayers: +3 attack.', kind: ['longbow', 'minelayer'], boost: { kinds: ['longbow', 'minelayer'], atk: 3 } },
@@ -83,8 +83,8 @@ export const LSYSTEMS = {
 export const LSYSTEM_KEYS = Object.keys(LSYSTEMS);
 // The fight: fixed step, first shots staggered along the line, sudden death so a fight always ends.
 export const LFIGHT = {
-  dt: 0.05, firstShot: 0.5, stagger: 0.12, suddenAt: 17, suddenEvery: 4, maxT: 40,
-  od: { from: 2, time: 4, fire: 2, taken: 1.5, ghostFrontBelow: 0.5, ghostAt: 10 },
+  dt: 0.05, firstShot: 0.5, stagger: 0.12, suddenAt: 16, suddenEvery: 4, maxT: 40,
+  od: { from: 2, time: 4, fire: 2, taken: 1, ghostFrontBelow: 0.5, ghostAt: 10 },
 };
 // Bot ghosts: built by the league bots shopping round by round; a ghost with more wins shopped a little better.
 export const GHOST = { early: [[1, -2], [3, 0]], orePerWin: 0.5, oreBase: -1.5, names: ['Kestrel', 'Vela', 'Orin', 'Kessa', 'Tarn', 'Lyra', 'Corvo', 'Ismay', 'Rook', 'Sable', 'Juno', 'Pike', 'Hale', 'Nyx', 'Brann', 'Quill'] };

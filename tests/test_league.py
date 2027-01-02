@@ -53,6 +53,7 @@ def test_league_whole_run_to_the_end_screen(g):
         g.page.click('#lg-fight'); wait_view(g, 'fight')
         g.js('window.__dlLeague.skip()'); wait_view(g, 'result')
         assert g.page.inner_text('.lg-why').split(' ')[0] in ('Won', 'Lost', 'Draw')
+        assert g.page.locator('.lg-facts').count() == 1, 'ship counts and damage under the result line'
         g.key('Enter')
         if g.js('window.__dlLeague.view()') == 'end': break
         wait_view(g, 'dock')
@@ -83,7 +84,7 @@ def test_league_overdrive_fight_replays_the_same(g):
     assert g.page.is_enabled('#lg-od')
     g.key(' ')
     st = g.js('window.__dlLeague.fightState()')
-    assert st['od']['used'] and st['od']['left'] > 0
+    assert st['od']['used'] and st['od']['left'] > 0 and st['od']['focus'] in [e['id'] for e in st['enemies']], 'Overdrive aims at an enemy ship'
     g.js('window.__dlLeague.skip()')
     st = g.js('window.__dlLeague.fightState()')
     assert st['phase'] in ('won', 'lost', 'draw')

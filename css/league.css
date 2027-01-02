@@ -47,6 +47,8 @@ body.touch #lg kbd { display: none; }
 .lg-card img { image-rendering: pixelated; max-width: 92%; height: 30px; object-fit: contain; pointer-events: none; }
 .lg-card.empty { color: #46557a; font-size: 11px; outline-style: dashed; background: rgba(8, 10, 20, .6); }
 .lg-card.front { outline-color: var(--gold); }
+.lg-line .lg-card.front:not(.empty)::after { content: 'FRONT'; position: absolute; top: -8px; right: 2px; padding: 0 3px; background: var(--gold); color: #1a1204; font: 700 9px var(--mono); letter-spacing: .08em; }
+.lg-linebox .lg-lbl::after { content: ''; display: inline-block; margin-left: 6px; border-left: 7px solid var(--gold); border-top: 4px solid transparent; border-bottom: 4px solid transparent; }
 .lg-card.empty.front { color: var(--gold); }
 .lg-card.sel { outline: 2px solid var(--cyan); background: rgba(31, 181, 201, .18); }
 .lg-card.gone { cursor: default; outline-style: dotted; background: transparent; }
@@ -91,7 +93,7 @@ body.touch #lg kbd { display: none; }
 .lg-tip { pointer-events: none; } .lg-tip .lg-b { pointer-events: auto; }
 .lg-tip span { flex: 1; }
 .lg-tip .lg-b { min-height: 36px; font-size: 11px; }
-[data-view=dock] .lg-tip { bottom: auto; top: 50%; }
+[data-view=dock] .lg-tip { bottom: 60px; top: auto; }
 
 .lg-scouts { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; }
 .lg-scout { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px 18px; background: rgba(42, 18, 80, .45); outline: 1px solid #5a2ab0; }
@@ -141,6 +143,8 @@ body.touch #lg kbd { display: none; }
 /* result and end */
 .lg-result.won h2 { color: var(--gold); } .lg-result.lost h2 { color: var(--pink); } .lg-result.draw h2 { color: var(--dim); }
 .lg-why { font-size: 15px; color: var(--text); margin: 0; }
+.lg-facts { display: flex; gap: 14px; justify-content: center; color: var(--dim); font-size: 13px; } .lg-facts b { color: var(--text); font-family: var(--H); font-size: 16px; }
+.lg-rtip { margin: 0; padding: 6px 10px; background: rgba(60, 40, 10, .45); border-left: 2px solid var(--gold); color: #fff6b0; font-size: 13px; text-align: left; }
 .lg-result p, .lg-end p { margin: 0; }
 .lg-hist { display: flex; gap: 3px; justify-content: center; flex-wrap: wrap; }
 .lg-hist i { width: 14px; height: 14px; background: #2c3650; }
@@ -157,7 +161,7 @@ body.touch #lg kbd { display: none; }
   #lg { padding: 6px 6px 8px; gap: 5px; }
   .lg-top { gap: 6px; padding: 5px 7px; } .lg-top b { font-size: 17px; } .lg-ore b { font-size: 20px; }
   .lg-card { min-height: 78px; padding: 13px 1px 15px; } .lg-card img { height: 24px; }
-  .lg-name { font-size: 9px; } .lg-atk, .lg-hull { font-size: 11px; min-width: 17px; }
+  .lg-name { font-size: 10px; } .lg-atk, .lg-hull { font-size: 13px; min-width: 19px; } .lg-cost { font-size: 12px; } .lg-stack { font-size: 11px; }
   .lg-sp { font-size: 9px; } .lg-dock .lg-sp { left: 14px; right: 0; top: 11px; }
   .lg-sys b { font-size: 10px; } .lg-sys small { display: none; }
   .lg-acts .lg-b { font-size: 13px; padding: 4px; }
