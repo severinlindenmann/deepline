@@ -60,7 +60,7 @@ function hud(force) {
   // PER-322: the Merge button says what it makes (the chosen Mk II branch, a Mk III, or its evolution); the three branch buttons beside it
   const to = last ? S.sim.evo[last.to] || last.to : '', cost = last && last.crystal ? (shipOf(S.sim).alloy ? `, ${shipOf(S.sim).mk3 || SMELTER.mk3} alloy` : ', 1 crystal') : '';
   put('merge-what', last ? (last.to === 'fighter' ? '3 Swarmlings to Mk I' : `to ${MARK[to] || to}${cost}`) : shipOf(S.sim).main === 'swarmling' ? 'need 3 Swarmlings' : 'need 2 alike', 'textContent');
-  const can = mergeOptions(S.sim, br).some(m => m.branch), key = br + (can ? '+' : '-');
+  const can = mergeOptions(S.sim, br).some(m => m.branch), key = br + (can ? '+' : '-') + innerWidth + 'x' + innerHeight; // PER-413: the bar is placed again after a resize or turn (it stayed at its first place, below a phone landscape screen)
   if ($('b-branch') && S.ui.branchKey !== key) {
     S.ui.branchKey = key; $('b-branch').innerHTML = branchPickHtml(br, can);
     const mb = $('b-merge').getBoundingClientRect(), ab = $('actions').getBoundingClientRect(), z = parseFloat(getComputedStyle(document.body).zoom) || 1; // float above the Merge button (the bar clips what is outside it)
