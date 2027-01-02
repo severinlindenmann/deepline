@@ -59,7 +59,7 @@ export function systemsRow(run, sel) {
 
 // the dock: line (front on the right, where the enemy is), systems, offers, actions, one info line
 export function dockHtml(run, ui) {
-  const n = slotCount(run.round), sel = ui.sel || {}, tip = ui.tip || {}, ls = lineStats(fleetOf(run));
+  const n = slotCount(run.round, run.mother), sel = ui.sel || {}, tip = ui.tip || {}, ls = lineStats(fleetOf(run));
   const idx = (i) => run.line.slice(0, i).filter(Boolean).length; // compact fight index of slot i
   const line = Array.from({ length: n }, (_, i) => n - 1 - i).map(i => {
     const s = run.line[i], hint = (sel.dock != null && (canBuy(run, sel.dock, i) || (s && run.ore + sellPrice(s) >= LEAGUE.shipCost))) || (sel.line != null && sel.line !== i) || tip.target === `line-${i}`;

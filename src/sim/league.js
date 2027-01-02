@@ -9,7 +9,7 @@ const at = (table, round) => table.reduce((v, [from, x]) => round >= from ? x : 
 
 export const tierOpen = (round) => at(LEAGUE.tiers, round);
 export const offerCount = (round) => at(LEAGUE.offers, round);
-export const slotCount = (round) => round >= LEAGUE.slots7From ? LEAGUE.slots + 1 : LEAGUE.slots;
+export const slotCount = (round, mother) => (round >= LEAGUE.slots7From ? LEAGUE.slots + 1 : LEAGUE.slots) + ((LMOTHERS[mother] || {}).slots || 0);
 export const shipsIn = (run) => run.line.filter(Boolean);
 export const sellPrice = (ship) => LEAGUE.sellBack[ship.mk] || 1;
 export const leagueName = (wins) => LEAGUES.reduce((v, [w, n]) => wins >= w ? n : v, LEAGUES[0][1]);
@@ -44,7 +44,7 @@ function rollDock(run) {
 
 export function openRound(run) {
   run.round++; run.rolls = 0; run.phase = 'dock'; run.last = null;
-  const n = slotCount(run.round); while (run.line.length < n) run.line.push(null);
+  const n = slotCount(run.round, run.mother); while (run.line.length < n) run.line.push(null);
   run.ore = oreFor(run); run.bonus = 0;
   run.freeRolls = sys(run, 'broker') ? 1 : 0;
   if (run.frozen && run.dock.length) { run.frozen = false; const keep = run.dock.filter(Boolean); const want = offerCount(run.round); rollDock(run); run.dock = [...keep, ...run.dock].slice(0, Math.max(want, keep.length)); }

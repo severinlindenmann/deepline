@@ -22,11 +22,11 @@ export const LSHIPS = {
   miner: { name: 'Miner', tier: 1, atk: 1, hull: 30, rate: 2.0, sp: 'ore', role: 'back', sprite: 'miner', mk3: 'Deep Rig' },
   lancer: { name: 'Lancer', tier: 2, atk: 3, hull: 24, rate: 1.88, sp: 'pierce', role: 'mid', sprite: 'lancer', mk3: 'Arc Lancer' },
   mender: { name: 'Mender', tier: 2, atk: 1, hull: 40, rate: 1.88, sp: 'repair', role: 'back', sprite: 'mender', mk3: 'Lifeline' },
-  longbow: { name: 'Longbow', tier: 2, atk: 5, hull: 22, rate: 2.25, sp: 'snipe', role: 'back', sprite: 'longbow', mk3: 'Farshot' },
+  longbow: { name: 'Longbow', tier: 2, atk: 6, hull: 22, rate: 2.25, sp: 'snipe', role: 'back', sprite: 'longbow', mk3: 'Farshot' },
   warden: { name: 'Warden', tier: 2, atk: 2, hull: 48, rate: 2.0, sp: 'taunt', role: 'front', sprite: 'warden', mk3: 'Aegis' },
   flare: { name: 'Flare', tier: 2, atk: 2, hull: 28, rate: 1.75, sp: 'rally', role: 'mid', sprite: 'flare', mk3: 'Beacon' },
   anvil: { name: 'Anvil', tier: 3, atk: 7, hull: 54, rate: 3.7, sp: 'heavy', role: 'front', sprite: 'anvil', mk3: 'Forge Hammer' },
-  raillancer: { name: 'Rail Lancer', tier: 3, atk: 5, hull: 36, rate: 2.12, sp: 'chain', role: 'mid', sprite: 'raillancer', mk3: 'Storm Rail' },
+  raillancer: { name: 'Rail Lancer', tier: 3, atk: 4, hull: 34, rate: 2.12, sp: 'chain', role: 'mid', sprite: 'raillancer', mk3: 'Storm Rail' },
   matron: { name: 'Swarm Matron', tier: 3, atk: 2, hull: 60, rate: 2.0, sp: 'spawn', role: 'back', sprite: 'matron', mk3: 'Hive Queen' },
   minelayer: { name: 'Minelayer', tier: 3, atk: 3, hull: 42, rate: 2.0, sp: 'mines', role: 'back', sprite: 'minelayer', mk3: 'Field Maker' },
 };
@@ -48,12 +48,12 @@ export const SPECIALS = {
   spawn: 'Every 4 s it launches a swarmling to the front (3 per fight).',
   mines: 'Fight start: 8 damage to every enemy ship (16 Mk II, 24 Mk III).',
 };
-export const SP = { armour: 1, splitCount: 2, splitAtk: 1, splitHull: 10, pierceFrac: 0.5, repair: 12, rally: 1, chainJumps: 2, chainFrac: 0.5, spawnEvery: 4, spawnMax: 3, mines: 8, ore: 1 };
+export const SP = { armour: 1, splitCount: 2, splitAtk: 1, splitHull: 10, pierceFrac: 0.5, repair: 12, rally: 1, chainJumps: 2, chainFrac: 0.4, spawnEvery: 4, spawnMax: 3, mines: 8, ore: 1 };
 // Motherships: one rule for the whole run.
 export const LMOTHERS = {
   prospector: { name: 'Prospector', text: '+1 ore every round', sprite: 'mother', ore: 1 },
-  carrier: { name: 'Carrier', text: 'The first ship you lose in each fight comes back as a Mk I with half hull', sprite: 'mother_carrier', revive: 0.5 },
-  bulwark: { name: 'Bulwark', text: 'Your front ship has +35 % hull', sprite: 'mother_bulwark', frontHull: 0.35 },
+  carrier: { name: 'Carrier', text: 'One more slot in your line: 7 ships (8 from round 10)', sprite: 'mother_carrier', slots: 1 },
+  bulwark: { name: 'Bulwark', text: 'Your front ship has +50 % hull', sprite: 'mother_bulwark', frontHull: 0.5 },
 };
 export const LMOTHER_KEYS = Object.keys(LMOTHERS);
 // Systems: rule benders, 5 slots. kind = the ship they help (bots and the dock use it); eco systems change ore.

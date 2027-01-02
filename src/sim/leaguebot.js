@@ -56,7 +56,7 @@ export function botShop(run, styleKey = 'smart', rng = makeRng(mix(run.seed, run
       else {
         const weak = run.line.reduce((w, s, j) => (s && (w < 0 || shipValue(s, style, run.systems) < shipValue(run.line[w], style, run.systems)) ? j : w), -1);
         const wv = weak >= 0 ? shipValue(run.line[weak], style, run.systems) : 99;
-        if (wv + 3 < val && (!best || val - wv > best.sc)) best = { i, slot: weak, sc: val - wv, replace: true };
+        if (wv + 1.5 < val && (!best || val - wv > best.sc)) best = { i, slot: weak, sc: val - wv, replace: true };
       }
     });
     const sysWorth = run.sysOffer && run.systems.length < LEAGUE.sysSlots && run.ore >= LEAGUE.sysCost && sysValue(run.sysOffer, style, run) >= 6;
