@@ -72,7 +72,7 @@ function meetGhost() {
 }
 function enter() {
   if (S.run.phase === 'map') {
-    if (Q.get('play') === '1' && Q.get('map') !== '1' && S.run.jump === 0) chooseNode(S.run, ['quiet', 'rich', 'nest'].map(t => availableNodes(S.run).find(n => n.trait === t && n.type === 'fight')).find(Boolean).id);
+    if (Q.get('play') === '1' && Q.get('map') !== '1' && S.run.jump === 0) chooseNode(S.run, (['quiet', 'rich', 'nest'].map(t => availableNodes(S.run).find(n => n.trait === t && n.type === 'fight')).find(Boolean) || availableNodes(S.run).find(n => n.type === 'fight') || availableNodes(S.run)[0]).id); // PER-413: a seed with no quiet, rich or nest first sector took any fight
     else { renderMap(); setMode('map'); mapToNow(); return; } // PER-357: scroll now, not a frame later (a late frame left the boss column outside the strip)
   }
   if (S.run.phase === 'event') { A.renderEvent(); setMode('event'); return; }
