@@ -80,3 +80,7 @@ body[data-lean][data-mode="leanhangar"] #ovbtns, body[data-lean][data-mode="lean
 }
 body[data-lean] #b-branch .br.on { outline: 2px solid var(--gold); outline-offset: -2px; background: #2b2350; }
 body[data-lean] #b-branch .br:not(.on) { opacity: .6; }
+/* round 2 of the helper playtests */
+body[data-lean][data-mode="leanhangar"] #sound-top, body[data-lean][data-mode="leanend"] #sound-top { display: none !important; }
+.lh-cards .card.rare { outline-color: #5ef0f0; } .lh-cards .card.legendary { outline-color: var(--gold); box-shadow: inset 0 0 22px rgba(255,216,74,.18); }
+.lean-hg .end-fleet .ef-row { margin-bottom: 14px; }

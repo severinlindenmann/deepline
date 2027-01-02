@@ -2,6 +2,7 @@
 // hangar ship picture. Drawing only; reads run data, never changes it. Colours come from the one palette.
 import { K } from '../render/palette.js';
 import { spriteDataUrl } from '../render/sprites.js';
+import { CARDS } from '../sim/data.js';
 
 const RAMPS = {
   convoy: [K.pl1, K.gold1, K.gold2, K.ore3], rich: [K.ash0, K.ore0, K.ore1, K.ore3], quiet: [K.pl1, K.pl3, K.pl4, K.pl6], nest: [K.hive2, K.hive5, K.hive7, K.hive9],
@@ -73,8 +74,10 @@ export function drawRoutes(mapEl) {
 // card art: the game's own ships on a slice of sky
 const ART = { fighter: ['fighter', 'fighter'], heavy: ['heavy'], elite: ['elite'], miner: ['miner', 'miner'], drone: ['drone', 'fighter'] };
 const CARD_ART = { twin: 'fighter', hull: 'heavy', miner: 'miner', cache: 'miner', chain: 'heavy', charge: 'elite', plate: 'heavy', salvage: 'drone', glass: 'fighter', iron: 'heavy', quick: 'elite', vein: 'miner' };
+// PER-418 round 2: a card without its own picture shows its family (players saw two Mk I on almost every card)
+const FAM_ART = { laser: ['lancer'], shield: ['bulwark'], swarm: ['swarmer', 'swarmling'], ore: ['miner', 'crate'], overdrive: ['elite'], auto: ['drone'] };
 export function cardArt(id) {
-  const ships = ART[CARD_ART[id] || 'fighter'];
+  const fam = (CARDS.find(c => c.id === id) || {}).fam, ships = CARD_ART[id] ? ART[CARD_ART[id]] : FAM_ART[fam] || ART.fighter;
   return `<span class="art">${ships.map(k => `<img src="${spriteDataUrl(k, 4)}" alt="">`).join('')}</span>`;
 }
 

@@ -133,6 +133,6 @@ function say(m, all) {
 }
 // Recall: the whole fleet flies home to the mothership (the miners flee a swarm by themselves)
 function leanRecall() { const mo = S.sim.units.find(u => u.kind === 'mother'); return mo ? A.act({ type: 'order', x: Math.round(mo.x + 40), y: Math.round(mo.y) }) : false; }
-const leanName = () => `Depth ${S.run.jump + 1} · ${S.sim.level.name}${best() ? ' · best ' + best() : ''}`;
+const leanName = () => `Depth ${S.run.jump + (S.ui && S.ui.banner && S.run.phase !== 'lost' ? 0 : 1)} · ${S.sim.level.name}${best() ? ' · best ' + best() : ''}`;
 const leanInfo = () => S.run && S.run.lean ? { depth: S.run.jump + 1, phase: S.run.phase, best: best(), boss: !!S.sim && !!S.sim.level.boss, tut: [...S.leanTut], fleet: { ...S.run.fleet }, cards: [...S.run.cards], score: S.run.score || 0, offer: [...(S.run.offer || [])] } : null;
 Object.assign(A, { leanPick: pick, leanBoot, leanStart, leanAgain, leanEnter, leanDuelEnd, leanHud, leanRecall, leanName, leanInfo, leanClassic });
