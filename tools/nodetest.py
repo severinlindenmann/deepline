@@ -6,6 +6,8 @@ node = shutil.which('node')
 if not node:
     import nodejs_wheel.executable as ex
     node = os.path.join(os.path.dirname(ex.__file__), 'bin', 'node')
+if sys.argv[1:2] == ['--run']:  # run one node script with its arguments (tools/league_balance.sh, PER-417)
+    sys.exit(subprocess.call([node, *sys.argv[2:]], cwd=str(ROOT)))
 flt = sys.argv[1] if len(sys.argv) > 1 else ''
 files = [f for f in sorted((ROOT / 'tests' / 'node').glob('*.mjs')) if flt in f.name]
 

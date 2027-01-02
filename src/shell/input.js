@@ -83,10 +83,11 @@ addEventListener('keydown', (e) => {
   if (is('music', k)) { A.musicToggle(); return; }
   if (is('mstyle', k)) { sfx.unlock(); A.toast('Music style: ' + sfx.nextMusicStyle()); A.syncSound(); return; }
   if (is('sstyle', k)) { sfx.unlock(); A.toast('Sound style: ' + sfx.nextSfxStyle()); A.syncSound(); return; }
+  if (S.mode === 'league') { A.leagueKey(e, k); return; } // PER-417: Ghost League has its own keys
   if (k === '`' || (e.shiftKey && k === 'd')) { A.devToggle(); return; }
   if (S.mode === 'title' && is('launch', k)) { e.preventDefault(); A.start(false); return; }
   if (S.mode === 'title') { // PER-366: every title button has a key; a hidden one (no save, no relay) does nothing
-    const id = [['quick', 'quick'], ['daily', 'daily'], ['cont', 'continue'], ['vsgo', 'vs-go'], ['pfile', 'pf-open'], ['hall', 'hall-open']].find(([key]) => is(key, k));
+    const id = [['league', 'league-go'], ['quick', 'quick'], ['daily', 'daily'], ['cont', 'continue'], ['vsgo', 'vs-go'], ['pfile', 'pf-open'], ['hall', 'hall-open']].find(([key]) => is(key, k));
     if (id) { const b = $(id[1]); if (b && !b.hidden && b.offsetWidth) { e.preventDefault(); b.click(); } return; }
   }
   if (is('back', k) && ['hall', 'pilotfile'].includes(S.mode)) { const b = $(S.mode === 'hall' ? 'hall-back' : 'pf-back'); if (b) b.click(); return; }

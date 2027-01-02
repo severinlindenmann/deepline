@@ -19,6 +19,7 @@
 <link rel="stylesheet" href="css/modules.css">
 <link rel="stylesheet" href="css/polish.css">
 <link rel="stylesheet" href="css/shop.css">
+<link rel="stylesheet" href="css/league.css">
 </head>
 <body data-mode="title">
 <div id="stage"><canvas id="screen"></canvas></div>
@@ -83,7 +84,7 @@
       <div class="st"><svg viewBox="0 0 16 16" width="28" height="28" shape-rendering="crispEdges" aria-hidden="true"><path d="M1 3h5v2h2v2H6v2h2v2H6v2H1V3z" fill="currentColor" opacity=".55"/><path d="M8 5h5v2h2v2h-2v2H8V5z" fill="currentColor"/></svg><b>Build and merge</b><span>Mine ore, build fighters, merge two into one stronger ship.</span></div>
       <div class="st"><svg viewBox="0 0 16 16" width="28" height="28" shape-rendering="crispEdges" aria-hidden="true"><path d="M3 1h2v2h2v2h2v2h2v2H8v2h2v2H8v-2H6v-2H4V9H3z" fill="currentColor"/><rect x="11" y="2" width="3" height="1" fill="currentColor" opacity=".6"/><rect x="13" y="4" width="1" height="2" fill="currentColor" opacity=".6"/></svg><b>Send the fleet</b><span>Click to attack. Break the spines, then the core.</span></div>
     </div>
-    <div class="cta"><button class="go" id="start">Launch <kbd data-kbd="launch"></kbd></button> <button class="go alt" id="quick">Quick run · 3 sectors <kbd data-kbd="quick"></kbd></button> <button class="go alt" id="daily">Daily run <kbd data-kbd="daily"></kbd></button> <button class="go alt" id="continue" hidden>Continue run</button> <button class="go alt" id="vs-go" hidden>Live duel <kbd data-kbd="vsgo"></kbd></button></div>
+    <div class="cta"><button class="go" id="league-go">Ghost League <small class="lg-newtag">new</small> <kbd data-kbd="league">G</kbd></button> <button class="go alt" id="start">Launch <kbd data-kbd="launch"></kbd></button> <button class="go alt" id="quick">Quick run · 3 sectors <kbd data-kbd="quick"></kbd></button> <button class="go alt" id="daily">Daily run <kbd data-kbd="daily"></kbd></button> <button class="go alt" id="continue" hidden>Continue run</button> <button class="go alt" id="vs-go" hidden>Live duel <kbd data-kbd="vsgo"></kbd></button></div>
     <div class="note" id="run-len" style="text-align:center;color:var(--dust);font-size:14px;margin-top:8px">Full run: about 15 to 20 minutes. Quick run: 3 sectors, about 6 minutes.</div>
     <div class="pilot" id="pilot"><div class="row"><span>Pilot rank <b class="rk" id="pilot-rank">Cadet</b></span><span id="pilot-xp"></span></div><div class="bar"><i id="pilot-bar"></i></div><small id="pilot-next"></small></div>
     <button id="pf-open">Pilot file: ranks, lab, codex</button>
@@ -94,6 +95,7 @@
     <div id="ver"></div>
   </div>
 </div>
+<div class="screen" data-screen="league" hidden><div id="lg"></div></div>
 <div class="screen" data-screen="ships" hidden>
   <div class="panel card-main wide ships">
     <div class="sub" id="ms-sub">New run</div>
