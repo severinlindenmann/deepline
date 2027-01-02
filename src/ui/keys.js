@@ -40,6 +40,7 @@ export const KEYS = [
   ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({ id: 'ms' + n, key: String(n), scope: 'ships', group: 'Menu', text: 'Choose mothership ' + n, help: n === 1 })),
   { id: 'again', key: 'enter', scope: 'end', group: 'Menu', text: 'New run' },
   // PER-366 / PER-391: every button on the menus has a key
+  { id: 'league', key: 'g', scope: 'title', group: 'Menu', text: 'Ghost League (new mode, PER-417)' },
   { id: 'quick', key: 'q', scope: 'title', group: 'Menu', text: 'Quick run (3 sectors)' },
   { id: 'daily', key: 'd', scope: 'title', group: 'Menu', text: 'Daily run' },
   { id: 'cont', key: 'c', scope: 'title', group: 'Menu', text: 'Continue the saved run' },
