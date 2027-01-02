@@ -56,7 +56,7 @@ export function botShop(run, styleKey = 'smart', rng = makeRng(mix(run.seed, run
       else {
         const weak = run.line.reduce((w, s, j) => (s && (w < 0 || shipValue(s, style, run.systems) < shipValue(run.line[w], style, run.systems)) ? j : w), -1);
         const wv = weak >= 0 ? shipValue(run.line[weak], style, run.systems) : 99;
-        if (wv + 3 < val && (!best || val - wv > best.sc)) best = { i, slot: weak, sc: val - wv, replace: true };
+        if (wv + 1.5 < val && (!best || val - wv > best.sc)) best = { i, slot: weak, sc: val - wv, replace: true };
       }
     });
     const sysWorth = run.sysOffer && run.systems.length < LEAGUE.sysSlots && run.ore >= LEAGUE.sysCost && sysValue(run.sysOffer, style, run) >= 6;
@@ -78,7 +78,7 @@ export function botGhost(round, wins, seed) {
   const g = newRun(mix(seed, round, wins, 78), mother);
   let extra = 0;
   for (let r = 1; r <= round; r++) {
-    extra += GHOST.oreBase + GHOST.orePerWin * wins * (r / Math.max(1, round));
+    extra += GHOST.oreBase + GHOST.early.reduce((v, [from, x]) => r >= from ? x : v, 0) + GHOST.orePerWin * wins * (r / Math.max(1, round)); // rookie fleets in the first rounds
     const add = Math.floor(extra); extra -= add; g.ore += add;
     botShop(g, style, makeRng(mix(seed, round, wins, r)));
     if (r < round) { g.wins = Math.min(wins, Math.round(wins * r / round)); openRound(g); }

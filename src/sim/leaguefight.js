@@ -48,8 +48,8 @@ export function createFight(fleetA, fleetB, seed = 1) {
     line.forEach((u, i) => { u.atk += add[i]; });
     if (has(fleet, 'brood')) for (let i = line.length - 1; i >= 0; i--) if (line[i].k === 'swarmer') line.splice(i, 0, unit(f, s, null, fleet, { mk: line[i].mk }));
     line.forEach((u, i) => { u.cd = LFIGHT.firstShot + i * LFIGHT.stagger; });
-    const od = (sysOf(fleet).find(x => x.od && x.od.time) || {}).od, cool = sysOf(fleet).some(x => x.od && x.od.taken);
-    f.sides.push({ line, lost: 0, revived: false, od: { used: false, left: 0, at: -1, time: od ? od.time : LFIGHT.od.time, taken: cool ? 1 : LFIGHT.od.taken }, echo: has(fleet, 'echo'), chain: has(fleet, 'chainlink'), medbay: (sysOf(fleet).find(x => x.medbay) || {}).medbay || 1, carrier: !!(LMOTHERS[fleet.mother] || {}).revive, fleet, start: line.length });
+    const od = (sysOf(fleet).find(x => x.od && x.od.recharge) || {}).od, cool = (sysOf(fleet).find(x => x.od && x.od.taken) || {}).od;
+    f.sides.push({ line, lost: 0, revived: false, od: { used: false, uses: 0, next: LFIGHT.od.from, readyAt: LFIGHT.od.from, left: 0, at: -1, time: LFIGHT.od.time, recharge: od ? od.recharge : LFIGHT.od.recharge, taken: cool ? cool.taken : LFIGHT.od.taken, focus: 0 }, echo: has(fleet, 'echo'), chain: has(fleet, 'chainlink'), medbay: (sysOf(fleet).find(x => x.medbay) || {}).medbay || 1, carrier: !!(LMOTHERS[fleet.mother] || {}).revive, fleet, start: line.length });
   }
   // mines go off before the first shot
   for (let s = 0; s < 2; s++) for (const u of [...f.sides[s].line]) if (u.sp === 'mines') for (const e of [...f.sides[1 - s].line]) hit(f, e, SP.mines * u.mk, u, 'mine');
@@ -60,8 +60,9 @@ export function createFight(fleetA, fleetB, seed = 1) {
 const sudden = (f) => f.t < LFIGHT.suddenAt ? 1 : 2 ** (1 + Math.floor((f.t - LFIGHT.suddenAt) / LFIGHT.suddenEvery));
 const ev = (f, e) => { e.t = +f.t.toFixed(2); f.events.push(e); };
 
-function target(enemy, snipe) {
+function target(enemy, snipe, focus) {
   const L = enemy.line; if (!L.length) return null;
+  if (focus) { const u = L.find(x => x.id === focus); if (u) return u; } // Overdrive focus beats taunt and snipe
   if (snipe) return L[L.length - 1];
   return L.find(u => u.sp === 'taunt') || L[0];
 }
@@ -82,12 +83,12 @@ function kill(f, u, src, depth) {
   side.line.splice(i, 1); side.lost++;
   ev(f, { type: 'die', id: u.id, side: u.side, k: u.k, mini: u.mini });
   if (u.sp === 'splits') { const kids = Array.from({ length: SP.splitCount }, () => unit(f, u.side, null, side.fleet, { mk: u.mk })); side.line.splice(i, 0, ...kids); for (const k of kids) ev(f, { type: 'spawn', id: k.id, side: u.side, from: u.id }); }
-  if (side.carrier && !side.revived && !u.mini) { side.revived = true; const b = unit(f, u.side, { k: u.k, mk: 1, n: 0 }, side.fleet); b.cd = 1; side.line.push(b); ev(f, { type: 'revive', id: b.id, side: u.side, from: u.id }); }
+  if (side.carrier && !side.revived && !u.mini) { side.revived = true; const b = unit(f, u.side, { k: u.k, mk: 1, n: 0 }, side.fleet); b.hp = Math.max(1, Math.round(b.maxhp * (LMOTHERS[side.fleet.mother].revive || 1))); b.cd = 1; side.line.push(b); ev(f, { type: 'revive', id: b.id, side: u.side, from: u.id }); }
   if (side.echo && !u.mini && depth < 3) { const e = target(f.sides[1 - u.side], u.sp === 'snipe'); if (e) { ev(f, { type: 'shot', id: u.id, side: u.side, to: e.id, echo: true }); hit(f, e, u.atk * sudden(f), null, 'echo', depth + 1); } }
 }
 
 function fire(f, u) {
-  const me = f.sides[u.side], foe = f.sides[1 - u.side], t = target(foe, u.sp === 'snipe');
+  const me = f.sides[u.side], foe = f.sides[1 - u.side], t = target(foe, u.sp === 'snipe', me.od.left > 0 ? me.od.focus : 0);
   if (!t) return;
   const dmg = u.atk * sudden(f);
   ev(f, { type: 'shot', id: u.id, side: u.side, to: t.id, sp: u.sp });
@@ -101,21 +102,27 @@ function fire(f, u) {
   }
 }
 
-// The one live choice: Overdrive, once per fight. Your ships fire twice as fast for 4 s, but take 50 % more damage meanwhile.
+// The live choice: Overdrive on an enemy ship you pick. For 3 s every ship of yours fires twice as fast at that ship
+// (past taunt, snipers too); pierce and chain still jump on. It recharges, so a fight has a few of these choices.
 export function command(f, cmd) {
   if (f.phase !== 'play' || !cmd || cmd.type !== 'od') return false;
-  const side = f.sides[cmd.side || 0];
-  if (side.od.used || f.t < LFIGHT.od.from) return false;
-  side.od.used = true; side.od.left = side.od.time; side.od.at = f.tick;
-  f.log.push({ tick: f.tick, side: cmd.side || 0, type: 'od' });
-  ev(f, { type: 'od', side: cmd.side || 0 });
+  const sd = cmd.side || 0, side = f.sides[sd], foe = f.sides[1 - sd];
+  if (!canOverdrive(f, sd)) return false;
+  const focus = foe.line.some(u => u.id === cmd.target) ? cmd.target : (foe.line[0] || {}).id || 0;
+  side.od.used = true; side.od.uses++; side.od.left = side.od.time; side.od.at = f.tick; side.od.focus = focus; side.od.next = f.t + side.od.recharge;
+  f.log.push({ tick: f.tick, side: sd, type: 'od', target: focus });
+  ev(f, { type: 'od', side: sd, target: focus });
   return true;
 }
-export const canOverdrive = (f, side = 0) => f.phase === 'play' && !f.sides[side].od.used && f.t >= LFIGHT.od.from;
+// Overdrive recharges (Severin persona: one tap per fight left too much watching): ready again some seconds after each use.
+export const canOverdrive = (f, side = 0) => f.phase === 'play' && f.sides[side].od.left <= 0 && f.t >= f.sides[side].od.next;
 // The ghost (and a bot or Skip) fires Overdrive by a fixed rule: when its front ship drops under half hull, or at 9 s.
+// The rule (ghost, bots, Skip): when its front drops under half hull, or a few seconds after it is ready, on the enemy ship that hits hardest.
 export function autoOverdrive(f, side) {
   const s = f.sides[side], fr = s.line[0];
-  if (canOverdrive(f, side) && ((fr && fr.hp < fr.maxhp * LFIGHT.od.ghostFrontBelow) || f.t >= LFIGHT.od.ghostAt)) command(f, { type: 'od', side });
+  if (!canOverdrive(f, side) || !((fr && fr.hp < fr.maxhp * LFIGHT.od.ghostFrontBelow) || f.t >= s.od.next + LFIGHT.od.ghostWait)) return;
+  const foe = f.sides[1 - side].line, best = foe.reduce((a, u) => (!a || u.atk / u.rate > a.atk / a.rate ? u : a), null);
+  command(f, { type: 'od', side, target: best ? best.id : 0 });
 }
 
 function checkEnd(f) {
@@ -150,14 +157,21 @@ export function step(f, auto = [false, true]) {
 }
 
 // Whole fight at once (bots, balance, Skip): odTick = the tick the player fired Overdrive (-1 = never, 'auto' = by the rule).
-export function runFight(fleetA, fleetB, seed = 1, odTick = 'auto') {
-  const f = createFight(fleetA, fleetB, seed);
+// odTick: 'auto' (the rule), -1 (never), a tick number (with odTarget), or the fight's own log of taps [{ tick, target }].
+export function runFight(fleetA, fleetB, seed = 1, odTick = 'auto', odTarget = 0) {
+  const f = createFight(fleetA, fleetB, seed), plan = Array.isArray(odTick) ? odTick : typeof odTick === 'number' ? [{ tick: odTick, target: odTarget }] : [];
   while (f.phase === 'play') {
-    if (typeof odTick === 'number' && f.tick === odTick) command(f, { type: 'od', side: 0 });
+    for (const o of plan) if (o.tick === f.tick) command(f, { type: 'od', side: 0, target: o.target });
     step(f, [odTick === 'auto', true]);
     f.events.length = 0;
   }
   return f;
+}
+
+// What each ship of a fleet brings into the fight (position bonuses, rally, mothership included), by compact line index.
+export function lineStats(fleet) {
+  const f = createFight(fleet, { mother: 'prospector', line: [], systems: [] }, 1);
+  return f.all.filter(u => u.side === 0 && !u.mini).map(u => ({ atk: u.atk, hull: u.maxhp }));
 }
 
 // One line on the result screen: why this fight went the way it did.
@@ -167,6 +181,32 @@ export function whyLine(f) {
   if (f.phase === 'won') return me ? `Won in ${t} s: your ${me.name} did the most damage (${me.dealt}${me.kills ? `, ${me.kills} kill${me.kills > 1 ? 's' : ''}` : ''}).` : `Won in ${t} s.`;
   if (f.phase === 'lost') return them ? `Lost in ${t} s: their ${them.name} did ${them.dealt} damage${them.sp ? ` (${them.sp})` : ''}. ${f.sides[1].line.length} of their ships were left.` : `Lost in ${t} s.`;
   return `Draw after ${t} s: both lines ran out at the same time. No heart lost.`;
+}
+
+// Under the result line: ship counts, damage dealt, and one tip that says what to change (from the ship that beat you).
+const TIPS = {
+  snipe: 'Their snipers shot your back ship: give your last ship more hull (Rear Guns) or bring a Longbow of your own.',
+  splits: 'Their Swarmers split into more ships: Lancers (pierce) and Rail Lancers (chain) hit several at once.',
+  armour: 'Their armour ate your small shots: big single hits (Anvil, Longbow, Mk II ships) beat armour.',
+  taunt: 'Their Warden made you shoot it first: Longbows aim past it at the back.',
+  heavy: 'Their Anvil hits hard but slowly: a tough front ship with armour (Bulwark) soaks its shots.',
+  pierce: 'Their Lancers hit two ships at once: fewer, tougher ships do better.',
+  chain: 'Their Rail Lancer jumps along your line: fewer, tougher ships do better.',
+  repair: 'Their Mender kept repairing the front: hit harder, or snipe the Mender at the back.',
+  spawn: 'Their Matron kept launching swarmlings: pierce and chain clear small ships fast.',
+  mines: 'Their mines hit every ship at the start: fewer, tougher ships lose less to mines.',
+  rally: 'Their Flare made its neighbours hit harder: snipe it with a Longbow.',
+};
+export function fightFacts(f) {
+  const dealt = (s) => f.all.filter(u => u.side === s).reduce((a, u) => a + u.dealt, 0);
+  const start = [f.sides[0].start, f.sides[1].start], facts = { ships: start, dealt: [dealt(0), dealt(1)], tip: '' };
+  if (f.phase === 'lost') {
+    const them = f.all.filter(u => u.side === 1 && !u.mini).reduce((a, b) => (!a || b.dealt > a.dealt ? b : a), null);
+    if (start[0] < start[1]) facts.tip = `They had more ships (${start[1]} against your ${start[0]}): fill every slot, an empty slot is wasted.`;
+    else if (them && TIPS[them.sp]) facts.tip = TIPS[them.sp];
+    else facts.tip = 'Merge copies into a Mk II: it has double attack and hull.';
+  } else if (f.phase === 'won') facts.tip = 'Next: merge your best ship, or add a system that fits your line.';
+  return facts;
 }
 
 export function hash(f) {

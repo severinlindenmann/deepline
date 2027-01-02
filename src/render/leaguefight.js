@@ -89,13 +89,30 @@ export function makeLeagueView(cv) {
         if (side.od.left > 0) { g.fillStyle = s ? K.violet3 : K.fire3; g.globalAlpha = 0.35 + 0.25 * Math.sin(wall * 18); g.beginPath(); g.arc(p.x, p.y, Math.max(fr.w, fr.h) / 2, 0, 6.283); g.fill(); g.globalAlpha = 1; }
       });
     }
+    // Overdrive: brackets on every enemy ship while it is ready (tap one to aim), a reticle on the focused ship while it runs
+    const me = f.sides[0].od, ready = me.left <= 0 && f.t >= me.next && f.phase === 'play';
+    for (const u of f.sides[1].line) {
+      const p = pos.get(u.id); if (!p) continue;
+      const focus = me.left > 0 && me.focus === u.id;
+      if (!ready && !focus) continue;
+      const r = focus ? 9 + Math.sin(wall * 12) : 8, c = focus ? K.alert : K.gold2;
+      g.strokeStyle = c; g.globalAlpha = focus ? 1 : 0.45 + 0.35 * Math.sin(wall * 4); g.lineWidth = 1;
+      for (const [sx2, sy2] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { g.beginPath(); g.moveTo(p.x + sx2 * r, p.y + sy2 * (r - 3)); g.lineTo(p.x + sx2 * r, p.y + sy2 * r); g.lineTo(p.x + sx2 * (r - 3), p.y + sy2 * r); g.stroke(); }
+      g.globalAlpha = 1;
+    }
     for (const r of fx.rings) { const p = pos.get(r.id); if (!p) continue; g.strokeStyle = r.c; g.globalAlpha = 1 - r.age / 0.6; g.beginPath(); g.arc(p.x, p.y, 6 + r.age * 20, 0, 6.283); g.stroke(); g.globalAlpha = 1; }
     for (const b of fx.blasts) { const fr = blast(b.cls, b.ramp, Math.min(BLAST_FRAMES - 1, Math.floor(b.age / b.life * BLAST_FRAMES))); blit(g, fr, Math.round(b.x - fr.w / 2), Math.round(b.y - fr.h / 2)); }
     for (const n of fx.nums) text(n.text, n.x, n.y - n.age * 14, n.c);
     g.setTransform(1, 0, 0, 1, 0, 0);
   }
+  // the enemy ship under a point of the canvas (canvas pixels), generous radius for thumbs
+  function pick(x, y, side = 1) {
+    let best = 0, bd = 1e9;
+    for (const [id, p] of pos) { if (p.dead) continue; const d = (p.x - x) ** 2 + (p.y - y) ** 2; if (d < bd) { bd = d; best = id; } }
+    void side; return bd <= 20 * 20 ? best : 0;
+  }
   function reset() { pos.clear(); fx.shots = []; fx.nums = []; fx.blasts = []; fx.rings = []; }
-  return { resize, draw, update, onEvent, reset, get tall() { return tall; } };
+  return { resize, draw, update, onEvent, reset, pick, get tall() { return tall; } };
 }
 // A small picture of a ship for the dock cards (data URL, cached): facing right for you, mirrored for a ghost.
 const cache = new Map();

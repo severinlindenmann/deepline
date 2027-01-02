@@ -23,6 +23,8 @@ ES modules do not load from `file://`. Click to send the fleet, `F` fighter, `B`
 ```
 uv run --with playwright python tools/dl.py serve          # http://127.0.0.1:8000 (ES modules do not load from file://)
 ```
+Ghost League (PER-417, the auto-battler mode next to the duel game): title button or key G, `?league=1`; dev: `?league=1&dev=1&lat=<round>` starts at a round with a bot-built line (never saved).
+
 URL switches: `?mode=full|quick|classic` (the map of a new run: full = 6 columns of 3 to 4 nodes and the boss, the default; quick = 3 sectors; classic = the old 3 columns of 2, the older tests use it), `?play=1` skip the title and take the safest first sector, `?map=1` (with play=1) stop at the galaxy map, `?seed=N`, `?bot=smart|passive|rush|idle|boost` let a bot play, `?speed=4`, `?hold=1` freeze real time (tests step by hand), `?dev=1` dev mode (also ` or Shift+D on the title), `?dev=1&at=s1|s2|s3|boss|map2|hangar|hangar3|won|lost&fleet=auto|none|strong` start right there. In a dev duel: K win, L lose, O +200 ore, U full Overdrive. N switches sound, J music.
 
 ## Test

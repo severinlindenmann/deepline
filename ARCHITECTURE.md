@@ -31,6 +31,7 @@ The player acts only through `command(state, cmd)`; seed + command log replays a
 | change keys or touch | `src/shell/input.js` (bindings in `src/ui/keys.js`) |
 | add a test hook | `window.__dl` in `src/main.js` |
 | live 1v1 | `src/sim/versus.js`, `src/ui/versus.js`, server in `publish/deepline` |
+| Ghost League mode (PER-417: dock, merges, systems, auto fight, ghosts) | numbers `src/sim/data/league.js`; rules `src/sim/league.js` (run, dock, save), fight `src/sim/leaguefight.js`, bots and bot ghosts `src/sim/leaguebot.js`; screens `src/ui/league.js`, wiring `src/shell/league.js`, fight drawing `src/render/leaguefight.js`, `css/league.css`; balance `sh tools/league_balance.sh 200`, persona play driver `tools/league_play.py` |
 | daily run, run history, Hall of fleets, share card | `src/sim/hall.js` (rules), `src/ui/hall.js` + `src/ui/share.js` (page, card text), `src/shell/hall.js` (wiring), board `api/daily` in `publish/deepline` |
 
 ## Styles (css/, PER-347)
