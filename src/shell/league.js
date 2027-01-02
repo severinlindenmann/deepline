@@ -7,7 +7,7 @@ import { newRun, leagueCmd, finishRound, fleetOf, ghostEntry, migrateLeague, pic
 import { createFight, step, command, canOverdrive, whyLine, runFight, hash } from '../sim/leaguefight.js';
 import { botGhost, botShop } from '../sim/leaguebot.js';
 import { LEAGUE, LFIGHT, LMOTHER_KEYS } from '../sim/data/league.js';
-import { dockHtml, pickHtml, motherHtml, resultHtml, endHtml, ICON } from '../ui/league.js';
+import { dockHtml, pickHtml, motherHtml, resultHtml, endHtml, scoutHtml, ICON } from '../ui/league.js';
 import { makeLeagueView } from '../render/leaguefight.js';
 
 const SAVE = 'deepline.league', META = 'deepline.league.meta', POOL = 'deepline.league.ghosts';
@@ -38,7 +38,7 @@ function show(view) { L.view = view; root().dataset.view = view; render(); }
 function render() {
   const el = root(); if (!el) return;
   if (L.view === 'start') el.innerHTML = motherHtml(meta().opened, meta().guide);
-  else if (L.view === 'dock') { el.innerHTML = dockHtml(L.run, { sel: L.sel, ghost: L.ghost, info: L.info, tip: L.tip }) + (L.run.pick ? pickHtml(L.run) : '') + tipHtml(); }
+  else if (L.view === 'dock') { el.innerHTML = dockHtml(L.run, { sel: L.sel, ghost: L.ghost, info: L.info, tip: L.tip }) + (L.run.pick ? pickHtml(L.run) : L.scout ? scoutHtml(L.ghost) : '') + tipHtml(); }
   else if (L.view === 'fight') el.innerHTML = fightHtml();
   else if (L.view === 'result') el.innerHTML = resultHtml(L.res, L.run);
   else if (L.view === 'end') el.innerHTML = endHtml(L.run, L.endInfo || {});
@@ -100,6 +100,8 @@ function dockTap(el) {
       return render();
     case 'lg-buysys': if (leagueCmd(run, { t: 'sys' })) { sfx.play('upgrade'); save(); } else nope(run.systems.length >= LEAGUE.sysSlots ? 'All 5 system slots are full: tap one and Remove it first.' : `A system costs ${LEAGUE.sysCost} ore.`); return render();
     case 'lg-fight': return fight();
+    case 'lg-ghostbox': L.scout = true; return render();
+    case 'lg-scoutclose': L.scout = false; return render();
     case 'lg-tipoff': { const m = meta(); m.guide = false; saveMeta(m); return render(); }
   }
 }
@@ -139,7 +141,7 @@ function onUp(e) {
 
 // ---------- the fight ----------
 function fight() {
-  const run = L.run;
+  const run = L.run; L.scout = false;
   if (!run.line.some(Boolean)) { nope('Your line is empty: buy at least one ship first.'); return render(); }
   keepGhost(run); save();
   L.f = createFight(fleetOf(run), L.ghost.fleet, mix(run.seed, run.round, 13)); L.acc = 0; L.endAt = 0; L.last = performance.now();
@@ -157,7 +159,7 @@ function drain(f, live) {
     if (!live) continue;
     if (e.type === 'shot' && f.t - shotT > 0.09) { shotT = f.t; sfx.play('shot'); }
     if (e.type === 'die') sfx.play(e.mini ? 'split' : 'explode');
-    if (e.type === 'od') sfx.play('overdrive');
+    if (e.type === 'od') { sfx.play('overdrive'); const n = $('lg-fnote'); if (n) n.textContent = e.side ? 'Their Overdrive is on: they fire twice as fast and take more damage for 4 s.' : 'Your Overdrive is on: twice the fire, but you take 50 % more damage.'; }
     if (e.type === 'spawn') sfx.play('spawn');
     if (e.type === 'die' && !e.mini) note(e);
   }
@@ -268,6 +270,7 @@ function onClick(e) {
   if (L.view === 'end') { if (el.id === 'lg-again') { L.view = 'start'; show('start'); } else if (el.id === 'lg-back') leagueBack(); }
 }
 function leagueKey(e, k) {
+  if (k === 'escape' && L.scout) { L.scout = false; return render(); }
   if (k === 'escape') { if (L.view === 'fight') return; if (L.sel && (L.sel.dock != null || L.sel.line != null || L.sel.sys != null)) { L.sel = {}; return render(); } return leagueBack(); }
   const click = (id) => { const b = $(id); if (b && !b.disabled) { e.preventDefault(); b.click(); } };
   if (L.view === 'start') { const n = [1, 2, 3].find(i => k === String(i)); if (n) click2(`[data-mother="${LMOTHER_KEYS[n - 1]}"]`); return; }

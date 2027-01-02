@@ -40,7 +40,14 @@ export function ghostBox(g) {
   if (!g) return '';
   const who = g.who === 'bot' ? 'Bot fleet' : g.who === 'you' ? 'Your own fleet from an earlier run' : 'Fleet of a player';
   const line = g.fleet.line.slice(0, 7).map(s => `<img src="${shipPic(s.k, 1, true)}" alt="">`).join('');
-  return `<div class="lg-ghost"><small>Next fight: ${esc(who)}, round ${g.round}, ${g.wins} win${g.wins === 1 ? '' : 's'}</small><b>${esc(g.name)}</b><span class="lg-gline">${line}</span></div>`;
+  return `<button class="lg-ghost" id="lg-ghostbox" title="See their line"><small>Next fight: ${esc(who)}, round ${g.round}, ${g.wins} win${g.wins === 1 ? '' : 's'} · tap to scout</small><b>${esc(g.name)}</b><span class="lg-gline">${line}</span></button>`;
+}
+// scouting: the ghost's whole line with the numbers it fights with, and its systems
+export function scoutHtml(g) {
+  const ls = lineStats(g.fleet);
+  const ships = g.fleet.line.map((s, i) => `<span class="lg-scout"><img src="${shipPic(s.k, 2, true)}" alt=""><b>${esc(shipName(s))}</b>${LSHIPS[s.k].sp ? `<em>${LSHIPS[s.k].sp}</em>` : ''}<span class="lg-atk">${ls[i] ? ls[i].atk : ''}</span><span class="lg-hull">${ls[i] ? ls[i].hull : ''}</span>${i === 0 ? '<small>front</small>' : ''}</span>`).join('');
+  const sys = (g.fleet.systems || []).map(k => `<li><b>${esc(LSYSTEMS[k].name)}</b> ${esc(LSYSTEMS[k].text)}</li>`).join('') || '<li>No systems</li>';
+  return `<div class="lg-modal" id="lg-scoutbox"><div class="lg-panel"><h3>${esc(g.name)}</h3><p>Their line, front first. Mothership: ${esc((LMOTHERS[g.fleet.mother] || LMOTHERS.prospector).name)}.</p><div class="lg-scouts">${ships}</div><ul class="lg-scoutsys">${sys}</ul><button class="lg-b" id="lg-scoutclose">Back to the dock</button></div></div>`;
 }
 export function systemsRow(run, sel) {
   const slots = Array.from({ length: LEAGUE.sysSlots }, (_, i) => {
