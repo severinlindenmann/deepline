@@ -23,11 +23,11 @@ export function newLeanRun(seed, rank = 1, mother = 'prospector', lab = null, ca
 export function leanLevel(run, node) {
   const L = sectorLevel(node, node.col, 0, !!run.cadet, false), over = Math.max(0, node.k - 4), O = LEAN.over;
   const E = LEAN.early, warm = node.col === 1 ? E.core1 : node.col >= 2 && !node.boss ? 1 + E.core * Math.max(0, (E.till - node.col) / (E.till - 2)) : 1; // early depths: a sector is a fight, not a walk over
-  L.coreHp = Math.round(L.coreHp * LEAN.coreMul * warm * (node.boss ? LEAN.bossCore : 1) * (1 + O.coreHp * over));
+  L.coreHp = Math.round(L.coreHp * LEAN.coreMul * warm * (node.boss ? LEAN.bossCore * (node.col === LEAN.bossEvery ? LEAN.early.boss1 : 1) : 1) * (1 + O.coreHp * over));
   L.hiveHp = +(L.hiveHp * (1 + O.hiveHp * over)).toFixed(2); L.hiveDmg = +(L.hiveDmg * (1 + O.hiveDmg * over)).toFixed(2);
-  L.hive = { ...L.hive, waveStart: L.hive.waveStart + Math.round(O.waveStart * over) };
+  L.hive = { ...L.hive, waveStart: L.hive.waveStart + Math.round(O.waveStart * over), ...(node.boss ? {} : { waveGrow: +(1 + (L.hive.waveGrow - 1) * LEAN.waveGrow).toFixed(3) }) }; // swarms grow slower than your income (round 3)
   if (node.col <= LEAN.early.depths) { L.hive = { ...L.hive, ...LEAN.early.hive }; L.spines = L.spines.slice(0, LEAN.early.spines); } // the first sector teaches: a small guard, no spines
-  L.start = { ...L.start, miners: LEAN.miners, crystal: 0, ...(node.col === 1 ? { ore: (L.start.ore || 0) + LEAN.early.ore1 } : {}) }; L.field = { ...L.field, crystals: 0 }; // no crystal: no Mk III
+  L.start = { ...L.start, miners: LEAN.miners, crystal: 0, ...(node.col === 1 ? { ore: (L.start.ore || 0) + LEAN.early.ore1, fighters: (L.start.fighters || 0) + LEAN.early.fighters1 } : {}) }; L.field = { ...L.field, crystals: 0 }; // no crystal: no Mk III
   delete L.convoy; delete L.wrecks; L.mortars = []; // no convoys, wrecks or mortars (a mortar wants Spear)
   L.k = node.k; L.subtitle = node.boss ? `Depth ${node.col} · the Brood Heart` : `Depth ${node.col}`;
   return L;

@@ -159,6 +159,7 @@ $('b-branch').onclick = (e) => {
   const k = b.dataset.branch, now = mergeOptions(S.sim, k).some(m => m.branch === k);
   if (now) act({ type: 'merge', branch: k });
   else if (act({ type: 'branch', branch: k }) || S.sim.player.branch === k) A.toast(`Next merges: ${BRANCHES[k].name}. ${BRANCHES[k].text}`);
+  if (now && S.run.lean) A.toast(`Merged into ${BRANCHES[k].name}`); // round 3: say which branch the tap picked
 };
 $('b-recall').onclick = () => { if (S.run && S.run.lean) A.leanRecall(); else act({ type: 'retreat' }); };
 $('b-od').onclick = () => act(S.run && S.run.lean ? { type: 'overdrive', mode: 'burst' } : { type: 'overdrive', ask: true });

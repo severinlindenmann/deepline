@@ -78,7 +78,7 @@ body[data-lean][data-mode="leanhangar"] #ovbtns, body[data-lean][data-mode="lean
   #lean-say { font-size: 28px; } #lean-say.big { font-size: 52px; }
   .lean-hg { width: min(1180px, 90vw); } .lean-hg h2 { font-size: 38px; } .lh-cards .card b { font-size: 22px; } .lh-cards .card > span:not(.art) { font-size: 17px; }
 }
-body[data-lean] #b-branch .br.on { outline: 2px solid var(--gold); outline-offset: -2px; background: #2b2350; }
+body[data-lean] #b-branch .br.on { outline: 3px solid var(--gold); outline-offset: -3px; background: #3a2f12; transform: scale(1.12); }
 body[data-lean] #b-branch .br:not(.on) { opacity: .6; }
 /* round 2 of the helper playtests */
 body[data-lean][data-mode="leanhangar"] #sound-top, body[data-lean][data-mode="leanend"] #sound-top { display: none !important; }
