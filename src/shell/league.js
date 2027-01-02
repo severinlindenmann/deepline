@@ -11,7 +11,7 @@ import { dockHtml, pickHtml, motherHtml, resultHtml, endHtml, ICON } from '../ui
 import { makeLeagueView } from '../render/leaguefight.js';
 
 const SAVE = 'deepline.league', META = 'deepline.league.meta', POOL = 'deepline.league.ghosts';
-const L = { run: null, view: '', sel: {}, ghost: null, f: null, fv: null, speed: 1, acc: 0, last: 0, endAt: 0, res: null, info: '', tip: null, dev: false, raf: 0 };
+const L = { run: null, view: '', sel: {}, ghost: null, f: null, fv: null, speed: [1, 2, 4].includes(Number(kv.get('deepline.league.speed'))) ? Number(kv.get('deepline.league.speed')) : 1, acc: 0, last: 0, endAt: 0, res: null, info: '', tip: null, dev: false, raf: 0 };
 S.league = L;
 const root = () => $('lg');
 const read = (k, d) => { try { return JSON.parse(kv.get(k) || 'null') ?? d; } catch (e) { return d; } };
@@ -58,7 +58,7 @@ function fightHtml() {
 const TIPS = [
   { id: 'pick', round: 1, text: 'Tap a ship in the dock below.', target: 'dock', done: () => L.sel.dock != null || L.run.stats.bought > 0 },
   { id: 'place', round: 1, text: 'Now tap a glowing slot in your line. The right one is in front and is hit first.', target: 'line-0', done: () => L.run.stats.bought > 0 },
-  { id: 'more', round: 1, text: 'Good. Buy two more ships. Ore you do not spend is lost at the end of the round.', target: 'dock', done: () => L.run.ore < LEAGUE.shipCost || L.run.stats.bought >= 3 },
+  { id: 'more', round: 1, text: 'Good. Spend the rest: ore you do not spend is lost. A copy of a ship you have stacks onto it (3 make a Mk II).', target: 'dock', done: () => L.run.ore < LEAGUE.shipCost || L.run.stats.bought >= 3 },
   { id: 'fight', round: 1, text: 'Press Fight. The fight plays by itself.', target: 'fight', done: () => L.view !== 'dock' },
   { id: 'od', round: 1, view: 'fight', text: 'One choice in the fight: Overdrive. Your ships fire twice as fast for 4 s, but take more damage. Tap it once, at a good moment.', target: 'od', done: () => L.f && L.f.sides[0].od.used },
   { id: 'merge', round: 2, text: 'Buy the same ship 3 times: it merges into a Mk II with double attack and hull, and you get a free system.', target: 'dock', done: () => L.run.stats.merged > 0 || L.run.round > 3 },
@@ -216,7 +216,7 @@ function runEnd() {
     for (const k of LMOTHER_KEYS) if (!m.opened.includes(k)) m.opened.push(k);
     saveMeta(m); keepGhost(run); kv.remove(SAVE);
   }
-  L.endInfo = { ghostNote: `Your final fleet is saved as a ghost of round ${run.round} with ${run.wins} wins: later runs on this game can meet it.`, unlock: first && !L.dev ? 'New: the Carrier and the Bulwark motherships are open.' : '' };
+  L.endInfo = { ghostNote: `Your final fleet is saved as a ghost of round ${run.round} with ${run.wins} win${run.wins === 1 ? '' : 's'}: later runs on this game can meet it.`, unlock: first && !L.dev ? 'New: the Carrier and the Bulwark motherships are open.' : '' };
   show('end');
 }
 
@@ -259,7 +259,7 @@ function onClick(e) {
   if (L.view === 'dock') return dockTap(el);
   if (L.view === 'fight') {
     if (el.id === 'lg-od') overdrive();
-    else if (el.id === 'lg-speed') { L.speed = L.speed === 1 ? 2 : L.speed === 2 ? 4 : 1; el.textContent = `Speed x${L.speed}`; }
+    else if (el.id === 'lg-speed') { L.speed = L.speed === 1 ? 2 : L.speed === 2 ? 4 : 1; kv.set('deepline.league.speed', L.speed); el.textContent = `Speed x${L.speed}`; }
     else if (el.id === 'lg-skip') skip();
     else if (el.id === 'lg-tipoff') { const m = meta(); m.guide = false; saveMeta(m); const t = $('lg-tip'); if (t) t.remove(); }
     return;

@@ -82,7 +82,7 @@ function kill(f, u, src, depth) {
   side.line.splice(i, 1); side.lost++;
   ev(f, { type: 'die', id: u.id, side: u.side, k: u.k, mini: u.mini });
   if (u.sp === 'splits') { const kids = Array.from({ length: SP.splitCount }, () => unit(f, u.side, null, side.fleet, { mk: u.mk })); side.line.splice(i, 0, ...kids); for (const k of kids) ev(f, { type: 'spawn', id: k.id, side: u.side, from: u.id }); }
-  if (side.carrier && !side.revived && !u.mini) { side.revived = true; const b = unit(f, u.side, { k: u.k, mk: 1, n: 0 }, side.fleet); b.cd = 1; side.line.push(b); ev(f, { type: 'revive', id: b.id, side: u.side, from: u.id }); }
+  if (side.carrier && !side.revived && !u.mini) { side.revived = true; const b = unit(f, u.side, { k: u.k, mk: 1, n: 0 }, side.fleet); b.hp = Math.max(1, Math.round(b.maxhp * (LMOTHERS[side.fleet.mother].revive || 1))); b.cd = 1; side.line.push(b); ev(f, { type: 'revive', id: b.id, side: u.side, from: u.id }); }
   if (side.echo && !u.mini && depth < 3) { const e = target(f.sides[1 - u.side], u.sp === 'snipe'); if (e) { ev(f, { type: 'shot', id: u.id, side: u.side, to: e.id, echo: true }); hit(f, e, u.atk * sudden(f), null, 'echo', depth + 1); } }
 }
 
@@ -158,6 +158,12 @@ export function runFight(fleetA, fleetB, seed = 1, odTick = 'auto') {
     f.events.length = 0;
   }
   return f;
+}
+
+// What each ship of a fleet brings into the fight (position bonuses, rally, mothership included), by compact line index.
+export function lineStats(fleet) {
+  const f = createFight(fleet, { mother: 'prospector', line: [], systems: [] }, 1);
+  return f.all.filter(u => u.side === 0 && !u.mini).map(u => ({ atk: u.atk, hull: u.maxhp }));
 }
 
 // One line on the result screen: why this fight went the way it did.

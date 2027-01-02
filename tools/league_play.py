@@ -14,7 +14,7 @@ LOOK = r"""() => {
   if (v === 'dock') {
     const r = L.run(), g = L.ghost();
     out.push(`Round ${r.round} | wins ${r.wins}/10 | hearts ${r.hearts}/4 | ore ${r.ore} | mothership ${r.mother} | systems: ${r.systems.join(', ') || 'none'}`);
-    out.push(`Next ghost: ${g.name} (${g.who}), round ${g.round}, ${g.wins} wins, ${g.n} ships`);
+    out.push(`Next ghost: ${g.name}, round ${g.round}, ${g.wins} wins, ${g.n} ships`);
     out.push('LINE (slot 0 = front): ' + [...document.querySelectorAll('.lg-line [data-line]')].sort((a, b) => a.dataset.line - b.dataset.line).map(e => `[${e.dataset.line}] ${e.innerText.replace(/\s+/g, ' ').trim()}`).join(' | '));
     out.push('DOCK: ' + [...document.querySelectorAll('.lg-dock [data-dock]')].map(e => `[${e.dataset.dock}] ${e.innerText.replace(/\s+/g, ' ').trim()}`).join(' | '));
     const so = document.querySelector('#lg-buysys'); if (so) out.push('SYSTEM OFFER: ' + so.innerText.replace(/\s+/g, ' '));

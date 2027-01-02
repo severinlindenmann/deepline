@@ -15,17 +15,17 @@ export const LEAGUE = {
 };
 // Ships: attack (damage per shot), hull, fire interval in s, one special word, role (where bots put it), tier, sprite.
 export const LSHIPS = {
-  fighter: { name: 'Fighter', tier: 1, atk: 3, hull: 26, rate: 1.9, sp: '', role: 'mid', sprite: 'fighter', mk3: 'Vanguard' },
-  dart: { name: 'Dart', tier: 1, atk: 1, hull: 24, rate: 0.88, sp: 'fast', role: 'mid', sprite: 'dart', mk3: 'Needle' },
-  bulwark: { name: 'Bulwark', tier: 1, atk: 1, hull: 48, rate: 2.0, sp: 'armour', role: 'front', sprite: 'bulwark', mk3: 'Citadel' },
-  swarmer: { name: 'Swarmer', tier: 1, atk: 2, hull: 18, rate: 1.5, sp: 'splits', role: 'front', sprite: 'swarmer', mk3: 'Brood Ark' },
+  fighter: { name: 'Fighter', tier: 1, atk: 3, hull: 23, rate: 2.0, sp: '', role: 'mid', sprite: 'fighter', mk3: 'Vanguard' },
+  dart: { name: 'Dart', tier: 1, atk: 1, hull: 21, rate: 0.88, sp: 'fast', role: 'mid', sprite: 'dart', mk3: 'Needle' },
+  bulwark: { name: 'Bulwark', tier: 1, atk: 1, hull: 42, rate: 2.0, sp: 'armour', role: 'front', sprite: 'bulwark', mk3: 'Citadel' },
+  swarmer: { name: 'Swarmer', tier: 1, atk: 2, hull: 15, rate: 1.5, sp: 'splits', role: 'front', sprite: 'swarmer', mk3: 'Brood Ark' },
   miner: { name: 'Miner', tier: 1, atk: 1, hull: 30, rate: 2.0, sp: 'ore', role: 'back', sprite: 'miner', mk3: 'Deep Rig' },
   lancer: { name: 'Lancer', tier: 2, atk: 3, hull: 24, rate: 1.88, sp: 'pierce', role: 'mid', sprite: 'lancer', mk3: 'Arc Lancer' },
-  mender: { name: 'Mender', tier: 2, atk: 1, hull: 36, rate: 1.88, sp: 'repair', role: 'back', sprite: 'mender', mk3: 'Lifeline' },
-  longbow: { name: 'Longbow', tier: 2, atk: 4, hull: 18, rate: 2.25, sp: 'snipe', role: 'back', sprite: 'longbow', mk3: 'Farshot' },
-  warden: { name: 'Warden', tier: 2, atk: 2, hull: 54, rate: 2.0, sp: 'taunt', role: 'front', sprite: 'warden', mk3: 'Aegis' },
-  flare: { name: 'Flare', tier: 2, atk: 2, hull: 24, rate: 1.75, sp: 'rally', role: 'mid', sprite: 'flare', mk3: 'Beacon' },
-  anvil: { name: 'Anvil', tier: 3, atk: 8, hull: 60, rate: 3.4, sp: 'heavy', role: 'front', sprite: 'anvil', mk3: 'Forge Hammer' },
+  mender: { name: 'Mender', tier: 2, atk: 1, hull: 40, rate: 1.88, sp: 'repair', role: 'back', sprite: 'mender', mk3: 'Lifeline' },
+  longbow: { name: 'Longbow', tier: 2, atk: 5, hull: 22, rate: 2.25, sp: 'snipe', role: 'back', sprite: 'longbow', mk3: 'Farshot' },
+  warden: { name: 'Warden', tier: 2, atk: 2, hull: 48, rate: 2.0, sp: 'taunt', role: 'front', sprite: 'warden', mk3: 'Aegis' },
+  flare: { name: 'Flare', tier: 2, atk: 2, hull: 28, rate: 1.75, sp: 'rally', role: 'mid', sprite: 'flare', mk3: 'Beacon' },
+  anvil: { name: 'Anvil', tier: 3, atk: 7, hull: 54, rate: 3.7, sp: 'heavy', role: 'front', sprite: 'anvil', mk3: 'Forge Hammer' },
   raillancer: { name: 'Rail Lancer', tier: 3, atk: 5, hull: 36, rate: 2.12, sp: 'chain', role: 'mid', sprite: 'raillancer', mk3: 'Storm Rail' },
   matron: { name: 'Swarm Matron', tier: 3, atk: 2, hull: 60, rate: 2.0, sp: 'spawn', role: 'back', sprite: 'matron', mk3: 'Hive Queen' },
   minelayer: { name: 'Minelayer', tier: 3, atk: 3, hull: 42, rate: 2.0, sp: 'mines', role: 'back', sprite: 'minelayer', mk3: 'Field Maker' },
@@ -48,11 +48,11 @@ export const SPECIALS = {
   spawn: 'Every 4 s it launches a swarmling to the front (3 per fight).',
   mines: 'Fight start: 8 damage to every enemy ship (16 Mk II, 24 Mk III).',
 };
-export const SP = { armour: 1, splitCount: 2, splitAtk: 1, splitHull: 12, pierceFrac: 0.5, repair: 10, rally: 1, chainJumps: 2, chainFrac: 0.5, spawnEvery: 4, spawnMax: 3, mines: 8, ore: 1 };
+export const SP = { armour: 1, splitCount: 2, splitAtk: 1, splitHull: 10, pierceFrac: 0.5, repair: 10, rally: 1, chainJumps: 2, chainFrac: 0.5, spawnEvery: 4, spawnMax: 3, mines: 8, ore: 1 };
 // Motherships: one rule for the whole run.
 export const LMOTHERS = {
   prospector: { name: 'Prospector', text: '+1 ore every round', sprite: 'mother', ore: 1 },
-  carrier: { name: 'Carrier', text: 'The first ship you lose in each fight comes back as a Mk I', sprite: 'mother_carrier', revive: 1 },
+  carrier: { name: 'Carrier', text: 'The first ship you lose in each fight comes back as a Mk I with half hull', sprite: 'mother_carrier', revive: 0.5 },
   bulwark: { name: 'Bulwark', text: 'Your front ship has +35 % hull', sprite: 'mother_bulwark', frontHull: 0.35 },
 };
 export const LMOTHER_KEYS = Object.keys(LMOTHERS);
@@ -87,6 +87,6 @@ export const LFIGHT = {
   od: { from: 2, time: 4, fire: 2, taken: 1.5, ghostFrontBelow: 0.5, ghostAt: 10 },
 };
 // Bot ghosts: built by the league bots shopping round by round; a ghost with more wins shopped a little better.
-export const GHOST = { orePerWin: 0.15, oreBase: -1.5, names: ['Kestrel', 'Vela', 'Orin', 'Kessa', 'Tarn', 'Lyra', 'Corvo', 'Ismay', 'Rook', 'Sable', 'Juno', 'Pike', 'Hale', 'Nyx', 'Brann', 'Quill'] };
+export const GHOST = { early: [[1, -2], [3, 0]], orePerWin: 0.5, oreBase: -1.5, names: ['Kestrel', 'Vela', 'Orin', 'Kessa', 'Tarn', 'Lyra', 'Corvo', 'Ismay', 'Rook', 'Sable', 'Juno', 'Pike', 'Hale', 'Nyx', 'Brann', 'Quill'] };
 // Leagues shown on the end screen, by wins.
 export const LEAGUES = [[0, 'Bronze'], [4, 'Silver'], [7, 'Gold'], [10, 'Crown']];
