@@ -3,7 +3,7 @@
 import { S, A } from './state.js';
 import { $, Q, sfx, setMode } from './core.js';
 import { kv } from '../kv.js';
-import { newRun, leagueCmd, finishRound, fleetOf, ghostEntry, migrateLeague, pickGhost, runOver, mix, canBuy, autoSlot, sellPrice } from '../sim/league.js';
+import { oreParts, newRun, leagueCmd, finishRound, fleetOf, ghostEntry, migrateLeague, pickGhost, runOver, mix, canBuy, autoSlot, sellPrice } from '../sim/league.js';
 import { createFight, step, command, canOverdrive, whyLine, runFight, hash, fightFacts, shipName } from '../sim/leaguefight.js';
 import { botGhost, botShop } from '../sim/leaguebot.js';
 import { LEAGUE, LFIGHT, LMOTHER_KEYS } from '../sim/data/league.js';
@@ -58,9 +58,9 @@ function fightHtml() {
 const TIPS = [
   { id: 'pick', round: 1, text: 'Tap a ship in the dock below.', target: 'dock', done: () => L.sel.dock != null || L.run.stats.bought > 0 },
   { id: 'place', round: 1, text: 'Now tap a glowing slot in your line. The right one is in front and is hit first.', target: 'line-0', done: () => L.run.stats.bought > 0 },
-  { id: 'more', round: 1, text: 'Good. Spend the rest: ore you do not spend is lost. A copy of a ship you have stacks onto it (3 make a Mk II).', target: 'dock', done: () => L.run.ore < LEAGUE.shipCost || L.run.stats.bought >= 3 },
+  { id: 'more', round: 1, text: 'Good. Spend the rest: only 2 unspent ore carry over. A copy of a ship you have stacks onto it (3 make a Mk II).', target: 'dock', done: () => L.run.ore < LEAGUE.shipCost || L.run.stats.bought >= 3 },
   { id: 'fight', round: 1, text: 'Press Fight. The fight plays by itself.', target: 'fight', done: () => L.view !== 'dock' },
-  { id: 'od', round: 1, view: 'fight', text: 'Your one choice in the fight: Overdrive. Tap an enemy ship (gold brackets): for 4 s all your ships fire twice as fast at it. Pick the one that hurts you most.', target: 'od', done: () => L.f && L.f.sides[0].od.used },
+  { id: 'od', round: 1, view: 'fight', text: 'Your choice in the fight: Overdrive. Tap an enemy ship (gold brackets): for 3 s all your ships fire twice as fast at it. It recharges in 6 s, so pick again and again.', target: 'od', done: () => L.f && L.f.sides[0].od.uses > 1 },
   { id: 'merge', round: 2, text: 'Buy the same ship 3 times: it merges into a Mk II with double attack and hull, and you get a free system.', target: 'dock', done: () => L.run.stats.merged > 0 || L.run.round > 3 },
   { id: 'reroll', round: 2, text: 'No good offer? Reroll for 1 ore. Freeze keeps the offers for next round.', target: 'reroll', done: () => L.run.stats.rerolls > 0 || L.run.round > 2 },
   { id: 'sys', round: 3, text: 'From now on the dock offers a system for 4 ore. It changes a rule for the whole run.', target: 'sys', done: () => L.run.systems.length > 0 || L.run.round > 3 },
@@ -108,16 +108,19 @@ function dockTap(el) {
 function nope(text) { L.info = text; sfx.play('nope'); }
 function buyInto(i, slot) {
   const run = L.run, old = run.line[slot], o = run.dock[i];
-  // a different ship in that slot: sell it and put the new one there (newcomer persona: replacing was hard to find)
-  if (old && o && old.k !== o.k && run.ore + sellPrice(old) >= LEAGUE.shipCost && !run.pick) {
+  if (run.pick) return nope('Pick your free system first (the two cards at the top).'), render();
+  // a different ship in that slot: sell it and put the new one there, on a second tap (newcomer: replacing was hard to
+  // find; veteran: one tap replaced a Mk II by accident)
+  if (old && o && old.k !== o.k && run.ore + sellPrice(old) >= LEAGUE.shipCost) {
+    if (L.sel.replace !== slot) { L.sel = { dock: i, replace: slot }; L.info = `Tap again to replace your ${shipName(old)} (you get ${sellPrice(old)} ore back).`; return render(); }
     leagueCmd(run, { t: 'sell', slot }); leagueCmd(run, { t: 'buy', i, slot }); L.sel = {}; sfx.play('scrap');
     L.info = `Replaced: sold ${shipName(old)} for ${sellPrice(old)} ore and put the ${shipName(run.line[slot])} there.`; afterMerge(); save(); return render();
   }
-  if (!canBuy(run, i, slot)) { nope(run.ore < LEAGUE.shipCost ? `Not enough ore: a ship costs ${LEAGUE.shipCost}.` : 'That slot holds another ship: pick an empty slot or the same ship to merge.'); return render(); }
+  if (!canBuy(run, i, slot)) { nope(run.ore < LEAGUE.shipCost ? `Not enough ore: a ship costs ${LEAGUE.shipCost}.` : old && o && old.k === o.k && old.mk >= 3 ? `Your ${shipName(old)} is Mk III already, the top: put this one in another slot.` : 'That slot holds another ship: pick an empty slot or the same ship to merge.'); return render(); }
   leagueCmd(run, { t: 'buy', i, slot }); L.sel = {}; sfx.play(run.last && run.line[slot].n === 0 && run.line[slot].mk > 1 ? 'merge' : 'launch');
   afterMerge(); save(); render();
 }
-function afterMerge() { const l = L.run.last; if (l && l.type === 'merge') L.info = `Merged: ${l.mk === 3 ? 'a Mk III' : 'Mk II'}! Double attack and hull.`; }
+function afterMerge() { const l = L.run.last; if (l && l.type === 'merge') L.info = `Merged: ${l.mk === 3 ? 'a Mk III' : 'Mk II'}! Double attack and hull.` + (L.run.pick ? '' : ' Your 5 system slots are full, so no free pick: remove a system to get picks again.'); }
 
 // drag a card from the dock or the line onto a slot (mouse and touch); a short tap stays a tap
 let drag = null;
@@ -164,7 +167,7 @@ function drain(f, live) {
     if (!live) continue;
     if (e.type === 'shot' && f.t - shotT > 0.09) { shotT = f.t; sfx.play('shot'); }
     if (e.type === 'die') sfx.play(e.mini ? 'split' : 'explode');
-    if (e.type === 'od') { sfx.play('overdrive'); const n = $('lg-fnote'); if (n) { const u = L.f.all.find(x => x.id === e.target); n.textContent = e.side ? `Their Overdrive: they focus your ${u ? u.name : 'ship'} for 4 s.` : `Overdrive: all your ships focus their ${u ? u.name : 'ship'}, twice as fast, for 4 s.`; } }
+    if (e.type === 'od') { sfx.play('overdrive'); const n = $('lg-fnote'); if (n) { const u = L.f.all.find(x => x.id === e.target); n.textContent = e.side ? `Their Overdrive: they focus your ${u ? u.name : 'ship'} for 3 s.` : `Overdrive: all your ships focus their ${u ? u.name : 'ship'}, twice as fast, for 3 s.`; } }
     if (e.type === 'spawn') sfx.play('spawn');
     if (e.type === 'die' && !e.mini) note(e);
   }
@@ -197,7 +200,7 @@ function hud(f) {
   const na = $('lg-na'), nb = $('lg-nb'); if (na) na.textContent = `${f.sides[0].line.length} ships`; if (nb) nb.textContent = `${f.sides[1].line.length} ships${f.sides[1].od.left > 0 ? ' · Overdrive' : ''}`;
   const od = $('lg-od'), sub = $('lg-odsub'), s0 = f.sides[0].od;
   if (od) { od.disabled = !canOverdrive(f); od.classList.toggle('ready', canOverdrive(f)); od.classList.toggle('on', s0.left > 0); }
-  if (sub) sub.textContent = s0.left > 0 ? `focus fire ${s0.left.toFixed(1)} s` : s0.used ? 'used' : canOverdrive(f) ? 'ready: tap an enemy ship' : 'charging';
+  if (sub) sub.textContent = s0.left > 0 ? `focus fire ${s0.left.toFixed(1)} s` : canOverdrive(f) ? 'ready: tap an enemy ship' : `charging ${Math.max(0, s0.next - f.t).toFixed(1)} s`;
   if (f.t > LFIGHT.suddenAt && f.phase === 'play') { const n = $('lg-fnote'); if (n && !n.dataset.sd) { n.dataset.sd = 1; n.textContent = 'Sudden death: every shot now hits twice as hard.'; } }
 }
 // the Overdrive button aims at their hardest hitter; a tap on an enemy ship aims at that one
@@ -225,7 +228,11 @@ function endFight() {
   if (!runOver(run)) L.ghost = ghostFor(run);
   save(); show('result');
 }
-function toDock() { if (runOver(L.run)) return runEnd(); show('dock'); }
+function toDock() {
+  if (runOver(L.run)) return runEnd();
+  const p = oreParts(L.run); if (L.run.kept) p.push({ what: 'last round', n: L.run.kept }); if (p.length > 1) L.info = `Ore this round: ${p.map(x => x.what === 'base' ? x.n : `${x.n} from ${x.what}`).join(' + ')}.`;
+  show('dock');
+}
 function runEnd() {
   const run = L.run, m = meta(), won = run.phase === 'won', first = m.runs === 0;
   if (!L.dev) {
@@ -317,9 +324,9 @@ window.__dlLeague = {
   open: () => leagueOpen(), view: () => L.view, run: () => L.run && JSON.parse(JSON.stringify(L.run)), ghost: () => L.ghost && { name: L.ghost.name, who: L.ghost.who, round: L.ghost.round, wins: L.ghost.wins, n: L.ghost.fleet.line.length },
   cmd: (c) => { const ok = leagueCmd(L.run, c); if (ok) save(); render(); return ok; }, bot: (style = 'smart') => { botShop(L.run, style); save(); render(); },
   fight: () => fight(), skip: () => skip(), od: () => overdrive(), next: () => toDock(), speed: (x) => { L.speed = x; },
-  fightState: () => L.f && { t: L.f.t, phase: L.f.phase, od: { ...L.f.sides[0].od }, enemies: L.f.sides[1].line.map(u => ({ id: u.id, name: u.name, hp: u.hp })), a: L.f.sides[0].line.length, b: L.f.sides[1].line.length, hash: hash(L.f) },
+  fightState: () => L.f && { t: L.f.t, phase: L.f.phase, od: { ...L.f.sides[0].od }, enemies: L.f.sides[1].line.map((u, i) => ({ i, id: u.id, name: u.name, hp: u.hp, atk: u.atk })), a: L.f.sides[0].line.length, b: L.f.sides[1].line.length, hash: hash(L.f) },
   dev: (round, style) => devAt(round, style), begin: (m, seed) => begin(m, seed), meta: () => meta(), tip: () => L.tip && L.tip.id, back: () => leagueBack(),
-  replay: () => { const o = L.f && L.f.log.find(x => x.side === 0); return L.f && hash(runFight(L.f.fleets[0], L.f.fleets[1], L.f.seed, o ? o.tick : -1, o ? o.target : 0)); },
-  tapEnemy: (i = 0) => { const u = L.f && L.f.sides[1].line[i]; if (u) overdrive(u.id); return u && u.id; },
+  replay: () => L.f && hash(runFight(L.f.fleets[0], L.f.fleets[1], L.f.seed, L.f.log.filter(x => x.side === 0))),
+  tapEnemy: (i = 0) => { const line = L.f ? L.f.sides[1].line : [], u = typeof i === 'string' ? line.find(x => x.name.toLowerCase().includes(i.toLowerCase())) : line[i]; if (u) overdrive(u.id); return u ? u.name : null; },
 };
 Object.assign(A, { leagueOpen, leagueKey, leagueLabel, leagueDev: devAt });

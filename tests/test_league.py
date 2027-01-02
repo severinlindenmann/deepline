@@ -84,7 +84,7 @@ def test_league_overdrive_fight_replays_the_same(g):
     assert g.page.is_enabled('#lg-od')
     g.key(' ')
     st = g.js('window.__dlLeague.fightState()')
-    assert st['od']['used'] and st['od']['left'] > 0 and st['od']['focus'] in [e['id'] for e in st['enemies']], 'Overdrive aims at an enemy ship'
+    assert st['od']['uses'] == 1 and st['od']['left'] > 0 and st['od']['focus'] in [e['id'] for e in st['enemies']], 'Overdrive aims at an enemy ship'
     g.js('window.__dlLeague.skip()')
     st = g.js('window.__dlLeague.fightState()')
     assert st['phase'] in ('won', 'lost', 'draw')

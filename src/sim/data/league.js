@@ -12,6 +12,8 @@ export const LEAGUE = {
   sellBack: { 1: 1, 2: 2, 3: 3 },
   comeback: 2,                       // after this many losses in a row the next dock has one ship of the top open tier
   sysPickOf: 2,                      // a Mk II or Mk III merge offers a free pick of 1 of 2 systems
+  keep: 2,                           // unspent ore carried into the next round, at most (veteran: tempo vs. greed)
+  fitPick: 0.5,                      // how often one of the two fits the ship you merged (Severin persona: picks should react to the fleet)
 };
 // Ships: attack (damage per shot), hull, fire interval in s, one special word, role (where bots put it), tier, sprite.
 export const LSHIPS = {
@@ -20,7 +22,7 @@ export const LSHIPS = {
   bulwark: { name: 'Bulwark', tier: 1, atk: 1, hull: 42, rate: 2.0, sp: 'armour', role: 'front', sprite: 'bulwark', mk3: 'Citadel' },
   swarmer: { name: 'Swarmer', tier: 1, atk: 2, hull: 14, rate: 1.6, sp: 'splits', role: 'front', sprite: 'swarmer', mk3: 'Brood Ark' },
   miner: { name: 'Miner', tier: 1, atk: 1, hull: 30, rate: 2.0, sp: 'ore', role: 'back', sprite: 'miner', mk3: 'Deep Rig' },
-  lancer: { name: 'Lancer', tier: 2, atk: 3, hull: 24, rate: 1.88, sp: 'pierce', role: 'mid', sprite: 'lancer', mk3: 'Arc Lancer' },
+  lancer: { name: 'Lancer', tier: 2, atk: 4, hull: 26, rate: 1.88, sp: 'pierce', role: 'mid', sprite: 'lancer', mk3: 'Arc Lancer' },
   mender: { name: 'Mender', tier: 2, atk: 1, hull: 40, rate: 1.88, sp: 'repair', role: 'back', sprite: 'mender', mk3: 'Lifeline' },
   longbow: { name: 'Longbow', tier: 2, atk: 6, hull: 22, rate: 2.25, sp: 'snipe', role: 'back', sprite: 'longbow', mk3: 'Farshot' },
   warden: { name: 'Warden', tier: 2, atk: 2, hull: 48, rate: 2.0, sp: 'taunt', role: 'front', sprite: 'warden', mk3: 'Aegis' },
@@ -46,13 +48,13 @@ export const SPECIALS = {
   heavy: 'Slow, but every shot hits hard.',
   chain: 'Each shot jumps on to the next 2 enemy ships for half damage.',
   spawn: 'Every 4 s it launches a swarmling to the front (3 per fight).',
-  mines: 'Fight start: 8 damage to every enemy ship (16 Mk II, 24 Mk III).',
+  mines: 'Fight start: 6 damage to every enemy ship (12 Mk II, 18 Mk III).',
 };
-export const SP = { armour: 1, splitCount: 2, splitAtk: 1, splitHull: 10, pierceFrac: 0.5, repair: 12, rally: 1, chainJumps: 2, chainFrac: 0.4, spawnEvery: 4, spawnMax: 3, mines: 8, ore: 1 };
+export const SP = { armour: 1, splitCount: 2, splitAtk: 1, splitHull: 9, pierceFrac: 0.5, repair: 12, rally: 1, chainJumps: 2, chainFrac: 0.4, spawnEvery: 4, spawnMax: 3, mines: 6, ore: 1 };
 // Motherships: one rule for the whole run.
 export const LMOTHERS = {
   prospector: { name: 'Prospector', text: '+1 ore every round', sprite: 'mother', ore: 1 },
-  carrier: { name: 'Carrier', text: 'One more slot in your line: 7 ships (8 from round 10)', sprite: 'mother_carrier', slots: 1 },
+  carrier: { name: 'Carrier', text: 'From round 5 one more slot in your line (7 ships, 8 from round 10)', sprite: 'mother_carrier', slots: 1, slotsFrom: 5 },
   bulwark: { name: 'Bulwark', text: 'Your front ship has +50 % hull', sprite: 'mother_bulwark', frontHull: 0.5 },
 };
 export const LMOTHER_KEYS = Object.keys(LMOTHERS);
@@ -67,24 +69,24 @@ export const LSYSTEMS = {
   ram: { name: 'Ram Prow', text: 'Your front ship: +4 attack.', front: { atk: 4 } },
   bastion: { name: 'Bastion Plate', text: 'Your front ship: +40 hull.', front: { hull: 40 } },
   rearguard: { name: 'Rear Guns', text: 'Your last ship: +3 attack and +18 hull.', back: { atk: 3, hull: 18 } },
-  capacitor: { name: 'Capacitor', text: 'Overdrive lasts 7 s instead of 4 s.', od: { time: 7 } },
+  capacitor: { name: 'Capacitor', text: 'Overdrive recharges in 4 s instead of 6 s.', od: { recharge: 4 } },
   coolant: { name: 'Coolant Loop', text: 'During your Overdrive your ships take 30 % less damage.', od: { taken: 0.7 } },
   echo: { name: 'Echo Core', text: 'Each of your ships fires one last shot when it dies.', echo: 1 },
   chainlink: { name: 'Chain Link', text: 'Lancers also pierce a third ship; Rail Lancers jump one more.', kind: ['lancer', 'raillancer'], chainlink: 1 },
   brood: { name: 'Brood Pods', text: 'Swarmers arrive as two: each gets a swarmling in front at fight start.', kind: ['swarmer'], brood: 1 },
   hive: { name: 'Hive Mind', text: 'Swarmlings get +1 attack and +8 hull.', kind: ['swarmer', 'matron'], hive: { atk: 1, hull: 8 } },
-  bulwarks: { name: 'Shield Wall', text: 'Bulwarks and Wardens: +1 armour and +20 hull.', kind: ['bulwark', 'warden'], wall: { armour: 1, hull: 20 } },
+  bulwarks: { name: 'Shield Wall', text: 'Bulwarks and Wardens: +1 armour and +16 hull.', kind: ['bulwark', 'warden'], wall: { armour: 1, hull: 16 } },
   medbay: { name: 'Med Bay', text: 'Menders repair double.', kind: ['mender'], medbay: 2 },
   spotter: { name: 'Spotter', text: 'Longbows and Minelayers: +3 attack.', kind: ['longbow', 'minelayer'], boost: { kinds: ['longbow', 'minelayer'], atk: 3 } },
   deepcore: { name: 'Deep Core', text: 'Miners give +1 more ore and have +24 hull.', kind: ['miner'], deepcore: 1, boost: { kinds: ['miner'], hull: 24 } },
-  afterburn: { name: 'Afterburner', text: 'Darts and Fighters: +1 attack and +12 hull.', kind: ['dart', 'fighter'], boost: { kinds: ['dart', 'fighter'], atk: 1, hull: 12 } },
+  afterburn: { name: 'Afterburner', text: 'Darts and Fighters: +6 hull.', kind: ['dart', 'fighter'], boost: { kinds: ['dart', 'fighter'], hull: 6 } },
   forge: { name: 'Forge', text: 'Anvils fire 30 % faster and have +30 hull.', kind: ['anvil'], boost: { kinds: ['anvil'], hull: 30, rate: 0.7 } },
 };
 export const LSYSTEM_KEYS = Object.keys(LSYSTEMS);
 // The fight: fixed step, first shots staggered along the line, sudden death so a fight always ends.
 export const LFIGHT = {
   dt: 0.05, firstShot: 0.5, stagger: 0.12, suddenAt: 16, suddenEvery: 4, maxT: 40,
-  od: { from: 2, time: 4, fire: 2, taken: 1, ghostFrontBelow: 0.5, ghostAt: 10 },
+  od: { from: 2, time: 3, recharge: 6, fire: 2, taken: 1, ghostFrontBelow: 0.5, ghostWait: 2 },
 };
 // Bot ghosts: built by the league bots shopping round by round; a ghost with more wins shopped a little better.
 export const GHOST = { early: [[1, -2], [3, 0]], orePerWin: 0.5, oreBase: -1.5, names: ['Kestrel', 'Vela', 'Orin', 'Kessa', 'Tarn', 'Lyra', 'Corvo', 'Ismay', 'Rook', 'Sable', 'Juno', 'Pike', 'Hale', 'Nyx', 'Brann', 'Quill'] };

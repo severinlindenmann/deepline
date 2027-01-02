@@ -70,7 +70,9 @@ const f1 = runFight(fleetOf(a), g.fleet, 3, 'auto'), f2 = runFight(fleetOf(a), g
 must(f1.phase !== 'play' && hash(f1) === hash(f2), 'same fleets, same fight');
 const f3 = createFight(fleetOf(a), g.fleet, 3); must(!canOverdrive(f3) && !command(f3, { type: 'od', side: 0 }), 'no Overdrive in the first 2 s');
 for (let i = 0; i < 60; i++) step(f3, [false, true]);
-must(command(f3, { type: 'od', side: 0 }) && !command(f3, { type: 'od', side: 0 }), 'Overdrive once');
+must(command(f3, { type: 'od', side: 0 }) && !command(f3, { type: 'od', side: 0 }), 'Overdrive not twice in a row');
+for (let i = 0; i < 130 && f3.phase === 'play'; i++) step(f3, [false, true]);
+must(f3.phase !== 'play' || canOverdrive(f3), 'Overdrive recharges after 6 s');
 const od = runFight(fleetOf(a), g.fleet, 3, f3.log[0].tick), od2 = runFight(fleetOf(a), g.fleet, 3, f3.log[0].tick);
 must(hash(od) === hash(od2), 'a fight with the Overdrive tick replays the same');
 must(/^(Won|Lost|Draw)/.test(whyLine(f1)), 'result line: ' + whyLine(f1));

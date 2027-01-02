@@ -9,7 +9,7 @@ const at = (table, round) => table.reduce((v, [from, x]) => round >= from ? x : 
 
 export const tierOpen = (round) => at(LEAGUE.tiers, round);
 export const offerCount = (round) => at(LEAGUE.offers, round);
-export const slotCount = (round, mother) => (round >= LEAGUE.slots7From ? LEAGUE.slots + 1 : LEAGUE.slots) + ((LMOTHERS[mother] || {}).slots || 0);
+export const slotCount = (round, mother) => (round >= LEAGUE.slots7From ? LEAGUE.slots + 1 : LEAGUE.slots) + (round >= ((LMOTHERS[mother] || {}).slotsFrom || 0) ? (LMOTHERS[mother] || {}).slots || 0 : 0);
 export const shipsIn = (run) => run.line.filter(Boolean);
 export const sellPrice = (ship) => LEAGUE.sellBack[ship.mk] || 1;
 export const leagueName = (wins) => LEAGUES.reduce((v, [w, n]) => wins >= w ? n : v, LEAGUES[0][1]);
@@ -24,12 +24,15 @@ export function newRun(seed, mother = 'prospector', opts = {}) {
 }
 
 // Ore for the round: 10, mothership, systems, Miners in the line, and what the last fight left (salvage, bounty).
-export function oreFor(run) {
-  let ore = LEAGUE.ore + (LMOTHERS[run.mother].ore || 0) + run.bonus;
-  for (const k of run.systems) { const e = LSYSTEMS[k].eco; if (e && e.ore) ore += e.ore; }
+export function oreFor(run) { const p = oreParts(run); return p.reduce((a, x) => a + x.n, 0); }
+// where this round's ore comes from, for the dock line "Ore: 10 + 2 Miners + 1 Prospector" (veteran: Miner did nothing visible)
+export function oreParts(run) {
+  const parts = [{ what: 'base', n: LEAGUE.ore }], add = (what, n) => { if (n) { const p = parts.find(x => x.what === what); if (p) p.n += n; else parts.push({ what, n }); } };
+  add(LMOTHERS[run.mother].name, LMOTHERS[run.mother].ore || 0); add('comeback', run.bonus);
+  for (const k of run.systems) { const e = LSYSTEMS[k].eco; if (e && e.ore) add(LSYSTEMS[k].name, e.ore); }
   const deep = sys(run, 'deepcore') ? 1 : 0;
-  for (const s of shipsIn(run)) if (LSHIPS[s.k].sp === 'ore') ore += SP.ore * s.mk + deep;
-  return ore;
+  for (const s of shipsIn(run)) if (LSHIPS[s.k].sp === 'ore') add('Miners', SP.ore * s.mk + deep);
+  return parts;
 }
 
 function rollDock(run) {
@@ -45,7 +48,8 @@ function rollDock(run) {
 export function openRound(run) {
   run.round++; run.rolls = 0; run.phase = 'dock'; run.last = null;
   const n = slotCount(run.round, run.mother); while (run.line.length < n) run.line.push(null);
-  run.ore = oreFor(run); run.bonus = 0;
+  const kept = Math.min(LEAGUE.keep, Math.max(0, run.round > 1 ? run.ore : 0)); run.kept = kept; // the hold keeps a little unspent ore
+  run.ore = oreFor(run) + kept; run.bonus = 0;
   run.freeRolls = sys(run, 'broker') ? 1 : 0;
   if (run.frozen && run.dock.length) { run.frozen = false; const keep = run.dock.filter(Boolean); const want = offerCount(run.round); rollDock(run); run.dock = [...keep, ...run.dock].slice(0, Math.max(want, keep.length)); }
   else rollDock(run);
@@ -60,7 +64,8 @@ function addCopy(run, slot, copies) {
     run.stats.merged++; run.last = { type: 'merge', slot, mk: s.mk, k: s.k };
     if (run.systems.length < LEAGUE.sysSlots) {
       const rng = makeRng(mix(run.seed, run.round, run.stats.merged, 7)), free = LSYSTEM_KEYS.filter(k => !run.systems.includes(k));
-      const a = rng.pick(free), b = rng.pick(free.filter(k => k !== a)); run.pick = [a, b].filter(Boolean);
+      const fit = free.filter(k => (LSYSTEMS[k].kind || []).includes(s.k)); // one for the ship you just merged, if there is one
+      const a = fit.length && rng.next() < LEAGUE.fitPick ? rng.pick(fit) : rng.pick(free), b = rng.pick(free.filter(k => k !== a && !LSYSTEMS[k].kind)) || rng.pick(free.filter(k => k !== a)); run.pick = [a, b].filter(Boolean); // one that fits the merged ship, one for every ship
     }
   }
   return merged;
@@ -109,12 +114,12 @@ export function leagueCmd(run, c) {
     case 'freeze': run.frozen = !run.frozen; return true;
     case 'sys': {
       if (!run.sysOffer || run.ore < LEAGUE.sysCost || run.systems.length >= LEAGUE.sysSlots) return false;
-      run.ore -= LEAGUE.sysCost; run.systems.push(run.sysOffer); run.last = { type: 'sys', k: run.sysOffer }; run.sysOffer = null;
+      run.ore -= LEAGUE.sysCost; run.systems.push(run.sysOffer); run.last = { type: 'sys', k: run.sysOffer }; if (run.sysOffer === 'broker') run.freeRolls = 1; run.sysOffer = null;
       return true;
     }
     case 'pick': {
       if (!run.pick) return false;
-      const k = run.pick[c.i]; if (k && run.systems.length < LEAGUE.sysSlots) { run.systems.push(k); run.last = { type: 'sys', k, free: true }; }
+      const k = run.pick[c.i]; if (k && run.systems.length < LEAGUE.sysSlots) { run.systems.push(k); run.last = { type: 'sys', k, free: true }; if (k === 'broker') run.freeRolls = 1; }
       run.pick = null; if (run.sysOffer && run.systems.includes(run.sysOffer)) run.sysOffer = null;
       return true;
     }

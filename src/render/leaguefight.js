@@ -90,7 +90,7 @@ export function makeLeagueView(cv) {
       });
     }
     // Overdrive: brackets on every enemy ship while it is ready (tap one to aim), a reticle on the focused ship while it runs
-    const me = f.sides[0].od, ready = !me.used && f.t >= 2 && f.phase === 'play';
+    const me = f.sides[0].od, ready = me.left <= 0 && f.t >= me.next && f.phase === 'play';
     for (const u of f.sides[1].line) {
       const p = pos.get(u.id); if (!p) continue;
       const focus = me.left > 0 && me.focus === u.id;

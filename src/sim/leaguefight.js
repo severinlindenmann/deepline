@@ -48,8 +48,8 @@ export function createFight(fleetA, fleetB, seed = 1) {
     line.forEach((u, i) => { u.atk += add[i]; });
     if (has(fleet, 'brood')) for (let i = line.length - 1; i >= 0; i--) if (line[i].k === 'swarmer') line.splice(i, 0, unit(f, s, null, fleet, { mk: line[i].mk }));
     line.forEach((u, i) => { u.cd = LFIGHT.firstShot + i * LFIGHT.stagger; });
-    const od = (sysOf(fleet).find(x => x.od && x.od.time) || {}).od, cool = (sysOf(fleet).find(x => x.od && x.od.taken) || {}).od;
-    f.sides.push({ line, lost: 0, revived: false, od: { used: false, left: 0, at: -1, time: od ? od.time : LFIGHT.od.time, taken: cool ? cool.taken : LFIGHT.od.taken, focus: 0 }, echo: has(fleet, 'echo'), chain: has(fleet, 'chainlink'), medbay: (sysOf(fleet).find(x => x.medbay) || {}).medbay || 1, carrier: !!(LMOTHERS[fleet.mother] || {}).revive, fleet, start: line.length });
+    const od = (sysOf(fleet).find(x => x.od && x.od.recharge) || {}).od, cool = (sysOf(fleet).find(x => x.od && x.od.taken) || {}).od;
+    f.sides.push({ line, lost: 0, revived: false, od: { used: false, uses: 0, next: LFIGHT.od.from, readyAt: LFIGHT.od.from, left: 0, at: -1, time: LFIGHT.od.time, recharge: od ? od.recharge : LFIGHT.od.recharge, taken: cool ? cool.taken : LFIGHT.od.taken, focus: 0 }, echo: has(fleet, 'echo'), chain: has(fleet, 'chainlink'), medbay: (sysOf(fleet).find(x => x.medbay) || {}).medbay || 1, carrier: !!(LMOTHERS[fleet.mother] || {}).revive, fleet, start: line.length });
   }
   // mines go off before the first shot
   for (let s = 0; s < 2; s++) for (const u of [...f.sides[s].line]) if (u.sp === 'mines') for (const e of [...f.sides[1 - s].line]) hit(f, e, SP.mines * u.mk, u, 'mine');
@@ -102,24 +102,25 @@ function fire(f, u) {
   }
 }
 
-// The one live choice: Overdrive, once per fight, on an enemy ship you pick. For 4 s every ship of yours fires twice as
-// fast at that ship (past taunt, snipers too); pierce and chain still jump on. Which ship and when is the choice.
+// The live choice: Overdrive on an enemy ship you pick. For 3 s every ship of yours fires twice as fast at that ship
+// (past taunt, snipers too); pierce and chain still jump on. It recharges, so a fight has a few of these choices.
 export function command(f, cmd) {
   if (f.phase !== 'play' || !cmd || cmd.type !== 'od') return false;
   const sd = cmd.side || 0, side = f.sides[sd], foe = f.sides[1 - sd];
-  if (side.od.used || f.t < LFIGHT.od.from) return false;
+  if (!canOverdrive(f, sd)) return false;
   const focus = foe.line.some(u => u.id === cmd.target) ? cmd.target : (foe.line[0] || {}).id || 0;
-  side.od.used = true; side.od.left = side.od.time; side.od.at = f.tick; side.od.focus = focus;
+  side.od.used = true; side.od.uses++; side.od.left = side.od.time; side.od.at = f.tick; side.od.focus = focus; side.od.next = f.t + side.od.recharge;
   f.log.push({ tick: f.tick, side: sd, type: 'od', target: focus });
   ev(f, { type: 'od', side: sd, target: focus });
   return true;
 }
-export const canOverdrive = (f, side = 0) => f.phase === 'play' && !f.sides[side].od.used && f.t >= LFIGHT.od.from;
+// Overdrive recharges (Severin persona: one tap per fight left too much watching): ready again some seconds after each use.
+export const canOverdrive = (f, side = 0) => f.phase === 'play' && f.sides[side].od.left <= 0 && f.t >= f.sides[side].od.next;
 // The ghost (and a bot or Skip) fires Overdrive by a fixed rule: when its front ship drops under half hull, or at 9 s.
-// The rule (ghost, bots, Skip): when its front drops under half hull or at 10 s, on the enemy ship that hits hardest.
+// The rule (ghost, bots, Skip): when its front drops under half hull, or a few seconds after it is ready, on the enemy ship that hits hardest.
 export function autoOverdrive(f, side) {
   const s = f.sides[side], fr = s.line[0];
-  if (!canOverdrive(f, side) || !((fr && fr.hp < fr.maxhp * LFIGHT.od.ghostFrontBelow) || f.t >= LFIGHT.od.ghostAt)) return;
+  if (!canOverdrive(f, side) || !((fr && fr.hp < fr.maxhp * LFIGHT.od.ghostFrontBelow) || f.t >= s.od.next + LFIGHT.od.ghostWait)) return;
   const foe = f.sides[1 - side].line, best = foe.reduce((a, u) => (!a || u.atk / u.rate > a.atk / a.rate ? u : a), null);
   command(f, { type: 'od', side, target: best ? best.id : 0 });
 }
@@ -156,10 +157,11 @@ export function step(f, auto = [false, true]) {
 }
 
 // Whole fight at once (bots, balance, Skip): odTick = the tick the player fired Overdrive (-1 = never, 'auto' = by the rule).
+// odTick: 'auto' (the rule), -1 (never), a tick number (with odTarget), or the fight's own log of taps [{ tick, target }].
 export function runFight(fleetA, fleetB, seed = 1, odTick = 'auto', odTarget = 0) {
-  const f = createFight(fleetA, fleetB, seed);
+  const f = createFight(fleetA, fleetB, seed), plan = Array.isArray(odTick) ? odTick : typeof odTick === 'number' ? [{ tick: odTick, target: odTarget }] : [];
   while (f.phase === 'play') {
-    if (typeof odTick === 'number' && f.tick === odTick) command(f, { type: 'od', side: 0, target: odTarget });
+    for (const o of plan) if (o.tick === f.tick) command(f, { type: 'od', side: 0, target: o.target });
     step(f, [odTick === 'auto', true]);
     f.events.length = 0;
   }
