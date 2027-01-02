@@ -84,3 +84,10 @@ body[data-lean] #b-branch .br:not(.on) { opacity: .6; }
 body[data-lean][data-mode="leanhangar"] #sound-top, body[data-lean][data-mode="leanend"] #sound-top { display: none !important; }
 .lh-cards .card.rare { outline-color: #5ef0f0; } .lh-cards .card.legendary { outline-color: var(--gold); box-shadow: inset 0 0 22px rgba(255,216,74,.18); }
 .lean-hg .end-fleet .ef-row { margin-bottom: 14px; }
+/* round 3 */
+[data-screen="leanend"] .end-fleet { margin: 22px auto 4px; } [data-screen="leanend"] .end-fleet .ef-row { margin-bottom: 14px; }
+#le-tip { max-width: 520px; margin: 6px auto 10px; color: var(--parch, #e9dcb4); font-size: 15px; line-height: 1.35; }
+@media (min-width: 1600px) and (min-height: 900px) {
+  body[data-lean] #objective, body[data-lean] #corebox, body[data-lean] #res, body[data-lean] #ovbtns { zoom: 1.35; }
+  body[data-lean] #b-branch { zoom: 1.4; }
+}

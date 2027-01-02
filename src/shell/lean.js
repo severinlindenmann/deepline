@@ -4,7 +4,7 @@ import { S, A } from './state.js';
 import { mergeOptions } from '../sim/duel.js';
 import { newLeanRun, finishLean, leanNext, isBossDepth } from '../sim/lean.js';
 import { migrateRun, pickCard, currentNode, motherOf, chooseNode } from '../sim/run.js';
-import { MOTHERSHIPS } from '../sim/data.js';
+import { MOTHERSHIPS, COMBAT_KINDS } from '../sim/data.js';
 import { kv } from '../kv.js';
 import { cardButton, } from '../ui/cardui.js';
 import { fleetPicture } from '../ui/look.js';
@@ -86,6 +86,14 @@ function renderEnd() {
   $('le-fleet').innerHTML = fleetPicture(r.fleet, motherOf(r).look);
   $('le-stats').innerHTML = [['Best depth', b, b, ''], ['Sectors won', s.duels, s.duels, ''], ['Run time', A.fmt(s.time), s.time, 'time']].map(([k, v, n, f]) => `<div><span>${k}</span><b data-n="${+n || 0}" data-fmt="${f}">${v}</b></div>`).join('');
   countUp($('le-stats'));
+  $('le-tip').textContent = endTip(r);
+}
+// one line on why, and what helps next time (round 3: the end screen gave no cause)
+function endTip(r) {
+  const d = r.score || r.jump + 1, f = COMBAT_KINDS.reduce((a, k) => a + (r.fleet[k] || 0), 0);
+  if (isBossDepth(d)) return 'The Brood Heart outlasted you. Tip: save Overdrive for its last stand, and hit the spines while its shield is up.';
+  if (f <= 3) return 'The swarms wore your fleet down. Tip: Recall the fleet when a swarm comes, then send it back together.';
+  return 'The hive broke through to your mothership. Tip: keep a few ships home (Recall) when the swarm timer is low.';
 }
 
 // ---------- the bar and the first minute ----------
@@ -120,7 +128,7 @@ function say(m, all) {
     else if (T.has('merge') && !sim.player.stats.merged && !T.has('od')) { txt = 'Merge your fighters'; at = 'bar'; }
     else if (T.has('od') && !S.ui.overdrives && m.overdrive >= 100 && m.odLeft <= 0) { txt = 'Swarm! Overdrive'; at = 'bar'; }
   }
-  if (!txt && sim.phase === 'play' && m.nextWave <= 6 && !m.boss) { // round 2: the fleet is out and a swarm comes: a real reason for Recall
+  if (!txt && sim.phase === 'play' && m.nextWave <= 6 && !m.boss && (all || T.has('recall'))) { // round 2: the fleet is out and a swarm comes: a real reason for Recall
     const mo = sim.units.find(u => u.kind === 'mother'), out = sim.units.filter(u => u.side === 0 && u.kind !== 'miner' && u.kind !== 'mother' && mo && u.x - mo.x > 220).length;
     if (out >= 3) { txt = 'Swarm coming: Recall?'; at = 'bar'; }
   }
