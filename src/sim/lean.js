@@ -22,7 +22,7 @@ export function newLeanRun(seed, rank = 1, mother = 'prospector', lab = null, ca
 // The level of one lean sector: the normal sector of that tier, with the lean numbers on top. Past the end of the curve the hive keeps growing.
 export function leanLevel(run, node) {
   const L = sectorLevel(node, node.col, 0, !!run.cadet, false), over = Math.max(0, node.k - 4), O = LEAN.over;
-  const E = LEAN.early, warm = node.col === 1 ? E.core1 : node.col >= 2 && !node.boss ? 1 + E.core * Math.max(0, (E.till - node.col) / (E.till - 2)) : 1; // depths 2 to 5: a sector is a fight, not a walk over
+  const E = LEAN.early, warm = node.col === 1 ? E.core1 : node.col >= 2 && !node.boss ? 1 + E.core * Math.max(0, (E.till - node.col) / (E.till - 2)) : 1; // early depths: a sector is a fight, not a walk over
   L.coreHp = Math.round(L.coreHp * LEAN.coreMul * warm * (node.boss ? LEAN.bossCore : 1) * (1 + O.coreHp * over));
   L.hiveHp = +(L.hiveHp * (1 + O.hiveHp * over)).toFixed(2); L.hiveDmg = +(L.hiveDmg * (1 + O.hiveDmg * over)).toFixed(2);
   L.hive = { ...L.hive, waveStart: L.hive.waveStart + Math.round(O.waveStart * over) };

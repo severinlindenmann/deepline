@@ -6,7 +6,7 @@
 export const LEAN = {
   bossEvery: 3, step: 0.27, bossK: 0.3, bossCore: 0.35, coreMul: 0.7, miners: 3, keep: 10,
   over: { coreHp: 0.3, hiveHp: 0.2, hiveDmg: 0.08, waveStart: 0.6 },
-  early: { depths: 1, spines: 0, core: 1.2, core1: 6, till: 6, hive: { defCap: 3, spawnEvery: 11, waveStart: 2, firstWave: 45 } },
+  early: { depths: 1, spines: 0, core: 3, core1: 6, till: 8, hive: { defCap: 3, spawnEvery: 11, waveStart: 2, firstWave: 45 } },
   looks: ['quiet', 'rich'],
   cut: ['lance', 'pack', 'bastion', 'forge', 'vein', 'siege', 'autopilot'],
 };
