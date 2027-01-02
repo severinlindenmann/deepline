@@ -22,6 +22,7 @@ import './shell/pilotfile.js';
 import './shell/hall.js';
 import './shell/pause.js';
 import './shell/hud.js';
+import './shell/lean.js';
 // ---------- loop ----------
 function frame(now) {
   const gap = now - S.last;
@@ -86,7 +87,8 @@ async function boot() {
   A.syncDev(); A.syncSound(); A.dailyLabel();
   if (A.hasApi()) duelApi.available().then(ok => { S.vsOk = ok; $('vs-go').hidden = !ok; }); // the dev server has no relay
   if (window.DEEPLINE_VERSION) $('ver').innerHTML = `${window.DEEPLINE_VERSION} · <a href="versions" target="_top">all versions</a>`;
-  if (Q.get('dev') && Q.get('at')) A.devStart(Q.get('at'), Q.get('fleet') || 'auto');
+  if (S.lean) A.leanBoot();
+  else if (Q.get('dev') && Q.get('at')) A.devStart(Q.get('at'), Q.get('fleet') || 'auto');
   else if (Q.get('play') === '1') A.start(false);
   else if (Q.get('daily') === '1') A.startDaily(); // PER-326: a link straight into today's daily run
   requestAnimationFrame(frame);
@@ -94,6 +96,7 @@ async function boot() {
   window.__dl = {
     overlay: () => (S.ui && S.ui.ov) || '', keyOf, cap, keyRows: () => KEYS.map((k) => ({ id: k.id, key: keyOf(k.id), scope: k.scope })), helpRows: () => helpRows(), rebind: (id, key) => { setBinding(id, key); kv.set('deepline.keys', JSON.stringify(getOverrides())); A.fillCaps(); if (S.ui.ov) A.ovRender(); }, setOre: (n) => { S.sim.player.ore = n; }, setCrystal: (n) => { S.sim.player.crystal = n; }, setScrap: (n) => { S.sim.player.scrap = n; }, setOutFlow: (n) => { S.sim.mods.outFlow = n; }, addWreck: (dx, dy, scrap = 1) => { const m = S.sim.units.find(u => u.kind === 'mother'); S.sim.wrecks.push({ id: S.sim.nextId++, x: m.x + dx, y: m.y + dy, scrap, until: 1e9, kind: 'drone' }); }, /* PER-341 */ log: () => S.sim.log.map(c => ({ ...c })),
     hangarStep: (n) => A.hangarStep(n), ready: true, version: 'run-2026-12-30', storage: () => kv.where, dev: (where, fleet) => { S.dev = true; A.syncDev(); A.devStart(where, fleet); }, upgrade: (part) => { const ok = hangarUpgrade(S.run, part); if (ok) A.hangarRefresh(); return ok; }, sound: () => ({ sfxVol: sfx.sfxVol, musicVol: sfx.musicVol, on: sfx.on, started: sfx.started, music: sfx.music, mood: sfx.mood, musicStyle: sfx.musicStyle, sfxStyle: sfx.sfxStyle }), run: () => S.run, save: () => (loadSave()), resume: () => A.start(true), hangar: (w) => A.hangarAct(w), pick: (i) => A.chooseReward(i), leave: A.leave, node: (id) => { if (chooseNode(S.run, id)) { save(); A.enter(); return true; } return false; },
+    lean: () => A.leanInfo(), leanPick: (i) => A.leanPick(i), order: () => S.sim && { ...S.sim.player.order },
     pilot: () => ({ ...S.pilot, rank: rankOf(S.pilot.xp).rank }), setPilot: (xp) => { S.pilot.xp = xp; savePilot(); pilotHtml(); }, hard: (on) => { S.heatSel = on ? 1 : 0; pilotHtml(); }, heat: (n, m = '') => { S.heatSel = n; S.mutSel = m; pilotHtml(); },
     sendGhostForTest: () => A.sendGhost(),
     hall: () => A.hallList(), best: () => A.bestRun(), today: () => A.today(), daily: () => A.startDaily(), openHall: () => A.openHall(), endRun: () => A.runEnd(S.run.phase === 'won'), // PER-326

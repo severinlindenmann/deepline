@@ -17,7 +17,7 @@ import { spriteDataUrl } from '../render/sprites.js';
 // ---------- HUD ----------
 function hud(force) {
   if (!force && S.wall - S.ui.lastHud < 0.08) return; // summary() is not free: only build it when the HUD is redrawn (about 12 times a second)
-  const m = summary(S.sim);
+  const m = summary(S.sim), lean = !!(S.run && S.run.lean);
   S.ui.lastHud = S.wall;
   put('ore', m.ore, 'textContent'); put('ore-flow', m.outFlow ? `+${m.outFlow.toFixed(1)}/s from outposts` : '', 'textContent'); put('crystal', m.crystal, 'textContent');
   $('alloy-box').hidden = m.alloy === null; if (m.alloy !== null) put('alloy', m.alloy, 'textContent');
@@ -25,15 +25,15 @@ function hud(force) {
   put('fleet', `${m.fighters} · ${m.heavies} · ${m.elites}`, 'textContent');
   put('fl-n-fighter', m.fighters, 'textContent'); put('fl-n-heavy', m.heavies, 'textContent'); put('fl-n-elite', m.elites, 'textContent');
   put('miners', m.miners, 'textContent');
-  if (S.ui.minersPrev > m.miners && S.mode === 'play') toast(`A miner was lost, so less ore. Build another${capNote('miner')}`, 'warn');
+  if (S.ui.minersPrev > m.miners && S.mode === 'play' && !lean) toast(`A miner was lost, so less ore. Build another${capNote('miner')}`, 'warn');
   S.ui.minersPrev = m.miners;
   const mom = S.sim.units.find(u => u.kind === 'mother'), core = S.sim.units.find(u => u.kind === 'core');
   $('mother-bar').style.width = (mom ? mom.hp / mom.maxhp * 100 : 0) + '%';
   $('core-bar').style.width = (core ? core.hp / core.maxhp * 100 : 0) + '%';
   const nm = S.sim.level.name || 'Hive outpost';
-  put('obj-name', S.run ? nm : 'Deepline', 'textContent'); put('mother-n', (mom ? Math.round(mom.hp / mom.maxhp * 100) : 0) + ' %', 'textContent');
+  put('obj-name', lean ? A.leanName() : S.run ? nm : 'Deepline', 'textContent'); put('mother-n', (mom ? Math.round(mom.hp / mom.maxhp * 100) : 0) + ' %', 'textContent');
   const bossTag = !m.boss ? '' : m.enraged ? ' · last stand' : m.bossPhase === 2 ? (m.shieldUp > 0 ? ' · phase 2 · SHIELD UP' : ` · phase 2 · shield in ${Math.ceil(m.shieldIn)} s`) : ' · phase 1' + (m.regrowing ? ` · ${m.regrowing} spine${m.regrowing > 1 ? 's' : ''} regrowing` : '');
-  put('core-label', (m.boss ? nm + bossTag : m.enraged ? 'Hive outpost · enraged' : 'Hive outpost') + (m.spines ? ` · ${m.spines} ${m.mortars ? 'guns' : m.spines > 1 ? 'spines' : 'spine'}${m.boss ? '' : ' guard the core'}` : ' · core open'), 'textContent');
+  put('core-label', (m.boss ? nm + bossTag : m.enraged ? 'Hive outpost · enraged' : 'Hive outpost') + (m.spines ? ` · ${m.spines} ${m.mortars ? 'guns' : m.spines > 1 ? 'spines' : 'spine'}${m.boss ? '' : ' guard the core'}` : ' · core open') + (lean ? ((c) => c ? ` · ${Math.max(1, Math.round(c.hp / c.maxhp * 100))} %` : '')(S.sim.units.find(u => u.kind === 'core')) : ''), 'textContent'); // PER-418: the hive bar says how much is left
   const drones = S.sim.units.filter(u => u.kind === 'drone' && u.wave).length;
   if (m.convoys > (S.ui.convoySeen || 0)) { const cv = S.sim.units.find(u => u.kind === 'convoy'); toast(`Hive convoy with ${cv ? cv.cargo : '?'} ore and escorts: kill it before it reaches the core` + (S.sim.mods.plunder ? ' (plunder it!)' : ''), 'warn'); }
   S.ui.convoySeen = m.convoys;
@@ -49,7 +49,7 @@ function hud(force) {
   if (over) put('wave', S.sim.phase === 'won' ? 'hive core destroyed' : 'mothership lost', 'textContent');
   else put('wave', drones ? `${drones} drones attacking` : m.nextWave <= TELEGRAPH.lead && !m.enraged ? `swarm of ${m.nextWaveSize} in ${Math.ceil(m.nextWave)} s` : `next swarm in ${Math.ceil(m.nextWave)} s`, 'textContent');
   $('wave').classList.toggle('hot', !over && (drones > 0 || m.nextWave < TELEGRAPH.lead));
-  put('recall-what', m.recall ? 'Miners to work' : 'Recall miners', 'textContent'); put('recall-sub', m.recall ? 'miners are home' : 'home, repair field', 'textContent');
+  put('recall-what', lean ? 'Recall' : m.recall ? 'Miners to work' : 'Recall miners', 'textContent'); put('recall-sub', lean ? 'fleet home' : m.recall ? 'miners are home' : 'home, repair field', 'textContent');
   $('b-recall').classList.toggle('active', m.recall);
   for (const b of document.querySelectorAll('[data-auto]')) b.classList.toggle('on', !!m.auto[b.dataset.auto]);
   A.autoState(m);
@@ -63,13 +63,13 @@ function hud(force) {
   const can = mergeOptions(S.sim, br).some(m => m.branch), key = br + (can ? '+' : '-') + innerWidth + 'x' + innerHeight; // PER-413: the bar is placed again after a resize or turn (it stayed at its first place, below a phone landscape screen)
   if ($('b-branch') && S.ui.branchKey !== key) {
     S.ui.branchKey = key; $('b-branch').innerHTML = branchPickHtml(br, can);
-    const mb = $('b-merge').getBoundingClientRect(), ab = $('actions').getBoundingClientRect(), z = parseFloat(getComputedStyle(document.body).zoom) || 1; // float above the Merge button (the bar clips what is outside it)
+    const mb = $('b-merge').getBoundingClientRect(), ab = $(lean ? 'lean-bar' : 'actions').getBoundingClientRect(), z = parseFloat(getComputedStyle(document.body).zoom) || 1; // float above the Merge button (the bar clips what is outside it)
     $('b-branch').style.setProperty('--bx', Math.round(mb.left / z) + 'px'); $('b-branch').style.setProperty('--by', Math.round(ab.top / z - 40) + 'px'); messageLane();
   }
   const odPct = m.odLeft > 0 ? m.odLeft / m.odTotal * 100 : m.overdrive;
   $('od-ring').style.setProperty('--p', Math.round(odPct));
   const odLeftToFull = Math.ceil((OVERDRIVE.max - m.overdrive) / (OVERDRIVE.perSecond * (S.sim.mods.odRate || 1)));
-  put('od-sub', m.odLeft > 0 ? `${m.odMode === 'bulwark' ? 'Bulwark ' : ''}${m.odLeft.toFixed(0)} s left` : m.overdrive >= 100 ? 'ready: Burst or Bulwark' : `full in ${odLeftToFull} s`, 'textContent');
+  put('od-sub', lean && m.odLeft <= 0 && m.overdrive >= 100 ? 'ready: 2x fire' : m.odLeft > 0 ? `${m.odMode === 'bulwark' ? 'Bulwark ' : ''}${m.odLeft.toFixed(0)} s left` : m.overdrive >= 100 ? 'ready: Burst or Bulwark' : `full in ${odLeftToFull} s`, 'textContent');
   $('b-od').classList.toggle('run', m.odLeft > 0);
   if (m.overdrive < 100 || m.odLeft > 0) $('od-ask').hidden = true; // PER-410: the pick closes when Overdrive is not ready
   if (S.run && S.run.branchAsked) $('branch-ask').hidden = true;
@@ -78,15 +78,16 @@ function hud(force) {
   $('b-od').classList.toggle('active', m.odLeft > 0);
   $('b-od').classList.toggle('off', m.overdrive < 100 && m.odLeft <= 0);
   syncQueue();
-  const tut = S.run && S.run.jump === 0 && !Q.get('bot');
+  const tut = S.run && S.run.jump === 0 && !Q.get('bot') && !lean;
   const o = tut || !S.run ? currentObjective(m, S.ui) : null;
-  const html = o ? keyText(o.text, TOUCH) : tut ? 'Outpost clear.' : sectorText(m);
+  const html = lean ? '' : o ? keyText(o.text, TOUCH) : tut ? 'Outpost clear.' : sectorText(m);
   if (html !== S.ui.shownObjective) { S.ui.shownObjective = html; $('obj-text').innerHTML = html; $('objective').classList.remove('pop'); void $('objective').offsetWidth; $('objective').classList.add('pop'); }
   put('obj-list', OBJECTIVES.filter(x => S.ui.seen.has(x.id)).map(x => `<li class="${S.ui.done.has(x.id) ? 'done' : x === o ? 'now' : ''}"></li>`).join(''));
-  if (S.mode === 'play' && S.run && !tut && S.sim.t > 3) firstHint(m.boss ? ['boss'] : S.run.jump >= 1 ? ['stances', 'overlays'] : []); // PER-358
+  if (S.mode === 'play' && S.run && !tut && !lean && S.sim.t > 3) firstHint(m.boss ? ['boss'] : S.run.jump >= 1 ? ['stances', 'overlays'] : []); // PER-358
   { const b = S.sim.bounty && BOUNTIES.find(x => x.id === S.sim.bounty.id), nx = S.run && !S.sim.level.boss ? nextText(S.run) : [];
     put('bty', bountyHud(b, bountyState(S.sim, b), `<kbd>${cap('bounty')}</kbd>`) + (nx.length && S.sim.t < 30 ? `<div class="bty next"><span><b>From the event:</b> ${nx.join(', ')}.</span></div>` : '')); }
   put('clock', fmt(m.t), 'textContent');
+  if (lean) A.leanHud(m);
   return m;
 }
 // build queue (F9, PER-391): a strip over the command bar names every ship being built, the first with its progress and seconds left.

@@ -13,6 +13,8 @@ Plain JavaScript ES modules and Canvas 2D: **no build step, no engine, no depend
 Made by [Severin Lindenmann](https://severin.io) together with Claude Code. Licence: [MIT](LICENSE).
 
 ## Play it
+The plain address is the **lean game** (PER-418, `docs/lean.md`): endless depth, four buttons (Fighter, Merge, Overdrive, Recall), tap to send the fleet. The full classic game is at `?classic=1` (a small Classic button in the menu).
+
 Needs Python 3 and [uv](https://docs.astral.sh/uv/) only for the dev tool; any static server works:
 ```
 python3 -m http.server -b 127.0.0.1 8000    # then open http://127.0.0.1:8000/?play=1

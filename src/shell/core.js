@@ -50,7 +50,7 @@ export function pilotHtml() {
 // A dev run (dev mode) is never saved over the real run.
 // Phones have no keys: the tutorial says Tap instead of Press (PER-302).
 export const TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-export function save() { if (!S.run || S.run.dev) return; if (S.run.found && addCodex(S.pilot, S.run.found).length) savePilot(); /* PER-322: found evolutions go into the pilot's codex */ try { if (S.run.phase === 'won' || S.run.phase === 'lost') kv.remove(SAVE); else kv.set(SAVE, JSON.stringify(S.run)); } catch (e) { /* private mode */ } }
+export function save() { if (!S.run || S.run.dev) return; if (S.run.found && addCodex(S.pilot, S.run.found).length) savePilot(); /* PER-322: found evolutions go into the pilot's codex */ try { const key = S.run.lean ? 'deepline.lean' : SAVE; if (S.run.phase === 'won' || S.run.phase === 'lost') kv.remove(key); else kv.set(key, JSON.stringify(S.run)); } catch (e) { /* private mode */ } }
 export function loadSave() { try { const r = JSON.parse(kv.get(SAVE) || 'null'); return migrateRun(r); } catch (e) { return null; } }
 
 // A duel from the title screen demo (plain level 1) or from the run (level object, fleet and cards).

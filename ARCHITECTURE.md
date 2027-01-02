@@ -31,6 +31,7 @@ The player acts only through `command(state, cmd)`; seed + command log replays a
 | change keys or touch | `src/shell/input.js` (bindings in `src/ui/keys.js`) |
 | add a test hook | `window.__dl` in `src/main.js` |
 | live 1v1 | `src/sim/versus.js`, `src/ui/versus.js`, server in `publish/deepline` |
+| the lean game (default start, PER-418): endless depth, 4 buttons, first minute | numbers in `src/sim/data/lean.js` (`LEAN`: boss every 3rd depth, step per depth, fleet cap, early sectors); run and level in `src/sim/lean.js`; the miners rule in `src/sim/miners.js` (only when the duel has `mods.lean`, and the sim then ignores formation, stance, autopilot, bounty, field and craft commands); bots and whole lean runs in `src/sim/leanplay.js` (`node tmp/leansim.mjs`-style sweeps); screens, button unlocks and the first-minute word in `src/shell/lean.js`; looks in `css/lean.css` (everything scoped to `body[data-lean]`). Lean is on for a plain address; `?classic=1` or any `mode=` (tests, old links) is the classic game. Balance: `python3`-free sweep = `playLean(seed, 'classic'\|'smart', maxDepth)` |
 | daily run, run history, Hall of fleets, share card | `src/sim/hall.js` (rules), `src/ui/hall.js` + `src/ui/share.js` (page, card text), `src/shell/hall.js` (wiring), board `api/daily` in `publish/deepline` |
 
 ## Styles (css/, PER-347)

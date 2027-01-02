@@ -52,7 +52,7 @@ export function makeRenderer(screen) {
   function follow(s) {
     let sx = 0, n = 0;
     for (const u of s.units) if (u.side === 0 && u.kind !== 'miner') { sx += u.x; n++; }
-    const want = n ? sx / n : 320;
+    const mo = s.units.find(u => u.kind === 'mother'), want = n ? sx / n : mo ? mo.x + 120 : 320;
     camX += (want - camX) * 0.08; placeCam();
   }
 
@@ -384,15 +384,19 @@ export function makeRenderer(screen) {
 
   // PER-317: the hive is off screen on a phone held upright: a small arrow at the edge shows where it is
   function hiveArrow(s, t) {
+    const mo = s.units.find(u => u.kind === 'mother'); if (mo && s.mods && s.mods.lean) edgeArrow(mo, 'ship', K.cyan2 || '#5ee0ff', '#d0f6ff', t, 34); // PER-418: the way home when the camera follows the fleet out
     const core = s.units.find(u => u.kind === 'core'); if (!core || core.hp <= 0) return;
+    edgeArrow(core, 'hive', K.hive9 || '#ff5a8a', '#ffd0de', t);
+  }
+  function edgeArrow(core, label, fill, ink, t, half = 0) { // half: the ship's half length, so the arrow shows only once all of it is off screen
     const sx = core.x * scale + ox, sy = core.y * scale + oy, dpr = window.devicePixelRatio || 1;
-    if (sx >= 0 && sx <= screen.width) return;
+    if (sx + half * scale >= 0 && sx - half * scale <= screen.width) return;
     const right = sx > screen.width, u = 3 * dpr, x = right ? screen.width - 14 * dpr : 14 * dpr;
     const y = Math.max(oy + 18 * dpr, Math.min(oy + WORLD.h * scale - 18 * dpr, sy)), d = right ? 1 : -1, pulse = 1 + 0.15 * Math.sin(t * 5);
-    sg.save(); sg.globalAlpha = 0.9; sg.fillStyle = K.hive9 || '#ff5a8a';
+    sg.save(); sg.globalAlpha = 0.9; sg.fillStyle = fill;
     sg.beginPath(); sg.moveTo(x + d * 4 * u * pulse, y); sg.lineTo(x - d * 3 * u, y - 5 * u); sg.lineTo(x - d * 3 * u, y + 5 * u); sg.closePath(); sg.fill();
-    sg.font = `${Math.round(11 * dpr)}px sans-serif`; sg.textAlign = right ? 'right' : 'left'; sg.fillStyle = '#ffd0de';
-    sg.fillText('hive', x - d * 6 * u, y + 4 * dpr);
+    sg.font = `${Math.round(11 * dpr)}px sans-serif`; sg.textAlign = right ? 'right' : 'left'; sg.fillStyle = ink;
+    if (label === 'ship') { sg.textAlign = 'center'; sg.fillText(label, x + 4 * dpr, y - 7 * u); } else sg.fillText(label, x - d * 6 * u, y + 4 * dpr);
     sg.restore();
   }
 

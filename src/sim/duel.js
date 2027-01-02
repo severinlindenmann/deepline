@@ -4,6 +4,7 @@ import { makeRng } from './rng.js';
 import { sin, cos, atan2, hypot } from './dmath.js';
 import { autoThink, AUTO_KEYS } from './auto.js';
 import { aiThink } from './ai.js';
+import { minerThink } from './miners.js';
 import { setFormation, setStance, stanceTarget, stanceOf, breakOff } from './stance.js';
 import { mkOf, branchOf, branchFits, pickMerge, branchStep, wardTaken, branchSplit, arcJumps } from './branch.js';
 import { AUTO_PLANS, MODULE_FX, UNITS, MERGES, AUTO, OVERDRIVE, LEVELS, WORLD, COMBAT, REPAIR, REPAIR_DRONE, RALLY, FORMATIONS, ELITES, VARIANTS, BOSS, AI, ECON, FIELD_UPGRADES, FIELD_STEP, WAVE_MAX, COMBAT_KINDS, TIER, MOTHERSHIPS, PLUNDER, SMELTER, CONVOY, BOUNTY, WRECKS, MINES, CRAFT, HAUL, BRANCHES } from './data.js';
@@ -127,6 +128,7 @@ export function command(s, cmd) {
 
 function applyCmd(s, c) {
   const P = s.player, mother = s.units.find(u => u.kind === 'mother');
+  if (s.mods.lean && LEAN_OFF.includes(c.type)) return false; // PER-418: the lean game has no formations, stances, autopilot, field upgrades, bounties or crafting
   if (c.type === 'build') {
     const d = UNITS[c.kind], cost = buildCost(s, c.kind);
     if (!d || !d.cost || !canBuild(s, c.kind) || P.ore < cost || P.crystal < (d.crystal || 0) || P.queue.length >= 5) return false;
@@ -315,6 +317,7 @@ function doMerge(s, branch) {
 }
 
 const BR_API = { add: (...a) => add(...a), ev: (...a) => ev(...a), hurt: (...a) => hurt(...a), dist: (a, b) => dist(a, b) };
+const LEAN_OFF = ['auto', 'autoplan', 'bounty', 'craft', 'field', 'formation', 'smelt', 'stance'];
 const AUTO_API = { apply: (s, c) => applyCmd(s, { ...c, auto: true }), merge: doMerge, options: mergeOptions, isFighter: (u) => FIGHTERS.includes(u.kind), tier: TIER, ship: shipOf, craftBlocked };
 
 // ---------- one fixed step ----------
@@ -408,6 +411,7 @@ export function step(s) {
   planFormation(s);
   autoThink(s, AUTO_API);
   aiThink(s, AUTO_API);
+  minerThink(s);
   for (const u of s.units) think(s, u, mother, core, od);
   separate(s);
   // repair field around the mothership: full rate while the fleet is recalled, a part of it later on (level 2)
