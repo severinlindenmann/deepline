@@ -25,7 +25,7 @@ def run(url=None, speed=6, headed=False, timeout=240, shots=None):
         port = free_port()
         env = dict(os.environ, PORT=str(port), DATA_DIR=tempfile.mkdtemp(prefix='duel-data-'), STATIC_DIR=static)
         srv = subprocess.Popen([sys.executable, 'main.py'], cwd=APP, env=env)
-        url = f'http://127.0.0.1:{port}/'
+        url = f'http://127.0.0.1:{port}/?mode=classic'  # PER-418: a plain address is the lean game; the live 1v1 lobby is on the classic title
         for _ in range(50):
             try: socket.create_connection(('127.0.0.1', port), 0.2).close(); break
             except OSError: time.sleep(0.1)
