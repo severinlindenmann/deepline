@@ -111,3 +111,15 @@ console.log('league ok: dock, merges, systems, freeze, save, fight replay, speci
   must(!leagueCmd(r, { t: 'pick', i: 0 }), 'full: a pick without drop is refused');
   must(leagueCmd(r, { t: 'pick', i: 0, drop: 1 }) && r.systems.length === 5 && r.systems.includes('hive') && !r.systems.includes('plating') && !r.pick, 'full: the pick swaps the chosen system out');
 }
+
+// a fight where your side's Overdrive runs by the rule (Skip) replays from its log tap for tap
+{
+  const A = { mother: 'prospector', line: [{ k: 'fighter', mk: 2, n: 0 }, { k: 'swarmer', mk: 1, n: 0 }, { k: 'longbow', mk: 1, n: 0 }], systems: ['capacitor'] };
+  const B = { mother: 'prospector', line: [{ k: 'bulwark', mk: 2, n: 0 }, { k: 'mender', mk: 1, n: 0 }, { k: 'lancer', mk: 1, n: 0 }], systems: [] };
+  const f = createFight(A, B, 21); for (let i = 0; i < 60; i++) step(f, [false, true]);
+  command(f, { type: 'od', side: 0, target: f.sides[1].line[1].id });
+  while (f.phase === 'play') step(f, [true, true]);
+  const mine = f.log.filter(x => x.side === 0);
+  must(mine.length >= 2, 'Skip fires your Overdrive again by the rule: ' + mine.length);
+  must(hash(runFight(A, B, 21, mine)) === hash(f), 'a skipped fight replays from its log');
+}

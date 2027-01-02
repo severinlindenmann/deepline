@@ -137,8 +137,9 @@ function checkEnd(f) {
 // One fixed step. auto = [side 0 uses the rule, side 1 uses the rule] (the ghost always does).
 export function step(f, auto = [false, true]) {
   if (f.phase !== 'play') return;
-  f.t += LFIGHT.dt; f.tick++;
+  // the rule's Overdrive first, at the same tick a tap between steps would be logged, so a log replays exactly
   for (let s = 0; s < 2; s++) if (auto[s]) autoOverdrive(f, s);
+  f.t += LFIGHT.dt; f.tick++;
   const order = f.tick % 2 ? [0, 1] : [1, 0];
   for (const s of order) {
     const side = f.sides[s], fast = side.od.left > 0 ? LFIGHT.od.fire : 1;
@@ -179,7 +180,7 @@ export function whyLine(f) {
   const best = (side) => { const st = f.all.filter(u => u.side === side && !u.mini); return st.length ? st.reduce((a, b) => b.dealt > a.dealt ? b : a) : null; };
   const me = best(0), them = best(1), t = Math.round(f.t);
   if (f.phase === 'won') return me ? `Won in ${t} s: your ${me.name} did the most damage (${me.dealt}${me.kills ? `, ${me.kills} kill${me.kills > 1 ? 's' : ''}` : ''}).` : `Won in ${t} s.`;
-  if (f.phase === 'lost') return them ? `Lost in ${t} s: their ${them.name} did ${them.dealt} damage${them.sp ? ` (${them.sp})` : ''}. ${f.sides[1].line.length} of their ships were left.` : `Lost in ${t} s.`;
+  if (f.phase === 'lost') return them ? `Lost in ${t} s: their ${them.name} did ${them.dealt} damage${them.sp ? ` (${them.sp})` : ''}. ${f.sides[1].line.length === 1 ? '1 of their ships was' : `${f.sides[1].line.length} of their ships were`} left.` : `Lost in ${t} s.`;
   return `Draw after ${t} s: both lines ran out at the same time. No heart lost.`;
 }
 
