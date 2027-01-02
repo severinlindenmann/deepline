@@ -411,7 +411,7 @@ export function step(s) {
   planFormation(s);
   autoThink(s, AUTO_API);
   aiThink(s, AUTO_API);
-  minerThink(s, AUTO_API);
+  minerThink(s);
   for (const u of s.units) think(s, u, mother, core, od);
   separate(s);
   // repair field around the mothership: full rate while the fleet is recalled, a part of it later on (level 2)

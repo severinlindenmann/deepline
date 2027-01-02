@@ -120,6 +120,10 @@ function say(m, all) {
     else if (T.has('merge') && !sim.player.stats.merged && !T.has('od')) { txt = 'Merge your fighters'; at = 'bar'; }
     else if (T.has('od') && !S.ui.overdrives && m.overdrive >= 100 && m.odLeft <= 0) { txt = 'Swarm! Overdrive'; at = 'bar'; }
   }
+  if (!txt && sim.phase === 'play' && m.nextWave <= 6 && !m.boss) { // round 2: the fleet is out and a swarm comes: a real reason for Recall
+    const mo = sim.units.find(u => u.kind === 'mother'), out = sim.units.filter(u => u.side === 0 && u.kind !== 'miner' && u.kind !== 'mother' && mo && u.x - mo.x > 220).length;
+    if (out >= 3) { txt = 'Swarm coming: Recall?'; at = 'bar'; }
+  }
   if (el.textContent !== txt) el.textContent = txt;
   if (!txt) return;
   const z = parseFloat(getComputedStyle(document.body).zoom) || 1;

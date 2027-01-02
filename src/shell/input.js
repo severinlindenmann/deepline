@@ -139,6 +139,8 @@ screen.addEventListener('pointerdown', (e) => {
   if (S.run && S.run.lean && S.mode === 'play') { // PER-418: a phone held upright does not show the hive; a tap at the right edge, where its arrow points, sends the fleet at it
     const core = S.sim.units.find(u => u.kind === 'core');
     if (core && R.toScreen(core.x, core.y).x > r.right && e.clientX > r.left + (r.right - r.left) * 0.75) w = { x: core.x, y: core.y };
+    const mo = S.sim.units.find(u => u.kind === 'mother'); // and the ship arrow at the left edge: the fleet flies home
+    if (mo && R.toScreen(mo.x, mo.y).x < r.left && e.clientX < r.left + (r.right - r.left) * 0.2) { A.leanRecall(); return; }
   }
   if (w.x < 0 || w.y < 0 || w.x > 640 || w.y > 360) return;
   act({ type: 'order', x: Math.round(w.x), y: Math.round(w.y) });
