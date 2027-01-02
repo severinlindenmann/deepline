@@ -22,7 +22,6 @@ import './shell/pilotfile.js';
 import './shell/hall.js';
 import './shell/pause.js';
 import './shell/hud.js';
-import './shell/league.js';
 // ---------- loop ----------
 function frame(now) {
   const gap = now - S.last;
@@ -87,8 +86,7 @@ async function boot() {
   A.syncDev(); A.syncSound(); A.dailyLabel();
   if (A.hasApi()) duelApi.available().then(ok => { S.vsOk = ok; $('vs-go').hidden = !ok; }); // the dev server has no relay
   if (window.DEEPLINE_VERSION) $('ver').innerHTML = `${window.DEEPLINE_VERSION} · <a href="versions" target="_top">all versions</a>`;
-  if (Q.get('league') === '1') { if (Q.get('dev') && Q.get('lat')) A.leagueDev(Number(Q.get('lat'))); else A.leagueOpen(); } // PER-417
-  else if (Q.get('dev') && Q.get('at')) A.devStart(Q.get('at'), Q.get('fleet') || 'auto');
+  if (Q.get('dev') && Q.get('at')) A.devStart(Q.get('at'), Q.get('fleet') || 'auto');
   else if (Q.get('play') === '1') A.start(false);
   else if (Q.get('daily') === '1') A.startDaily(); // PER-326: a link straight into today's daily run
   requestAnimationFrame(frame);
