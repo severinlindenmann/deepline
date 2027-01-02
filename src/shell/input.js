@@ -15,6 +15,7 @@ import { $, put, screen, R, sfx, pilotHtml, save, setMode } from './core.js';
 function act(c) {
   if (S.mode === 'versus') return A.vsAct(c);
   if (S.mode !== 'play') return false;
+  if (S.run && S.run.lean && c.type === 'build' && c.kind === 'miner') return false; // PER-418: the game looks after the miners
   if (c.type === 'merge' && !c.branch && S.run && !S.run.branchAsked && (mergeOptions(S.sim).slice(-1)[0] || {}).branch) { askBranch(); return false; } // PER-410 E: the first Mk I merge of a run asks once (a pick in the hangar counts)
   if (c.type === 'overdrive' && !c.mode && S.sim.player.overdrive >= 100 && S.sim.player.odLeft <= 0 && c.ask) { askOverdrive(); return false; } // PER-410 A: from the button
   const ok = command(S.sim, c);
@@ -103,6 +104,7 @@ addEventListener('keydown', (e) => {
     else if (is('hgmerge', k)) A.hangarAct('merge'); else if (is('hgbuild', k)) A.hangarAct('build'); else if (is('hgauto', k)) A.hangarAct('auto'); else if (is('next', k)) A.leave();
     return;
   }
+  if (S.mode === 'leanhangar') { const n = [1, 2, 3].find((i) => is('card' + i, k)); if (n) A.leanPick(n - 1); return; }
   if (S.mode === 'event') { if (['1', '2', '3'].includes(k)) A.eventPick(+k - 1); return; }
   if (S.mode === 'map') { const a = availableNodes(S.run), n = [1, 2, 3, 4].find((i) => is('node' + i, k)); if (n && a[n - 1]) { chooseNode(S.run, a[n - 1].id); sfx.play('jump'); save(); A.enter(); } return; }
   if (S.mode === 'lobby' && k === 'escape') { if (S.vs) A.lobby(); else setMode('title'); return; }
@@ -125,7 +127,7 @@ addEventListener('keydown', (e) => {
   else if (is('rebuild', k) && S.mode === 'play' && S.sim && S.sim.player.scrap !== undefined) act({ type: 'craft', id: 'rebuild' });
   else if (is('miner', k)) act({ type: 'build', kind: 'miner' });
   else if (is('merge', k)) act({ type: 'merge' });
-  else if (is('recall', k)) act({ type: 'retreat' });
+  else if (is('recall', k)) { if (S.run && S.run.lean) A.leanRecall(); else act({ type: 'retreat' }); }
   else if (is('auto', k)) act({ type: 'auto', key: 'all' });
   else if (is('od', k)) { e.preventDefault(); $('od-ask').hidden = true; act({ type: 'overdrive' }); }
   else if (is('odb', k)) act({ type: 'overdrive', mode: 'bulwark' });
@@ -133,11 +135,15 @@ addEventListener('keydown', (e) => {
 });
 screen.addEventListener('pointerdown', (e) => {
   if (S.mode !== 'play' && S.mode !== 'versus') return;
-  const r = screen.getBoundingClientRect(), w = R.toWorld(e.clientX - r.left, e.clientY - r.top);
+  const r = screen.getBoundingClientRect(); let w = R.toWorld(e.clientX - r.left, e.clientY - r.top);
+  if (S.run && S.run.lean && S.mode === 'play') { // PER-418: a phone held upright does not show the hive; a tap at the right edge, where its arrow points, sends the fleet at it
+    const core = S.sim.units.find(u => u.kind === 'core');
+    if (core && R.toScreen(core.x, core.y).x > r.right && e.clientX > r.left + (r.right - r.left) * 0.8) w = { x: core.x, y: core.y };
+  }
   if (w.x < 0 || w.y < 0 || w.x > 640 || w.y > 360) return;
   act({ type: 'order', x: Math.round(w.x), y: Math.round(w.y) });
 });
-screen.addEventListener('contextmenu', (e) => { e.preventDefault(); act({ type: 'retreat' }); });
+screen.addEventListener('contextmenu', (e) => { e.preventDefault(); if (S.run && S.run.lean) A.leanRecall(); else act({ type: 'retreat' }); });
 $('b-fighter').onclick = () => act({ type: 'build', kind: mainKind() });
 $('ms-back').onclick = () => setMode('title');
 $('roster').addEventListener('click', (e) => { const b = e.target.closest('[data-build]'); if (b) act({ type: 'build', kind: b.dataset.build }); });
@@ -152,8 +158,8 @@ $('b-branch').onclick = (e) => {
   if (now) act({ type: 'merge', branch: k });
   else if (act({ type: 'branch', branch: k }) || S.sim.player.branch === k) A.toast(`Next merges: ${BRANCHES[k].name}. ${BRANCHES[k].text}`);
 };
-$('b-recall').onclick = () => act({ type: 'retreat' });
-$('b-od').onclick = () => act({ type: 'overdrive', ask: true });
+$('b-recall').onclick = () => { if (S.run && S.run.lean) A.leanRecall(); else act({ type: 'retreat' }); };
+$('b-od').onclick = () => act(S.run && S.run.lean ? { type: 'overdrive', mode: 'burst' } : { type: 'overdrive', ask: true });
 $('b-auto').onclick = () => { if (act({ type: 'auto', key: 'all' })) sfx.play('card'); };
 for (const b of document.querySelectorAll('[data-order]')) b.onclick = () => giveOrder(b.dataset.order);
 $('hard').onclick = () => { const a = heatAvailable(S.pilot, HEAT.length); S.heatSel = S.heatSel >= a ? 0 : S.heatSel + 1; pilotHtml(); };

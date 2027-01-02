@@ -19,6 +19,7 @@
 <link rel="stylesheet" href="css/modules.css">
 <link rel="stylesheet" href="css/polish.css">
 <link rel="stylesheet" href="css/shop.css">
+<link rel="stylesheet" href="css/lean.css">
 </head>
 <body data-mode="title">
 <div id="stage"><canvas id="screen"></canvas></div>
@@ -91,6 +92,7 @@
     <button id="easy" hidden>Easy: off</button>
     <button id="hard" hidden>Harder run: off</button>
     <button id="mut" hidden>Handicap: none</button>
+    <a id="to-lean" href="./">Back to the lean game</a>
     <div id="ver"></div>
   </div>
 </div>
@@ -229,6 +231,22 @@
     <div class="cta"><button class="go" id="vs-again">Duel again</button> <button class="go alt" id="vs-title">Title</button></div>
   </div>
 </div>
+<div class="screen" data-screen="leanhangar" hidden>
+  <div class="panel card-main lean-hg">
+    <div class="sub" id="lh-sub">Depth cleared</div><h2 id="lh-title">Pick one</h2>
+    <div class="end-fleet" id="lh-fleet"></div>
+    <div id="lh-cards" class="lh-cards"></div>
+    <div class="note" id="lh-next"></div>
+  </div>
+</div>
+<div class="screen lost" data-screen="leanend" hidden>
+  <div class="panel card-main">
+    <div class="sub" id="le-sub">Signal lost</div><h2 id="le-title">You fell at depth 1</h2><div class="rule"></div>
+    <div class="end-fleet" id="le-fleet"></div><div class="stats" id="le-stats"></div>
+    <div class="cta"><button class="go" id="le-again">Dive again</button> <button class="go alt" id="le-classic">Classic game</button></div>
+  </div>
+</div>
+<div id="lean-say"></div>
 <script type="module" src="src/main.js"></script>
 </body>
 </html>

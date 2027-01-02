@@ -1,0 +1,64 @@
+/* The lean game (PER-418): 4 big buttons, a bare HUD, endless depth. Everything is scoped to body[data-lean]; the classic game is untouched. Linked last. */
+body[data-lean] #actions, body[data-lean] #ovbtns #b-map, body[data-lean] #ovbtns #b-inv, body[data-lean] #ovbtns #b-help, body[data-lean] #b-help-top,
+body[data-lean] #res > div:nth-child(2), body[data-lean] #ore-flow, body[data-lean] #alloy-box, body[data-lean] #scrap-box, body[data-lean] #devtag,
+body[data-lean] #objective #obj-text, body[data-lean] #bty, body[data-lean] #obj-list, body[data-lean] #roster, body[data-lean] #od-ask,
+body[data-lean] #pm-menu, body[data-lean] #pm-auto-line, body[data-lean] #pm-keys-line { display: none !important; }
+body[data-lean] #ovbtns { padding: 4px; } body[data-lean] #ovbtns #b-pause b { font-size: 13px; }
+body:not([data-lean]) #lean-bar, body:not([data-lean]) #lean-say, body:not([data-lean]) #pm-lean { display: none; }
+body:not([data-lean]) #to-lean { display: inline-block; margin-top: 10px; color: var(--cyan); font-size: 13px; text-align: center; }
+body[data-lean] #to-lean { display: none; }
+
+/* the bar: the four buttons moved here at start (they keep their ids and handlers) */
+#lean-bar { display: flex; gap: 10px; justify-content: center; align-items: stretch; width: 100%; pointer-events: auto; }
+#lean-bar > button { all: unset; box-sizing: border-box; cursor: pointer; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  min-width: 150px; min-height: 64px; padding: 8px 14px; background: var(--plum, #1c1533); outline: 2px solid var(--edge, #3a2f5c); outline-offset: -2px; text-align: center; color: var(--cream, #fff3d0); font-family: var(--H); }
+#lean-bar > button b { font: 600 19px var(--H); white-space: nowrap; color: var(--cream, #fff3d0); }
+#lean-bar > button small { font-size: 14px; color: var(--parch, #e9dcb4); white-space: nowrap; }
+#lean-bar > button kbd { position: absolute; top: 3px; right: 5px; font-size: 10px; opacity: .6; }
+#lean-bar > button:not(.off):active { transform: translateY(2px); }
+#lean-bar > button.off { opacity: .45; }
+#lean-bar #b-od { display: flex; min-width: 170px; } #lean-bar #b-od .ring { position: absolute; left: 8px; top: 50%; transform: translateY(-50%); width: 30px; height: 30px; grid: none; }
+#lean-bar #b-od b, #lean-bar #b-od small { margin-left: 24px; }
+#lean-bar #b-od.ready, #lean-bar #b-fighter.hot, #lean-bar > button.new { outline-color: var(--gold); background: #2b2350; }
+#lean-bar #b-od.ready small { color: var(--gold) !important; }
+#lean-bar > button.new { animation: leanPulse 1s ease-in-out 4; }
+#lean-bar #b-recall.active { outline-color: var(--cyan); }
+#lean-bar [data-lock="1"], #lean-bar > button[data-lock="1"] { display: none !important; }
+body.lean-nomerge #b-branch { display: none !important; }
+@keyframes leanPulse { 50% { box-shadow: 0 0 0 4px rgba(255,216,74,.55); } }
+
+/* the one line of help in the first minute */
+#lean-say { position: fixed; z-index: 30; transform: translate(-50%, -50%); pointer-events: none; font: 700 22px var(--H); letter-spacing: .12em; text-transform: uppercase; color: var(--gold);
+  text-shadow: 0 0 10px rgba(0,0,0,.9), 0 2px 0 #000; animation: leanSay 1.1s ease-in-out infinite; white-space: nowrap; }
+#lean-say:empty { display: none; }
+@keyframes leanSay { 50% { opacity: .45; } }
+
+/* after a sector: the fleet and 3 cards */
+.lean-hg { width: min(860px, 96vw); text-align: center; }
+.lh-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 12px; }
+.lean-hg .end-fleet { min-height: 0; margin: 6px auto; } .lean-hg .note { margin-top: 12px; color: var(--dust, #9b8fc0); font-size: 14px; }
+#le-stats b { font-size: 26px; }
+#pm-lean { display: grid; gap: 8px; margin: 10px 0; } #pm-lean .pm-seg { display: flex; gap: 6px; justify-content: center; } #pm-lean .pm-seg button.on { outline-color: var(--gold); }
+
+@media (max-width: 760px) {
+  #lean-bar { gap: 4px; }
+  #lean-bar > button { min-width: 0; flex: 1 1 0; min-height: 56px; padding: 6px 2px; }
+  #lean-bar > button b { font-size: 15px; } #lean-bar > button small { font-size: 11px; }
+  #lean-bar #b-od { min-width: 0; } #lean-bar #b-od .ring { display: none; } #lean-bar #b-od b, #lean-bar #b-od small { margin-left: 0; }
+  #lean-bar > button kbd { display: none; }
+  .lh-cards { grid-template-columns: 1fr; gap: 6px; } #lean-say { font-size: 16px; }
+}
+
+/* the mothership's hull stays on show: it is how a dive ends */
+body[data-lean] #objective .hull { display: flex !important; }
+body[data-lean] #obj-name { display: block !important; }
+@media (max-width: 760px) { body[data-lean] #objective { width: auto; } body[data-lean] #obj-name { font-size: 15px; margin-bottom: 2px; } }
+/* phones: the same compact card row as the classic hangar (art left, text right) so the 3 cards and the fleet fit one screen */
+@media (max-width: 760px), (max-height: 520px) {
+  .lean-hg { padding: 12px 10px; } .lean-hg h2 { font-size: 22px; margin: 2px 0; }
+  .lh-cards .card { display: grid; grid-template-rows: auto; grid-template-columns: 64px 1fr; grid-template-areas: "a b" "a t" "a s"; justify-items: start; text-align: left; padding: 6px 8px; gap: 0 10px; min-height: 0; }
+  .lh-cards .card .art { grid-area: a; height: 56px; width: 64px; align-self: center; }
+  .lh-cards .card b { grid-area: b; margin: 0; font-size: 16px; } .lh-cards .card > span:not(.art) { grid-area: t; font-size: 12px; padding: 0; line-height: 1.2; } .lh-cards .card small { grid-area: s; font-size: 11px; }
+  .lean-hg .end-fleet { transform: scale(.8); margin: 0 auto; }
+}
+.lh-cards .card { box-sizing: border-box; max-width: 100%; }

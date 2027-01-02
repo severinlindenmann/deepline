@@ -7,6 +7,7 @@ import { RANKS, rankOf, sectorXp, lostXp, addXp, heatWon, easyAvailable, coresFo
 import { bountyFor } from '../sim/run.js';
 import { nextText } from '../ui/bounty.js';
 import { newRun, chooseNode, duelSetup, finishDuel, availableNodes, currentNode, pressure, totalJumps, cleanGhost, ghostFor, buyCrystal, cardPrice, outpostNet, outpostFlow, motherOf } from '../sim/run.js';
+import { leanDuelSetup } from '../sim/lean.js';
 import { kv } from '../kv.js';
 import { spriteDataUrl } from '../render/sprites.js';
 import { planetUrl, drawRoutes } from '../ui/look.js';
@@ -71,6 +72,7 @@ function meetGhost() {
   if (!S.run.ghost && !Q.get('fakeghost')) { const mine = S.run; fetchGhost(mine.daily && mine.daily.day).then(g => { if (g && S.run === mine && !mine.ghost) { mine.ghost = g; save(); } }); }
 }
 function enter() {
+  if (S.run && S.run.lean) { A.leanEnter(); return; } // PER-418
   if (S.run.phase === 'map') {
     if (Q.get('play') === '1' && Q.get('map') !== '1' && S.run.jump === 0) chooseNode(S.run, (['quiet', 'rich', 'nest'].map(t => availableNodes(S.run).find(n => n.trait === t && n.type === 'fight')).find(Boolean) || availableNodes(S.run).find(n => n.type === 'fight') || availableNodes(S.run)[0]).id); // PER-413: a seed with no quiet, rich or nest first sector took any fight
     else { renderMap(); setMode('map'); mapToNow(); return; } // PER-357: scroll now, not a frame later (a late frame left the boss column outside the strip)
@@ -84,11 +86,12 @@ function enter() {
 S.retrySnap = null; // PER-317: the run as it was when the duel began, for "Retry this sector"
 function startDuel() {
   S.retrySnap = S.run.dev ? null : JSON.stringify(S.run);
-  newGame(0, Q.get('bot'), duelSetup(S.run));
+  newGame(0, Q.get('bot'), S.run.lean ? leanDuelSetup(S.run) : duelSetup(S.run));
   setMode('play');
 }
 function duelEnd() {
   if (S.ui.ended) return; S.ui.ended = true;
+  if (S.run && S.run.lean) { A.leanDuelEnd(); return; } // PER-418
   const won = S.sim.phase === 'won', m = summary(S.sim), st = m.stats;
   const cpm = Math.round(S.sim.log.length / Math.max(1, m.t / 60));
   A.logRun({ at: new Date().toISOString(), sector: currentNode(S.run).name, jump: S.run.jump + 1, seed: S.sim.seed, won, t: m.t, cpm, stats: st, cmds: A.countCmds(S.sim.log) });

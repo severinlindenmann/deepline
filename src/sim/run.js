@@ -1,7 +1,7 @@
 // One run (an act): galaxy map, 3 duels, hangar and a card after each, then the boss. Pure: plain data in, plain data out,
 // so it can be saved as JSON after each sector. Randomness only from seeded generators, never Math.random.
 import { makeRng } from './rng.js';
-import { UNITS, MERGES, CARDS, CARD_SETS, CARD_MAX_LEVEL, REROLL, RELICS, RELIC_OFFER, TRAITS, MUTATORS, HEAT, ACT, MAPS, NODE_WEIGHTS, UNKNOWN_ODDS, WRECKFIELDS, FORMATION_SECTORS, ELITE, SHOP, DOCK, EVENTS, BOUNTIES, BOUNTY, SECTOR_NAMES, BOSS_NAME, MODULES, MODULE_SLOTS, MODULE_KEYS, MODULE_BUY, MODULE_OFFER, SALVAGE, sectorLevel, AI, AI_WISHES, OUTPOST, MOTHERSHIPS, COMBAT_KINDS, SMELTER, CRAFT, MARKET, BRANCHES } from './data.js';
+import { UNITS, MERGES, CARDS, CARD_SETS, CARD_MAX_LEVEL, REROLL, RELICS, RELIC_OFFER, TRAITS, MUTATORS, HEAT, ACT, MAPS, NODE_WEIGHTS, UNKNOWN_ODDS, WRECKFIELDS, FORMATION_SECTORS, ELITE, SHOP, DOCK, EVENTS, BOUNTIES, BOUNTY, SECTOR_NAMES, BOSS_NAME, MODULES, MODULE_SLOTS, MODULE_KEYS, MODULE_BUY, MODULE_OFFER, SALVAGE, sectorLevel, AI, AI_WISHES, OUTPOST, MOTHERSHIPS, COMBAT_KINDS, SMELTER, CRAFT, MARKET, BRANCHES, LEAN } from './data.js';
 import { isFighter } from './duel.js';
 import { evoMap, evolveFleet, found, mkOf, branchFits } from './branch.js';
 
@@ -408,7 +408,7 @@ function payBounty(run, b, bs) {
 // A card can be offered while you hold it below the top level and your pilot rank has it.
 // An option is in the pool when your pilot rank has it and, for a lab item (`lab: cores`), the pilot bought it (run.lab; no run.lab = everything open).
 export const isOpen = (run, kind, it) => (it.rank || 1) <= (run.rank || 1) && (!it.lab || !run.lab || run.lab.includes(kind + ':' + it.id));
-export const canTake = (run, c) => !c.special && cardLevel(run.cards, c.id) < CARD_MAX_LEVEL && isOpen(run, 'card', c);
+export const canTake = (run, c) => !c.special && !(run.lean && LEAN.cut.includes(c.id)) && cardLevel(run.cards, c.id) < CARD_MAX_LEVEL && isOpen(run, 'card', c);
 export function pickOffer(run, count, elite = false, salt = 0, skip = []) {
   const r = makeRng(run.seed * 31 + run.jump * 977 + salt * 7919);
   let left = CARDS.filter(c => canTake(run, c) && !skip.includes(c.id));

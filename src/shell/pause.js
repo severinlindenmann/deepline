@@ -53,6 +53,7 @@ $('pm-yes').onclick = () => {
   const kind = $('pm-confirm').dataset.kind; pmConfirm('');
   if (kind === 'restart' && S.run) { setMode('play'); A.startDuel(); A.toast('Sector restarted'); }
   else if (kind === 'menu') backToMenu();
+  else if (kind === 'dive') A.leanAgain();
 };
 function backToMenu() {
   save();   // the run is saved when each sector starts; a dev run is never saved
