@@ -34,7 +34,7 @@ def serve(a):
         def tap(x, y): pg.touchscreen.tap(x, y) if a.touch else pg.mouse.click(x, y)
         def after():
             if g.js("window.__dl.mode() === 'play' && window.__dl.state().phase !== 'play'"):
-                pg.wait_for_timeout(100); g.js('window.__dl.finish()'); pg.wait_for_timeout(300)
+                pg.wait_for_timeout(100); g.js('window.__dl.finish()'); pg.wait_for_timeout(1700)
         def do(cmd, args):
             if cmd == 'look': return json.dumps(g.js(LOOK), indent=1)
             if cmd == 'tap':
@@ -42,7 +42,7 @@ def serve(a):
                 if not r: return 'nothing to tap there (hidden or not on this screen)'
                 tap(*r); pg.wait_for_timeout(250); after(); return 'tapped'
             if cmd == 'world':
-                p_ = g.js('([x, y]) => window.__dl.worldToScreen(x, y)', [float(args[0]), float(args[1])]); tap(p_['x'], p_['y']); pg.wait_for_timeout(200); return 'tapped at the battlefield point'
+                p_ = g.js('([x, y]) => window.__dl.worldToScreen(x, y)', [float(args[0]), float(args[1])]); x_, y_ = min(max(p_['x'], 4), a.w - 4), min(max(p_['y'], 4), a.h - 4); tap(x_, y_)  # off screen: a thumb taps the edge pg.wait_for_timeout(200); return 'tapped at the battlefield point' + (' (it is off screen: tapped the screen edge there)' if (x_, y_) != (p_['x'], p_['y']) else '')
             if cmd == 'key': pg.keyboard.press(args[0]); pg.wait_for_timeout(250); after(); return 'key'
             if cmd == 'step':
                 left = float(args[0])

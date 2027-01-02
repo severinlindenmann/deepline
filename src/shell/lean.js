@@ -49,17 +49,21 @@ function leanStart() {
   save(); leanEnter();
 }
 function leanEnter() {
-  const r = S.run;
+  const r = S.run; r.branchAsked = true; // no pop-up: the strip above Merge picks the branch
+  $('toast').className = ''; $('branch-ask').hidden = true;
   if (r.phase === 'map') chooseNode(r, `d${r.jump + 1}`);
   if (r.phase === 'duel') { save(); A.startDuel(); S.ui.odAt = 0; const say = $('lean-say'); say.textContent = ''; }
   else if (r.phase === 'hangar') { renderHangar(); setMode('leanhangar'); }
   else if (r.phase === 'lost') { renderEnd(); setMode('leanend'); }
 }
 function leanDuelEnd() {
-  const n = currentNode(S.run);
-  finishLean(S.run, S.sim);
-  if (S.run.phase === 'lost') { const b = best(); S.run.score = n.col; S.run.newBest = n.col > b; if (n.col > b) kv.set(BEST, String(n.col)); }
-  save(); leanEnter();
+  const n = currentNode(S.run), won = S.sim.phase === 'won', run = S.run;
+  finishLean(run, S.sim);
+  if (run.phase === 'lost') { const b = best(); run.score = n.col; run.newBest = n.col > b; if (n.col > b) kv.set(BEST, String(n.col)); }
+  save();
+  const el = $('lean-say'); el.textContent = won ? (n.boss ? 'Brood Heart destroyed' : `Depth ${n.col} cleared`) : 'Mothership lost';
+  el.className = 'big ' + (won ? 'won' : 'lost'); el.style.left = '50%'; el.style.top = '40%'; S.ui.banner = true;
+  setTimeout(() => { el.className = ''; el.textContent = ''; if (S.run === run) leanEnter(); }, 1300);
 }
 function leanAgain() { S.leanEndAt = 0; leanStart(); }
 
@@ -108,18 +112,19 @@ function locks(all = S.leanTut.size >= STEPS.length) {
 }
 function say(m, all) {
   const el = $('lean-say'), sim = S.sim, T = S.leanTut; let txt = '', at = null;
+  if (S.ui.banner) return; // the big line at the end of a sector stays
   const core = sim.units.find(u => u.kind === 'core');
   if (!all && sim.phase === 'play') {
-    if (!S.ui.orders) { txt = 'Tap the hive'; at = core && { x: core.x - 60, y: core.y - 56 }; if (core && R.toScreen(core.x, core.y).x > innerWidth) { at = 'edge'; txt = 'Tap the right edge'; } }
+    if (!S.ui.orders) { txt = 'Tap the hive'; at = core && { x: core.x - 60, y: core.y - 56 }; if (core && R.toScreen(core.x, core.y).x > innerWidth) { at = 'edge'; txt = 'Tap the arrow'; } }
     else if (T.has('fighter') && !T.has('merge') && sim.player.stats.built === 0) { txt = 'Build a fighter'; at = 'bar'; }
     else if (T.has('merge') && !sim.player.stats.merged && !T.has('od')) { txt = 'Merge your fighters'; at = 'bar'; }
-    else if (T.has('od') && !S.ui.overdrives) { txt = 'Swarm! Overdrive'; at = 'bar'; }
+    else if (T.has('od') && !S.ui.overdrives && m.overdrive >= 100 && m.odLeft <= 0) { txt = 'Swarm! Overdrive'; at = 'bar'; }
   }
   if (el.textContent !== txt) el.textContent = txt;
   if (!txt) return;
   const z = parseFloat(getComputedStyle(document.body).zoom) || 1;
-  if (at === 'bar') { const r = $('lean-bar').getBoundingClientRect(); el.style.left = Math.round(innerWidth / 2 / z) + 'px'; el.style.top = Math.round((r.top - 30) / z) + 'px'; }
-  else if (at === 'edge') { el.style.left = Math.round(innerWidth * 0.62 / z) + 'px'; el.style.top = Math.round(innerHeight * 0.3 / z) + 'px'; }
+  if (at === 'bar') { const br = $('b-branch'), r = (br && br.offsetWidth ? br : $('lean-bar')).getBoundingClientRect(); el.style.left = Math.round(innerWidth / 2 / z) + 'px'; el.style.top = Math.round((r.top - 30) / z) + 'px'; }
+  else if (at === 'edge') { const p = R.toScreen(0, core.y); el.style.left = Math.round(innerWidth * 0.66 / z) + 'px'; el.style.top = Math.round((p.y - 44) / z) + 'px'; }
   else if (at) { const p = R.toScreen(at.x, at.y); el.style.left = Math.round(p.x / z) + 'px'; el.style.top = Math.round(p.y / z) + 'px'; }
 }
 // Recall: the whole fleet flies home to the mothership (the miners flee a swarm by themselves)

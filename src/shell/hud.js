@@ -33,7 +33,7 @@ function hud(force) {
   const nm = S.sim.level.name || 'Hive outpost';
   put('obj-name', lean ? A.leanName() : S.run ? nm : 'Deepline', 'textContent'); put('mother-n', (mom ? Math.round(mom.hp / mom.maxhp * 100) : 0) + ' %', 'textContent');
   const bossTag = !m.boss ? '' : m.enraged ? ' · last stand' : m.bossPhase === 2 ? (m.shieldUp > 0 ? ' · phase 2 · SHIELD UP' : ` · phase 2 · shield in ${Math.ceil(m.shieldIn)} s`) : ' · phase 1' + (m.regrowing ? ` · ${m.regrowing} spine${m.regrowing > 1 ? 's' : ''} regrowing` : '');
-  put('core-label', (m.boss ? nm + bossTag : m.enraged ? 'Hive outpost · enraged' : 'Hive outpost') + (m.spines ? ` · ${m.spines} ${m.mortars ? 'guns' : m.spines > 1 ? 'spines' : 'spine'}${m.boss ? '' : ' guard the core'}` : ' · core open'), 'textContent');
+  put('core-label', (m.boss ? nm + bossTag : m.enraged ? 'Hive outpost · enraged' : 'Hive outpost') + (m.spines ? ` · ${m.spines} ${m.mortars ? 'guns' : m.spines > 1 ? 'spines' : 'spine'}${m.boss ? '' : ' guard the core'}` : ' · core open') + (lean ? ((c) => c ? ` · ${Math.max(1, Math.round(c.hp / c.maxhp * 100))} %` : '')(S.sim.units.find(u => u.kind === 'core')) : ''), 'textContent'); // PER-418: the hive bar says how much is left
   const drones = S.sim.units.filter(u => u.kind === 'drone' && u.wave).length;
   if (m.convoys > (S.ui.convoySeen || 0)) { const cv = S.sim.units.find(u => u.kind === 'convoy'); toast(`Hive convoy with ${cv ? cv.cargo : '?'} ore and escorts: kill it before it reaches the core` + (S.sim.mods.plunder ? ' (plunder it!)' : ''), 'warn'); }
   S.ui.convoySeen = m.convoys;

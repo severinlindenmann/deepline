@@ -23,15 +23,19 @@ body[data-lean] #to-lean { display: none; }
 #lean-bar #b-od.ready small { color: var(--gold) !important; }
 #lean-bar > button.new { animation: leanPulse 1s ease-in-out 4; }
 #lean-bar #b-recall.active { outline-color: var(--cyan); }
-#lean-bar [data-lock="1"], #lean-bar > button[data-lock="1"] { display: none !important; }
+#lean-bar [data-lock="1"], #lean-bar > button[data-lock="1"] { visibility: hidden !important; pointer-events: none; } /* the slot stays: buttons never jump sideways */
 body.lean-nomerge #b-branch { display: none !important; }
 @keyframes leanPulse { 50% { box-shadow: 0 0 0 4px rgba(255,216,74,.55); } }
 
 /* the one line of help in the first minute */
 #lean-say { position: fixed; z-index: 30; transform: translate(-50%, -50%); pointer-events: none; font: 700 22px var(--H); letter-spacing: .12em; text-transform: uppercase; color: var(--gold);
-  text-shadow: 0 0 10px rgba(0,0,0,.9), 0 2px 0 #000; animation: leanSay 1.1s ease-in-out infinite; white-space: nowrap; }
+  text-shadow: 0 2px 0 #000; animation: leanSay 1.1s ease-in-out infinite; white-space: nowrap;
+  background: rgba(14,10,28,.82); padding: 6px 14px; outline: 2px solid var(--gold); outline-offset: -2px; }
+#lean-say.big { font-size: 40px; padding: 14px 28px; animation: leanPop .35s ease-out both; }
+#lean-say.big.lost { color: #ff6f8e; outline-color: #ff6f8e; }
+@keyframes leanPop { from { transform: translate(-50%, -50%) scale(.6); opacity: 0; } to { transform: translate(-50%, -50%) scale(1); opacity: 1; } }
 #lean-say:empty { display: none; }
-@keyframes leanSay { 50% { opacity: .45; } }
+@keyframes leanSay { 50% { opacity: .7; } }
 
 /* after a sector: the fleet and 3 cards */
 .lean-hg { width: min(860px, 96vw); text-align: center; }
@@ -62,3 +66,15 @@ body[data-lean] #obj-name { display: block !important; }
   .lean-hg .end-fleet { transform: scale(.8); margin: 0 auto; }
 }
 .lh-cards .card { box-sizing: border-box; max-width: 100%; }
+
+/* round 1 of the helper playtests (PER-418) */
+body[data-lean] #b-branch::before { content: "Merge into"; }
+#lean-bar > button.off b, #lean-bar > button.off small { opacity: .6; } #lean-bar > button.off { opacity: 1; background: #151028; }
+body[data-lean] #obj-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body[data-lean][data-mode="leanhangar"] #ovbtns, body[data-lean][data-mode="leanend"] #ovbtns { display: none; }
+@media (min-width: 1600px) and (min-height: 900px) {
+  #lean-bar { gap: 14px; } #lean-bar > button { min-width: 210px; min-height: 92px; }
+  #lean-bar > button b { font-size: 26px; } #lean-bar > button small { font-size: 18px; } #lean-bar #b-od { min-width: 230px; }
+  #lean-say { font-size: 28px; } #lean-say.big { font-size: 52px; }
+  .lean-hg { width: min(1180px, 90vw); } .lean-hg h2 { font-size: 38px; } .lh-cards .card b { font-size: 22px; } .lh-cards .card > span:not(.art) { font-size: 17px; }
+}

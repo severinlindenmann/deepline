@@ -15,7 +15,7 @@ export function leanNode(run, d) {
 }
 export function newLeanRun(seed, rank = 1, mother = 'prospector', lab = null, cadet = false) {
   const run = newRun(seed, rank, 0, '', 'classic', mother, lab);
-  run.lean = 1; run.ghost = null; run.autoLock = false; run.branchAsked = false; run.cadet = !!cadet; run.map = [[leanNode(run, 1)]];
+  run.lean = 1; run.ghost = null; run.autoLock = false; run.branchAsked = true; run.cadet = !!cadet; run.map = [[leanNode(run, 1)]];
   chooseNode(run, 'd1');
   return run;
 }
@@ -27,7 +27,7 @@ export function leanLevel(run, node) {
   L.hiveHp = +(L.hiveHp * (1 + O.hiveHp * over)).toFixed(2); L.hiveDmg = +(L.hiveDmg * (1 + O.hiveDmg * over)).toFixed(2);
   L.hive = { ...L.hive, waveStart: L.hive.waveStart + Math.round(O.waveStart * over) };
   if (node.col <= LEAN.early.depths) { L.hive = { ...L.hive, ...LEAN.early.hive }; L.spines = L.spines.slice(0, LEAN.early.spines); } // the first sector teaches: a small guard, no spines
-  L.start = { ...L.start, miners: LEAN.miners, crystal: 0 }; L.field = { ...L.field, crystals: 0 }; // no crystal: no Mk III
+  L.start = { ...L.start, miners: LEAN.miners, crystal: 0, ...(node.col === 1 ? { ore: (L.start.ore || 0) + LEAN.early.ore1 } : {}) }; L.field = { ...L.field, crystals: 0 }; // no crystal: no Mk III
   delete L.convoy; delete L.wrecks; L.mortars = []; // no convoys, wrecks or mortars (a mortar wants Spear)
   L.k = node.k; L.subtitle = node.boss ? `Depth ${node.col} · the Brood Heart` : `Depth ${node.col}`;
   return L;

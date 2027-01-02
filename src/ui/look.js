@@ -85,7 +85,7 @@ export function hangarShip() {
 
 // the fleet you finish with, flying in formation beside the mothership
 // every ship kind, biggest first, with its name (PER-339: the new ships too)
-const PIC = [['elite', 'Mk III', 3], ['anvil', 'Anvil', 2], ['heavy', 'Mk II', 4], ['longbow', 'Longbow', 2], ['fighter', 'Mk I', 6], ['dart', 'Dart', 3], ['mender', 'Mender', 2], ['swarmling', 'Swarmling', 6], ['raider', 'Raider', 4], ['hook', 'Hook', 2]];
+const PIC = [['elite', 'Mk III', 3], ['anvil', 'Anvil', 2], ['heavy', 'Mk II', 4], ['lancer3', 'Lancer Mk III', 3], ['bulwark3', 'Bulwark Mk III', 3], ['swarmer3', 'Swarmer Mk III', 3], ['lancer', 'Lancer', 4], ['bulwark', 'Bulwark', 4], ['swarmer', 'Swarmer', 4], ['longbow', 'Longbow', 2], ['fighter', 'Mk I', 6], ['dart', 'Dart', 3], ['mender', 'Mender', 2], ['swarmling', 'Swarmling', 6], ['raider', 'Raider', 4], ['hook', 'Hook', 2]];
 export function fleetPicture(f, look = 'mother') {
   const ships = PIC.flatMap(([k, , max]) => Array(Math.min(f[k] || 0, max)).fill(k));
   const sc = ships.length > 7 ? 2 : 3;

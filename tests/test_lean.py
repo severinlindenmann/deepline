@@ -14,7 +14,7 @@ def all_buttons(g):
 
 
 def shown(g, sel):
-    return g.js("s => { const e = document.querySelector(s); return !!e && !e.closest('[hidden]') && getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().width > 0; }", sel)
+    return g.js("s => { const e = document.querySelector(s); return !!e && !e.closest('[hidden]') && getComputedStyle(e).display !== 'none' && getComputedStyle(e).visibility !== 'hidden' && e.getBoundingClientRect().width > 0; }", sel)
 
 
 def bar(g):
@@ -27,7 +27,7 @@ def finish_sector(g, secs=12):
         if g.state()['phase'] != 'play':
             break
     assert g.state()['phase'] == 'won', g.state()['phase']
-    g.js('window.__dl.finish()'); g.page.wait_for_timeout(250)
+    g.js('window.__dl.finish()'); g.page.wait_for_function("window.__dl.mode() !== 'play'", timeout=5000)  # the 1.3 s win line first
 
 
 def test_first_run_opens_in_a_fight_with_one_word(g):
@@ -116,7 +116,7 @@ def test_endless_depth_boss_every_third_and_best_depth(g):
     for _ in range(40):
         g.step(10)
         if g.state()['phase'] != 'play': break
-    g.js('window.__dl.finish()'); g.page.wait_for_timeout(300)
+    g.js('window.__dl.finish()'); g.page.wait_for_function("window.__dl.mode() !== 'play'", timeout=5000)
     assert g.js('window.__dl.mode()') == 'leanend'
     assert g.js("document.getElementById('le-title').textContent") == 'You fell at depth 3'
     assert g.js("localStorage.getItem('deepline.lean.best')") == '3', 'best depth saved'
@@ -146,3 +146,21 @@ def test_phone_bar_fits_and_is_big_enough(g):
     for l, r, t, b in rects:
         assert l >= 0 and r <= 390 and b <= 780 and b - t >= 44, rects
     g.shot('phone-bar')
+
+
+def test_phone_upright_tap_at_the_arrow_sends_the_fleet_at_the_hive(g):
+    """PER-418 round 1: on a phone held upright the hive is off screen; a thumb tap at the arrow (right edge) attacks it."""
+    fresh(g)
+    g.open('mode=lean&hold=1')
+    g.step(1); g.page.wait_for_timeout(200)
+    off = g.js('innerWidth')
+    assert 'ARROW' in g.js("document.getElementById('lean-say').textContent").upper(), 'the hint points at the arrow'
+    g.page.touchscreen.tap(off - 12, 390)
+    g.page.wait_for_timeout(200)
+    o = g.js('window.__dl.order()')
+    assert o and o['mode'] == 'attack' and o['x'] > 560, o
+    g.shot('phone-arrow')
+
+
+test_phone_upright_tap_at_the_arrow_sends_the_fleet_at_the_hive.viewport = {'width': 390, 'height': 780}
+test_phone_upright_tap_at_the_arrow_sends_the_fleet_at_the_hive.touch = True
